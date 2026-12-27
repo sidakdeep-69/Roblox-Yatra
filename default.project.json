@@ -11,6 +11,9 @@
       },
       "A1Environment": {
         "$path": "src/server/A1Environment.luau"
+      },
+      "TrailVillages": {
+        "$path": "src/server/TrailVillages.luau"
       }
     },
     "StarterPlayer": {

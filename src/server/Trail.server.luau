@@ -102,7 +102,7 @@ local function surface(x,z)
     local m=M.Grass
     if d<14 then m=M.Ground elseif d>87 or cut>.2 then m=M.Rock end
     if h-a.Y>line-math.max(0,u-92)*2.25 then m=M.Snow end
-    if u<=24 then return opening.surface(x,z,a,u,h,m) end
+    if u<=27 then return opening.surface(x,z,a,u,h,m) end
     return h,m
 end
 -- Build a surface shell in aligned 64-stud tiles. No external assets.
@@ -228,7 +228,7 @@ local function path()
     end
 end
 path()
-for _,i in ipairs({0,1,2,47,48,119,120}) do
+for _,i in ipairs({47,48,119,120}) do
     for _,s in ipairs({-1,1}) do
         house(points[i]+V(s*24,0,0),s,s==1 and rgb(37,91,95) or rgb(142,57,41))
     end
@@ -348,6 +348,7 @@ for k,item in ipairs({"Chai","Paratha","Water","Maggi","Hot soup","Biscuits"}) d
     prompt.RequiresLineOfSight=false
     shops[prompt]=counter
 end
+shops[opening.teaPrompt]=opening.teaCounter
 -- Original stylised stone shrine and courtyard beyond the arrival gate.
 local base=points[N]
 local function shrine(name,x,y,z,w,h,d,color,mat)
@@ -382,7 +383,11 @@ local finish=block("Return",V(3,5,3),C(points[N]+V(6,2.5,-5)),gold,Enum.Material
 local again=Instance.new("ProximityPrompt",finish)
 again.ActionText="Trek again"
 again.HoldDuration=1
-task.spawn(valley)
+if workspace:GetAttribute("YatraManualTerrain")~=true then
+    task.spawn(valley)
+else
+    print("[Yatra] Manual terrain mode. Voxel generation skipped.")
+end
 task.defer(opening.scenery,surface)
 local states={}
 local function reset(p,char)

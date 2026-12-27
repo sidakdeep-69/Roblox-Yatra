@@ -1,0 +1,142 @@
+-- A1.1. Generated in Play only. Local -Z is the open street frontage.
+local Village={}
+local V,C,R,rgb=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromRGB
+local M=Enum.Material
+local timber=rgb(91,61,41)
+local slate=rgb(104,109,108)
+local brass=rgb(214,160,71)
+local cream=rgb(236,213,167)
+local roofs={rgb(50,97,101),rgb(155,73,51),rgb(68,85,108)}
+local walls={rgb(214,190,143),rgb(186,202,184),rgb(216,167,124)}
+
+function Village.build(ctx)
+    local part,sign,points=ctx.part,ctx.sign,ctx.points
+    local function box(f,name,x,y,z,w,h,d,col,mat,solid)
+        return part(name,V(w,h,d),f*C(x,y,z),col,mat,solid)
+    end
+    local function seat(f)
+        local s=Instance.new("Seat")
+        s.Name="Rest seat"
+        s.Anchored=true
+        s.Material=M.WoodPlanks
+        s.Color=timber
+        s.Size=V(3.4,.45,2)
+        s.CFrame=f*C(0,1.42,0)
+        s.Parent=ctx.folder
+        for _,x in ipairs({-1.3,1.3}) do
+            box(f,"Bench legs",x,.6,0,.35,1.25,1.6,timber,M.Wood)
+        end
+        box(f,"Bench back",0,2.38,1,3.5,1.4,.24,timber,M.Wood)
+    end
+    local function lantern(f)
+        local lamp=box(f,"Brass lamp",0,0,0,.62,1,.62,rgb(255,197,113),M.Neon)
+        box(f,"Shade",0,.62,0,1,.22,1,timber,M.Metal)
+        local glow=Instance.new("PointLight",lamp)
+        glow.Range=10
+        glow.Brightness=.65
+        glow.Color=rgb(255,185,101)
+    end
+    -- Hand-built figures avoid avatar downloads or external character scripts.
+    local function person(f,coat,cap)
+        local function body(name,x,y,z,w,h,d,col)
+            return box(f,name,x,y,z,w,h,d,col,M.SmoothPlastic)
+        end
+        for _,s in ipairs({-1,1}) do
+            body("Boot",s*.44,.27,-.12,.74,.53,1.23,timber)
+            body("Trouser",s*.44,1.35,0,.72,1.95,.83,roofs[3])
+            body("Sleeve",s*1.08,3.12,0,.54,1.74,.85,coat)
+            body("Hand",s*1.08,2.21,-.08,.48,.48,.58,rgb(172,119,81))
+        end
+        body("Wool coat",0,3.08,0,1.85,2.04,1.12,coat)
+        body("Scarf",0,4,-.03,1.72,.35,1.29,cream)
+        body("Face",0,4.76,0,1.44,1.36,1.34,rgb(179,126,88))
+        for _,s in ipairs({-1,1}) do
+            body("Eye",s*.29,4.79,-.68,.1,.14,.04,rgb(41,32,28))
+        end
+        body("Mouth",0,4.42,-.68,.35,.045,.04,timber)
+        body("Wool cap",0,5.43,0,1.6,.49,1.5,cap)
+        body("Cap band",0,5.25,0,1.66,.15,1.55,brass)
+    end
+    local function lodge(f,label,floors,k,kind)
+        local tint,roof=walls[k],roofs[k]
+        local function b(...) return box(f,...) end
+        b("Terraced foundation",0,-5,0,26,10,18,slate,M.Cobblestone,true)
+        b("Plank floor",0,.05,0,26,.18,18,timber,M.WoodPlanks,true)
+        b("Rear wall",0,4.5,8.6,26,9,.65,tint,M.Plaster,true)
+        for _,s in ipairs({-1,1}) do
+            b("Side wall",s*12.6,4.5,0,.7,9,17,tint,M.Plaster,true)
+            b("Post",s*11.3,4.5,-8,.62,9,.62,timber,M.Wood,true)
+            b("Canopy brace",s*6.6,7,-8.4,.33,2.6,.33,timber,M.Wood)
+        end
+        b("Lintel",0,8,-8.5,26,1.9,.45,timber,M.Wood,true)
+        sign(f*C(0,8,-8.85),label,18,1.65)
+        lantern(f*C(9,6.45,-8.2))
+        for level=1,floors-1 do
+            local y=level*9
+            b("Limewash",0,y+4.5,0,25,9,16,tint,M.Plaster,true)
+            b("Balcony",0,y,-9,26,.48,4,timber,M.WoodPlanks,true)
+            b("Wooden balustrade",0,y+2.6,-10.75,26,.27,.27,timber,M.Wood)
+            for x=-12,12,3 do b("Baluster",x,y+1.3,-10.75,.2,2.6,.2,timber,M.Wood) end
+            for x=-9,9,6 do
+                b("Window frame",x,y+4.5,-8.15,4.15,4.9,.4,roof,M.Wood)
+                b("Window",x,y+4.5,-8.42,3.45,4.2,.1,cream,M.Glass)
+                b("Mullion",x,y+4.5,-8.55,.18,4.25,.17,timber,M.Wood)
+            end
+        end
+        for _,s in ipairs({-1,1}) do
+            local sheet=b("Metal eaves",0,9*floors+1.2,s*5.3,28,.52,11.8,roof,M.Metal,true)
+            sheet.CFrame=sheet.CFrame*R(.23*s,0,0)
+        end
+        if kind=="rest" then
+            for x=-8,8,8 do seat(f*C(x,.12,3)) end
+            b("Table",0,1.3,-1,7,2.5,2.5,timber,M.WoodPlanks,true)
+        else
+            b("Service counter",0,1.65,1,14,3,2,timber,M.WoodPlanks,true)
+            b("Worktop",0,3.22,1,14.3,.22,2.2,cream,M.Wood,true)
+            person(f*C(0,.14,3),roof,roofs[k%3+1])
+            for x=-5,5,2 do
+                if kind=="gear" then
+                    b("Walking staff",x,3,6,.23,6,.23,timber,M.Wood)
+                    b("Grip",x,5.5,6,.28,1,.28,brass,M.Fabric)
+                else
+                    b("Supply tin",x,3.75,1,.71,.94,.71,roof,M.Metal)
+                    b("Lid",x,4.23,1,.75,.1,.75,brass,M.Metal)
+                end
+            end
+            seat(f*C(-9,.12,4))
+        end
+        for j=0,1 do
+            b("Packing crate",9,1.4+j*2.5,4,3,2.5,3,timber,M.WoodPlanks,true)
+            b("Crate strap",9,1.4+j*2.5,4,.32,2.58,3.04,brass,M.Metal)
+        end
+    end
+    local shops={
+        {"GAURI LODGE",3,1,"rest"},{"HILL KITCHEN",2,2,"food"},
+        {"TREK SUPPLIES",2,3,"gear"},{"PILGRIM REST",3,1,"rest"},
+        {"RIVER VIEW LODGE",2,2,"rest"},{"TRAIL KITCHEN",1,3,"food"}
+    }
+    for j,row in ipairs(shops) do
+        local side=j%2==0 and 1 or -1
+        local a=points[math.floor((j-1)/2)]
+        local f=C(a+V(side*26,0,0))*R(0,side*math.pi/2,0)
+        lodge(f,table.unpack(row))
+        box(f,"Apron",0,-1,-14,25,2,10,slate,M.Slate,true)
+    end
+    -- Shelter and tea house occupy the level approach before the bridge.
+    lodge(C(points[23]+V(-24,0,0))*R(0,-math.pi/2,0),"FOREST REST",1,1,"rest")
+    lodge(C(points[23]+V(25,0,0))*R(0,math.pi/2,0),"JUNGLE CHATTI  •  CHAI",1,2,"food")
+    for _,s in ipairs({-1,1}) do
+        box(C(points[23]),"Landing",s*11,-1,0,10,2,22,slate,M.Slate,true)
+    end
+    -- A lookout on the flat bend in front of the cascade.
+    local f=C(points[12])
+    seat(f*C(-20,0,0)*R(0,-math.pi/2,0))
+    seat(f*C(-20,0,4)*R(0,-math.pi/2,0))
+    for _,i in ipairs({4,9,16,20}) do
+        local a=points[i]+V(-11,0,0)
+        box(C(a),"Trail marker",0,1,0,.45,7,.45,timber,M.Wood)
+        sign(C(a+V(0,4,.3))*R(0,math.pi,0),"JUNGLE CHATTI  ↑",7,1.45)
+    end
+    print("[Yatra A1.1] Market and forest rest ready")
+end
+return Village

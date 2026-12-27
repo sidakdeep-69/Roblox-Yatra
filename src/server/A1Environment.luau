@@ -1,5 +1,6 @@
 -- Gaurikund to Jungle Chatti only. Deterministic, original procedural environment.
 local A1={}
+local Villages=require(script.Parent:WaitForChild("TrailVillages"))
 local V,C,rgb=Vector3.new,CFrame.new,Color3.fromRGB
 local M=Enum.Material
 local rot=CFrame.Angles
@@ -42,12 +43,21 @@ function A1.new(ctx)
     -- The valley is an asymmetric cross-section. Carve the river into the
     -- lower right bank, leaving a shallow trail bench on the opposite bank.
     function first.surface(x,z,a,u,oldH,oldM)
-        if z>110 or u>24 then return oldH,oldM,nil end
+        if z>110 or u>27 then return oldH,oldM,nil end
         local dx=x-a.X
         local d=math.abs(dx)
         local river=105+11*math.sin(-z/105)+7*n(x/190,z/180,1)
         local channel=math.abs(dx-river)
-        local water=a.Y-42
+        local water=38+(points[24].Y-89-38)*math.min(u/25,1)
+        -- Join the waterfall valley to the existing bridge pool along its east bank.
+        if u>=22 and channel<42 then
+            local edge=math.clamp((42-channel)/16,0,1)
+            local bed=math.min(oldH,water-9)
+            local h=oldH+(bed-oldH)*edge
+            if u>=24 then
+                return h,M.Rock,channel<33 and h<water and water or nil
+            end
+        end
         local rough=n(x/47,z/73,.71)*11+n(x/14,z/17,2.3)*4.5
         local h=a.Y-2.8
         if dx < -12 then
@@ -67,6 +77,7 @@ function A1.new(ctx)
             local t=(channel-26)/12
             h=(water-5)*(1-t)+h*t
         end
+        if u>24 then return oldH,oldM,nil end
         local outer=math.max(0,d-138)
         local ridge=1-math.abs(n(x/148,z/194,6.1)*1.8)
         local rib=1-math.abs(n(x/54,z/83,5.2)*1.8)
@@ -83,7 +94,17 @@ function A1.new(ctx)
         local fade=math.clamp((24-u)/2.2,0,1)*math.clamp((110-z)/72,0,1)
         h=oldH*(1-fade)+h*fade
         if fade<.5 then mat=oldM end
-        return h,mat,fade>.85 and channel<34 and h<water and water or nil
+        if u>=22 and channel<42 then
+            local edge=math.clamp((42-channel)/16,0,1)
+            h=h+(math.min(h,water-9)-h)*edge
+            mat=M.Rock
+        end
+        -- Flatten the two market terraces to keep shop entrances clear.
+        if (u<2.5 or math.abs(u-23)<.52) and d<42 then
+            local t=math.clamp((42-d)/7,0,1)
+            h=h*(1-t)+(a.Y-2.6)*t
+        end
+        return h,mat,(fade>.85 or u>=22) and channel<34 and h<water and water or nil
     end
 
     -- Individual stone slabs with an overlapping load-bearing foundation.
@@ -110,13 +131,13 @@ function A1.new(ctx)
                 part("Split slate paver",V(w-.10,.28,depth-.07),
                     f*C(x,-.09,0),rgb(tone+8,tone+5,tone),M.Slate,true)
             end
-            if i>2 and i<23 then
+            if i>2 and i<23 and i~=12 and i~=13 then
                 part("Uphill dry stone base",V(1.5,2.3,depth+.2),f*C(-7.8,-.10,0),rgb(102,108,105),M.Cobblestone,true)
                 part("Wall cap",V(1.73,.35,depth+.23),f*C(-7.8,1.19,0),rgb(139,140,133),M.Slate,true)
                 part("River-side curb",V(1.0,.55,depth+.2),f*C(8.05,.15,0),rgb(107,111,105),M.Cobblestone,true)
             end
         end
-        if i>2 and i<23 then
+        if i>2 and i<23 and i~=12 and i~=13 then
             do
                 local function edge(p,y)
                     assert(p, "Missing railing endpoint")
@@ -215,7 +236,15 @@ function A1.new(ctx)
         for j=1,5 do
             b("Tea glass",-4.2+j*.75,3.64,-2.16,.40,.46,.40,rgb(180,152,115),M.Glass,false)
         end
-        b("Kettle",2.7,3.86,-2.30,1.05,.9,1.05,rgb(127,133,132),M.Metal,false).Shape=Enum.PartType.Ball
+        local kettle=b("Kettle",2.7,3.86,-2.30,1.05,.9,1.05,rgb(127,133,132),M.Metal,false)
+        kettle.Shape=Enum.PartType.Ball
+        local steam=Instance.new("ParticleEmitter",kettle)
+        steam.Texture="rbxasset://textures/particles/smoke_main.dds"
+        steam.Rate=4
+        steam.Speed=NumberRange.new(.8,1.4)
+        steam.Lifetime=NumberRange.new(1,1.5)
+        steam.Size=NumberSequence.new(.28,1)
+        steam.Transparency=NumberSequence.new(.6,1)
         b("Bench",0,1.1,-5.0,5.5,.35,1.3,teak,M.WoodPlanks,true)
         for _,x in ipairs({-2,2}) do
             b("Bench support",x,.5,-5.0,.35,1,.85,teak,M.Wood,true)
@@ -233,11 +262,13 @@ function A1.new(ctx)
         sound:Play()
     end
     function first.scenery(surface)
+        if workspace:GetAttribute("YatraManualTerrain")~=true then
         terrain.WaterColor=rgb(77,142,145)
         terrain.WaterTransparency=.29
         terrain.WaterReflectance=.12
         terrain.WaterWaveSize=.21
         terrain.WaterWaveSpeed=15
+        end
         -- Clustered pines and exposed boulders, with a clear walking corridor.
         for i=1,22 do
             local a=points[i-1]
@@ -248,7 +279,7 @@ function A1.new(ctx)
                     local center=a:Lerp(points[i],(a.Z-z)/36)
                     x=x+center.X-a.X
                     local h,m,water=surface(x,z)
-                    if i>3 and not water and m~=M.Snow and not (i>=12 and i<=15 and side==1) then
+                    if i>3 and i~=12 and i~=13 and not water and m~=M.Snow and not (i>=12 and i<=15 and side==1) then
                         pine(V(x,h-.6,z),rand(.77,1.48),j==1)
                     end
                 end
@@ -256,7 +287,7 @@ function A1.new(ctx)
                 local z=a.Z-rand(7,25)
                 x=x+a:Lerp(points[i],(a.Z-z)/36).X-a.X
                 local h=surface(x,z)
-                rock("Weathered boulder",V(x,h-.65,z),V(rand(3,7),rand(2,4),rand(4,8)),rgb(112,117,111),M.Rock)
+                if i>3 and i~=12 and i~=13 then rock("Weathered boulder",V(x,h-.65,z),V(rand(3,7),rand(2,4),rand(4,8)),rgb(112,117,111),M.Rock) end
             end
         end
         -- Waterfall spills from the right-hand bedrock wall into the river.
@@ -328,7 +359,19 @@ function A1.new(ctx)
             end
         end
         part("Shelter roof",V(17,.55,15),f*C(0,7.3,0)*rot(0,0,.08),rgb(60,100,101),M.Metal,true)
-        first.stall(points[12]+V(15,0,0),"Chai")
+        Villages.build({points=points,part=part,sign=sign,folder=folder})
+        for i=3,23,2 do
+            local a=points[i]
+            local x=a.X+105+11*math.sin(-a.Z/105)
+            local _,_,w=surface(x,a.Z)
+            if w then
+                rock("River boulder",V(x,w,a.Z),V(8,5,7),rgb(79,89,93),M.Rock)
+                for j=-1,1 do
+                    local foam=rock("Downstream wake",V(x+j*3,w+.2,a.Z+5),V(2,.36,8),rgb(219,237,230),M.SmoothPlastic)
+                    foam.Transparency=.27
+                end
+            end
+        end
         -- Local low cloud, above the channel and below the crest line.
         for i=4,20,4 do
             local pos=points[i]+V(71,-14,0)
@@ -353,6 +396,31 @@ function A1.new(ctx)
         sign(f*C(0,5.5,5.7)*rot(0,math.pi,0),"REST SHELTER  •  JUNGLE CHATTI",11,1.2)
         print("[Yatra A1] Scenery ready: stone trail, pines, Mandakini, waterfall, stalls")
     end
+    local rest=points[12]
+    part("Tea terrace",V(46,4,20),C(rest+V(0,-2,0)),rgb(109,117,113),M.Cobblestone,true)
+    -- Keep the river edge fenced around the turnout, with a clear path in front.
+    for _,side in ipairs({-1,1}) do
+        local a=points[12+side]
+        local edge=rest+V(22,0,side>0 and -9 or 9)
+        local anchor=a+V(8,0,0)
+        local neck=rest+V(8,0,side>0 and -10 or 10)
+        for _,p in ipairs({edge,neck}) do
+            part("Turnout post",V(.38,3.6,.38),C(p+V(0,1.7,0)),rgb(91,65,46),M.Wood,true)
+        end
+        for _,height in ipairs({1.5,3.3}) do
+            local up=V(0,height,0)
+            bar("Turnout rail",anchor+up,neck+up,.26,.26,rgb(61,70,74),M.Metal,true)
+            bar("Turnout rail",neck+up,edge+up,.26,.26,rgb(61,70,74),M.Metal,true)
+        end
+    end
+    for _,height in ipairs({1.5,3.3}) do
+        bar("River rail",rest+V(22,height,-9),rest+V(22,height,9),.26,.26,rgb(61,70,74),M.Metal,true)
+    end
+    first.teaCounter=first.stall(rest+V(15,0,0),"Chai")
+    first.teaPrompt=Instance.new("ProximityPrompt",first.teaCounter)
+    first.teaPrompt.ActionText="Free chai"
+    first.teaPrompt.ObjectText="Waterfall tea stop"
+    first.teaPrompt.RequiresLineOfSight=false
     return first
 end
 
