@@ -1,5 +1,8 @@
 # Roblox-Yatra
 
+**A2.3 · Crossing playtest** — Use the same Rojo mappings. Register at Gaurikund, then use Studio Admin → Boards or Ice. Sprint over the dark right half of the bridge or icy left half above Base Camp after the warning. Expect one stamina penalty per crossing, 18 without a danda or 6 with one. Walking on the marked safe side avoids it. The weak planks are a visual warning and remain intact. Admin → Pass tests the rockfall with late-arrival protection. Rescue cancels active timed challenges. Progress is still session-only. Next milestone is Phase B in [the expansion plan](EXPANSION.md).
+
+
 **A2.2 · Summit and rockfall** · [A2.1 survival and shops](A2.md)
 
 Restart Rojo after pulling. Check the new ModuleScript ServerScriptService/Summit from src/server/Summit.luau alongside the existing Trail Script, Trek ModuleScript and StarterPlayer/StarterPlayerScripts/HUD LocalScript. The summit builds during Play. Keep a separate backup of your Studio place.

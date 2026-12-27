@@ -89,3 +89,24 @@ assert(not T.strike(h,1,6,3,3,0))
 assert(not T.strike(h,2,7,3,3,0))
 assert(h.hp==78)
 print("Rockfall warning, safe lane and damage cap passed")
+for _,id in ipairs({"Ice","Boards"}) do
+    local state=T.new()
+    state.registered=true
+    state.run=true
+    local x=id=="Ice" and -3 or 3
+    assert(T.crossing(state,id,x,42,0,true))
+    T.crossing(state,id,x,0,1,true)
+    T.crossing(state,id,-x,0,2,true)
+    assert(state.energy==100)
+    T.crossing(state,id,x,0,3,true)
+    assert(state.energy==82 and not state.run)
+    state.run=true
+    T.crossing(state,id,x,0,4,true)
+    assert(state.energy==82)
+    T.crossing(state,id,x,-70,5,true)
+    state.danda=true
+    T.crossing(state,id,x,38,6,true)
+    T.crossing(state,id,x,0,8,true)
+    assert(state.energy==76)
+end
+print("Both crossing lanes, warning grace, repeat cap and danda passed")

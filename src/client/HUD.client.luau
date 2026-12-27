@@ -223,7 +223,7 @@ if run:IsStudio() then
     corner(admin,1,.5,-8,0)
     local open=button(gui,0,0,67,46,"Admin",function() admin.Visible=not admin.Visible end)
     corner(open,1,0,-199,66)
-    for i,key in ipairs({"Start","Falls","Next","Back","Top","Rain","Market","Cold","Rescue","Pass"}) do
+    for i,key in ipairs({"Start","Falls","Next","Back","Top","Rain","Market","Cold","Rescue","Pass","Boards","Ice"}) do
         button(admin,3+(i-1)%3*100,3+math.floor((i-1)/3)*46,97,44,key,function()
             admin.Visible=false
             travel:FireServer(key)

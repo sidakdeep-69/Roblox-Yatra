@@ -378,7 +378,7 @@ local kit=Instance.new("RemoteEvent")
 kit.Name="YatraBag"
 kit.Parent=game:GetService("ReplicatedStorage")
 local states={}
-print("[Yatra A2.2] Summit and pass ready")
+print("[Yatra A2.3] Crossings ready")
 local function reset(p,char)
     local root=char:WaitForChild("HumanoidRootPart",10)
     local s=states[p]
@@ -428,6 +428,9 @@ end
 -- repair or new inventory through the equipment remote.
 local function rescue(p,s,char)
     if s.shop then kit:FireClient(p,"Closed") end
+    s.quest=nil
+    s.due=os.clock()+40
+    s.crossing=nil
     Trek.rescue(s)
     reset(p,char)
     notice(p,"You collapsed and were rescued • Free return to "..names[s.k])
@@ -587,8 +590,8 @@ end
 local pass=points[50]
 local cycleStart=nil
 local stones={}
-local function marker(side,words,color)
-    local post=block("Pass sign",V(6,2,.3),C(pass+V(side*3.6,7,11)),color)
+local function marker(side,words,color,origin)
+    local post=block("Pass sign",V(6,2,.3),C((origin or pass)+V(side*3.6,7,11)),color)
     post.CanCollide=false
     local gui=Instance.new("SurfaceGui",post)
     gui.Face=Enum.NormalId.Back
@@ -609,14 +612,33 @@ for i=1,7 do
     b.Transparency=1
     stones[i]=b
 end
+local crossings={Boards=points[27],Ice=points[121]}
+for name,pos in pairs(crossings) do
+    local ice=name=="Ice"
+    local side=ice and -1 or 1
+    local start=pos+V(0,0,12)
+    marker(-side,ice and "SAFE →" or "← SAFE",rgb(29,108,86),start)
+    marker(side,ice and "ICE" or "WEAK BOARDS",rgb(151,67,25),start)
+    for j=-5,5 do
+        local patch=block(name,V(5,.09,2.28),C(pos+V(side*2.57,.06,j*2.4)),
+            ice and rgb(161,215,232) or rgb(77,49,36),ice and M.Ice or M.WoodPlanks)
+        patch.CanCollide=false
+        patch.Transparency=ice and .16 or .12
+        if j%2==0 then
+            local stripe=block("Caution",V(.26,.09,2),C(pos+V(side*.25,.13,j*2.4)),gold,M.Neon)
+            stripe.CanCollide=false
+        end
+    end
+end
 local function hazard(s,pos,now)
     local offset=pos-pass
     if math.abs(offset.Z)>64 or math.abs(offset.X)>24 then return end
     if not cycleStart or now-cycleStart>=20 then cycleStart=now end
     local age=now-cycleStart
+    if s.wave~=cycleStart then s.wave=cycleStart s.entered=now end
     if age<5 then return "Rockfall in "..math.ceil(5-age).."s • Keep LEFT or wait before the sign" end
     if age<7 then
-        if Trek.strike(s,cycleStart,age,offset.X,offset.Y,offset.Z) then
+        if now-s.entered>=1.5 and Trek.strike(s,cycleStart,age,offset.X,offset.Y,offset.Z) then
             return "Loose rock • −22 health. Move left!"
         end
         return "Rockfall • Left lane clear"
@@ -643,6 +665,14 @@ if studio then
     jump.OnServerEvent:Connect(function(p,key)
         local s=states[p]
         if not s or not p.Character or type(key)~="string" then return end
+        if key=="Boards" or key=="Ice" then
+            s.k=key=="Ice" and 6 or 2
+            s.quest=nil
+            s.crossing=nil
+            reset(p,p.Character)
+            p.Character:PivotTo(C(crossings[key]+V(0,5,34)))
+            return
+        end
         if key=="Pass" then
             s.k=3
             reset(p,p.Character)
@@ -717,11 +747,18 @@ while true do
             else
                 pace=Trek.tick(s,dt,moving,slope,rain,timber,hum.Sit)
             end
+            local caution
+            for id,origin in pairs(crossings) do
+                local offset=root.Position-origin
+                local message,limit=Trek.crossing(s,id,offset.X,offset.Z,os.clock(),moving)
+                if message then caution=message end
+                if limit then pace=math.min(pace,limit) end
+            end
             hum.WalkSpeed=pace
             local nearCamp=math.abs(index-stops[math.clamp(math.floor(index/24+.5)+1,1,#stops)])<=1
             local sheltered=hum.Sit or (nearCamp and not moving) or (index==12 and not moving)
             local summit=index==N
-            local alert=hazard(s,root.Position,os.clock())
+            local alert=caution or hazard(s,root.Position,os.clock())
             if not summit then Trek.survive(s,dt,rain,index,moving,sheltered) end
             if s.registered then
                 local height=root.Position.Y
@@ -784,7 +821,7 @@ while true do
                         notice(p,"Trail bonus  •  Full stamina")
                     end
                 end
-            elseif s.k>3 and now>=(s.due or math.huge) and moving and not rain then
+            elseif not alert and s.k>3 and now>=(s.due or math.huge) and moving and not rain then
                 s.due=now+random:NextInteger(75,110)
                 local walk=random:NextInteger(1,2)==1
                 s.quest={walk=walk,time=0,z=root.Position.Z,deadline=now+22}

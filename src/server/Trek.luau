@@ -197,6 +197,39 @@ function Trek.hint(s,i,timber)
     if i<=15 then return "Left for stone steps  •  Right for timber across the gorge" end
     return "Collect the stamp by the Jungle Chatti gate"
 end
+-- Signed offsets relative to each crossing. Registered players can always
+-- walk the marked side at their normal pace. No forced movement on touch.
+function Trek.crossing(s,id,x,z,now,moving)
+    local ice=id=="Ice"
+    local half=ice and 13 or 16
+    if math.abs(z)>62 or math.abs(x)>14 then
+        if s.crossing==id then s.crossing=nil end
+        return
+    end
+    if s.crossing~=id then
+        s.crossing=id
+        s.cautionAt=now
+        s.slipped=false
+    end
+    local hazard=ice and "Ice" or "Weak boards"
+    local risky=(ice and x<0) or (not ice and x>0)
+    local safe=ice and "RIGHT" or "LEFT"
+    if math.abs(z)>half then
+        if z<0 then return end
+        return hazard.." ahead • Keep "..safe.." or walk"
+    end
+    if not risky then return "Safe footing • Stay on this side" end
+    if not s.registered then return hazard.." • Walk carefully" end
+    if s.run and moving and now-s.cautionAt>=1.5 and not s.slipped then
+        s.slipped=true
+        s.run=false
+        local cost=s.danda and 6 or 18
+        s.energy=math.max(0,s.energy-cost)
+        return "Lost footing • −"..cost.." stamina",5
+    end
+    return hazard.." • Walk or move "..safe,s.danda and 12 or 8
+end
+
 function Trek.strike(s,wave,age,x,y,z)
     if not s.registered or s.lastWave==wave or age<5 or age>=7 then return false end
     if x<=0 or x>8 or math.abs(z)>10 or y<0 or y>9 then return false end
