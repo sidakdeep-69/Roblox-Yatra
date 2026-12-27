@@ -31,7 +31,7 @@ end
 function Climate.night(s,i)
     return s.mode==1 or s.mode==2 or (i>=96 and i<116)
 end
-function Climate.apply(s,dt,sky,night,moving,shelter,summit)
+function Climate.apply(s,dt,sky,night,moving,shelter,summit,mountain)
     local expired=false
     local snow=sky=="Snow" or sky=="Blizzard"
     local wind=sky=="Blizzard" or sky=="Thunderstorm"
@@ -41,13 +41,13 @@ function Climate.apply(s,dt,sky,night,moving,shelter,summit)
         s.charge=math.max(0,s.charge-dt*(hard and 1.5 or 1))
         if s.charge==0 then s.light=false expired=true end
     elseif shelter or summit then
-        s.charge=math.min(150,s.charge+dt*12)
+        s.charge=math.min(75*((s.suit or 1)+1),s.charge+dt*12)
     end
-    if s.registered and not summit and not shelter then
+    if s.registered and not summit and not shelter and not mountain then
         local chill=(night and .33 or 0)+(snow and .91 or 0)+(wind and .55 or 0)+(sky=="Fog" and .12 or 0)
         if s.layer=="jacket" then chill=chill*.22 elseif s.layer=="coat" then chill=chill*.65 end
         s.warmth=math.max(0,s.warmth-dt*(chill+(hard and .6 or 0)))
-        if moving and hard then s.energy=math.max(0,s.energy-dt*1.1) end
+        if moving and hard and s.run then s.energy=math.max(0,s.energy-dt*1.1) end
         if snow then mult=s.danda and .91 or .77 end
         if night and not s.light then mult=mult*.9 end
         if sky=="Fog" and s.run then mult=mult*.94 end

@@ -45,9 +45,6 @@
       "Field": {
         "$path": "src/server/Field.luau"
       },
-      "Lakes": {
-        "$path": "src/server/Lakes.luau"
-      },
       "Highlands": {
         "$path": "src/server/Highlands.luau"
       },
@@ -56,6 +53,15 @@
       },
       "Slides": {
         "$path": "src/server/Slides.luau"
+      },
+      "Alpine": {
+        "$path": "src/server/Alpine.luau"
+      },
+      "Climb": {
+        "$path": "src/server/Climb.luau"
+      },
+      "Dome": {
+        "$path": "src/server/Dome.luau"
       }
     },
     "StarterPlayer": {

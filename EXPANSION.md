@@ -1,5 +1,5 @@
 # Expansion plan — pilgrimage, expeditions and revenue
-Updated 28 December 2026. [B and B2](B.md) and [Phase C](C.md) are ready for Studio testing. Later expansions remain proposals. No live Robux purchases or ads are enabled.
+Updated 28 December 2026. [C2](C2.md) combines the two retired lake routes and brings the Kedar Dome expedition forward for Studio testing. Later expansions remain proposals. No live Robux purchases or ads are enabled.
 
 ## Core direction
 
@@ -10,8 +10,7 @@ Keep the original free Gaurikund–Kedarnath journey, its passport, coin economy
 | Gaurikund shrine and hot spring | Optional rest and refill point with journal discovery |
 | Bhairavnath Temple | Stairs and narrow ridge, optional side stamp, village panorama, free return walk |
 | Bhim Shila | Existing rear courtyard landmark; add discovery and a memory |
-| Chorabari Tal | Rocky glacial basin, weather decision and a scenic collectible |
-| Vasuki Tal | Longer high-altitude side trek, camp and supply planning |
+| Mirror Lake | One glacial basin with a camera and refill stop along the Kedar Dome ascent |
 | Kedar Dome | Fictional expedition branch from the summit town, glacier traverse, fixed ropes, two camps and summit flag |
 | Kedarnath Peak | Harder optional expedition, steeper ice, exposed ridges, weather windows and a distinct summit reward |
 
@@ -48,7 +47,7 @@ Use small designated ad locations in non-sacred areas: bazaar wall, rest lodge n
 2. B2 (in playtest) — route registry and first optional branch (Bhairavnath and Bhim Shila). Verify branch checkpoint recovery, signs, returning to the main route and session reload.
 3. C (in playtest) — weather fronts, night, trail hazards, Asha, postcards and lake routes.
 4. D — co-op and transport.
-5. F1 — summit town and Kedar Dome expedition vertical slice, followed by harder Kedarnath Peak. Add climbing gear shop and test entirely free completion.
+5. F1 — finish summit town and consider a second peak after the C2 playtest.
 6. E — real Robux support products, gear, cosmetic items and optional revives using the verified persistence layer. No product IDs are invented.
 7. F/G — remaining world, art, performance, seasonal events and approved ad slots. There is no fixed launch date.
 

@@ -4,8 +4,6 @@ local Field={}
 local photos={
     PhotoFalls={"photoFalls",1,"Mist on the Mandakini",25},
     PhotoPeak={"photoPeak",6,"First light at camp",35},
-    PhotoChora={"photoChora",7,"Chorabari Tal",70,1},
-    PhotoVasuki={"photoVasuki",7,"Vasuki Tal",100,2}
 }
 local litter={Clean1={1,3},Clean2={2,4},Clean3={4,5}}
 -- Guide at walking speed. A sprint stretches the gap, and a brief pause
@@ -28,15 +26,8 @@ function Field.act(s,key)
         return "Gaurikund • Dadaji warmed his hands here before leaving.",true
     end
     if key=="Charge" or key=="LakeFire" then
-        s.warmth,s.energy,s.charge=100,100,150
+        s.warmth,s.energy,s.charge=100,100,75*(s.suit+1)
         return "Campfire • Warm again. Torch fully charged."
-    end
-    if key=="LakeBack" then
-        if s.lake>0 then return "Free return to Kedarnath",true,"return" end
-        return "Enter the trail from the courtyard first."
-    end
-    if key=="LakeGuide" then
-        return "Nima • Rest by the fire. The ice bridge ahead is easier at a walk."
     end
     local shot=photos[key]
     if shot then

@@ -65,6 +65,9 @@ return function(parent,player,remote,widget,button,label,close)
     end)
     local function update()
         summary.Text="YATRA   /   "..(attr("StampCount") or 0).." of 7 this trek\nBest "..count().."/7  •  Completed "..(attr("trips") or 0)
+        if (attr("summits") or 0)>0 then
+            summary.Text=summary.Text.."\nKedar Dome  ★  "..attr("summits").." summits   •   "..(attr("returns") or 0).." returns"
+        end
         for i,b in ipairs(stamps) do
             b.BackgroundColor3=earned(i) and teal or rgb(221,208,180)
             b.TextColor3=earned(i) and paper or ink
@@ -100,7 +103,7 @@ return function(parent,player,remote,widget,button,label,close)
             update()
         end)
     end
-    for _,key in ipairs({"album","StampCount","trips","stone","ridge","everRepaired","everDelivered","DailyReady","SaveStatus","coins"}) do
+    for _,key in ipairs({"summits","returns","album","StampCount","trips","stone","ridge","everRepaired","everDelivered","DailyReady","SaveStatus","coins"}) do
         player:GetAttributeChangedSignal(key):Connect(update)
     end
     page:GetPropertyChangedSignal("Visible"):Connect(function()

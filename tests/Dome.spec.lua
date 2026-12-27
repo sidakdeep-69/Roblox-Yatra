@@ -1,0 +1,140 @@
+-- Portable trek simulation with a minimal transform stub for clipped movement.
+math.clamp=math.clamp or function(x,a,b) return math.min(b,math.max(a,x)) end
+math.noise=math.noise or function(x,y,z) return .4*math.sin(.7*x+.2*y+.9*z) end
+local D=dofile("src/server/Dome.luau")
+local P=dofile("src/server/Progress.luau")
+local T=dofile("src/server/Trek.luau")
+local C=dofile("src/server/Climate.luau")
+local function add(a,b) return setmetatable({X=a.X+b.X,Y=a.Y+b.Y,Z=a.Z+b.Z},getmetatable(a)) end
+local function vec(x,y,z) return setmetatable({X=x,Y=y,Z=z},{__add=add}) end
+local env=setmetatable({
+    require=function(id) assert(id=="Dome") return D end,
+    script={Parent={WaitForChild=function(_,id) return id end}},
+    Vector3={new=vec,zero=vec(0,0,0)},CFrame={lookAt=function(x) return x end}
+},{__index=_G})
+local A=assert(loadfile("src/server/Climb.luau","t",env))()
+local function fresh() return P.init(T.new()) end
+local function save(s)
+    local d=P.encode(s)
+    assert(P.valid(d))
+    return P.restore(fresh(),d)
+end
+local v2=P.encode(fresh())
+for _,k in ipairs({"suit","ownsRed","ownsBlack","down","summits","returns","mirror"}) do v2[k]=nil end
+v2.version,v2.lakeStage,v2.k,v2.coins,v2.photoVasuki=2,3,7,719,1
+for id=1,2 do
+    v2.lake=id
+    local migrated=P.restore(fresh(),v2)
+    assert(migrated.lake==0 and migrated.lakeStage==0 and migrated.k==7 and migrated.coins==719 and migrated.photoVasuki==1)
+end
+local s=fresh()
+s.coins=1100
+assert(not select(2,D.equip(s,4)))
+D.equip(s,3)
+assert(s.suit==3 and s.coins==0 and s.charge==300)
+s.snacks=6
+s=save(s)
+assert(not select(2,D.equip(s,1)))
+s.snacks=0
+D.equip(s,1)
+D.equip(s,3)
+assert(s.ownsBlack==1 and s.suit==3 and s.coins==0)
+D.equip(s,2)
+assert(s.suit==3)
+s.coins=550
+D.equip(s,2)
+assert(s.suit==2 and s.coins==0 and s.charge==225)
+local invalid=P.encode(s)
+invalid.ownsRed=0
+assert(not P.valid(invalid))
+for difficulty=0,2 do
+    s.mode=difficulty
+    s.energy=12
+    s.registered=true
+    for i=1,40 do
+        T.tick(s,.1,true,true,true,false,false)
+        C.apply(s,.1,"Blizzard",true,true,false,false)
+    end
+    assert(s.energy>12)
+end
+assert(D.altitude(2190)==6831 and D.altitude(832)==5000)
+local bed,w=D.surface(2270,409,0)
+assert(w and w-bed>30)
+local last=0
+local steep=0
+for d=55,4980 do
+    local y,n=D.sample(d)
+    local h,w=D.surface(d,n,0)
+    assert(not w,"flooded route "..d)
+    local bridge=d>=1515 and d<=1557
+    local rope=(d>=3478 and d<=3515) or (d>=4088 and d<=4125)
+    if not bridge and not rope and d>56 then
+        assert(math.abs(h-y)<6,"blocked trail "..d.." "..h.." "..y)
+        steep=math.max(steep,math.abs(h-last))
+    end
+    last=h
+end
+print("Profile migration, kit ownership, walking recovery, basin and trail OK. Max rise per stud",steep)
+local base=vec(0,0,0)
+local function roundtrip(tier)
+    local state=fresh()
+    state.k,state.stamped,state.visited,state.registered=7,true,true,true
+    state.coins=1200
+    D.equip(state,tier)
+    local t,d,dir=0,50,1
+    local root={Anchored=false}
+    local pauses,clips=0,0
+    local lastStage=0
+    while t<3700 do
+        local y,n=D.sample(d)
+        if state.rope then
+            if state.rope.paused and state.energy>85 then
+                pauses=pauses+1
+                state.rope.paused=false
+            end
+            y=A.step(state,root,base,.1)
+            d=-root.CFrame.X
+        else
+            local _,lost=D.update(state,d,y+3,n,t)
+            assert(not lost,"unexpected recovery at "..d.." stage "..state.lakeStage.." dir "..dir)
+            if lastStage~=state.lakeStage then
+                lastStage=state.lakeStage
+                D.refill(state)
+                local check=save(state)
+                local x,h,z=D.spawn(check)
+                assert(not select(2,D.update(check,-x,h+3,-z,t)))
+            end
+            if dir==1 and d>=4979 then
+                assert(state.lakeStage==8)
+                A.action(state,"DomeTop",root)
+                A.action(state,"DomeTop",root)
+                assert(state.summits==1 and state.down==1)
+                dir=-1
+            elseif dir==-1 and d<=90 then
+                assert(state.lakeStage==1)
+                A.action(state,"DomeLeave",root)
+                break
+            end
+            if math.abs(d-2260)<1 then A.action(state,"Mirror",root) end
+            for i,row in ipairs(D.walls) do
+                local edge=dir==1 and row[1]-5 or row[2]+5
+                if math.abs(d-edge)<.5 then
+                    A.clip(state,root,i,dir==-1)
+                    assert(root.Anchored and state.rope,"clip "..i.." at "..d)
+                    clips=clips+1
+                end
+            end
+            if not state.rope then
+                T.tick(state,.1,true,true,false,false,false)
+                d=d+dir*.8
+            end
+        end
+        D.expose(state,.1,D.altitude(y),"Clear",false)
+        assert(state.hp>0,"collapsed at "..d)
+        t=t+.1
+    end
+    assert(state.returns==1 and state.lake==0 and state.mirror==1 and clips==4 and not root.Anchored)
+    assert(save(state).summits==1)
+    print("Round trip passed",tier,"pauses",pauses,"model seconds",math.floor(t))
+end
+for id=1,3 do roundtrip(id) end

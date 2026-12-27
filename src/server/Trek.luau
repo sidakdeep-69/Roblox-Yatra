@@ -5,6 +5,7 @@ function Trek.new()
         food=100,water=100,snacks=0,bottles=0,registered=false,gear=false,
         danda=false,repaired=false,stamped=false,visited=false,light=false}
 end
+function Trek.capacity(s) return 3+(s.suit or 1) end
 function Trek.weight(s)
     return (s.gear and 1 or 0)+s.snacks*.5+s.bottles+s.meds*.25
 end
@@ -22,7 +23,7 @@ function Trek.buy(s,id)
     if s.coins<cost then return "You need "..(cost-s.coins).." more coins." end
     if kg>0 then
         if not s.gear then return "Collect the free trek kit first." end
-        if s.snacks+s.bottles+s.meds>=4 or Trek.weight(s)+kg>4 then return "Bag full. Eat or drink first." end
+        if s.snacks+s.bottles+s.meds>=Trek.capacity(s) or Trek.weight(s)+kg>Trek.capacity(s) then return "Bag full. Eat or drink first." end
         s[field]=s[field]+1
     elseif field=="meal" then
         if s.food==100 and s.warmth==100 then return "Already fed and warm." end
@@ -129,8 +130,8 @@ function Trek.act(s,key)
     if not s.gear then return "Pick up a free pack at Packs & Gear, left of the lodge." end
     if key=="PackFood" or key=="PackWater" then
         local drink=key=="PackWater"
-        if s.snacks+s.bottles+s.meds>=4 or Trek.weight(s)+(drink and 1 or .5)>4 then
-            return "Bag full  •  Four slots, 4 kg. Eat or drink to make space."
+        if s.snacks+s.bottles+s.meds>=Trek.capacity(s) or Trek.weight(s)+(drink and 1 or .5)>Trek.capacity(s) then
+            return "Bag full  •  Eat or drink to make space."
         end
         if drink then s.bottles=s.bottles+1 else s.snacks=s.snacks+1 end
         return drink and "Packed one water bottle  •  1 kg" or "Packed one paratha  •  0.5 kg"
@@ -163,13 +164,13 @@ function Trek.tick(s,dt,moving,climbing,wet,timber,sitting)
         s.water=math.max(0,s.water-dt*(s.run and 1.1 or .53))
         s.food=math.max(0,s.food-dt*(s.run and .82 or .41))
         if s.food<25 or s.water<25 then effort=effort*1.35 end
-        s.energy=math.max(0,s.energy-dt*effort)
+        s.energy=s.run and math.max(0,s.energy-dt*effort) or math.min(100,s.energy+dt*3)
     else
         s.energy=math.min(100,s.energy+dt*(sitting and 17 or 8))
     end
     if s.energy<1 or sitting then s.run=false end
     local speed=s.run and 23 or 14
-    if s.energy<10 and s.registered then speed=9 end
+
     if timber and not s.danda then speed=math.min(speed,7) end
     return speed*(wet and (s.danda and .95 or .85) or 1)
 end
@@ -199,6 +200,15 @@ function Trek.hint(s,i,timber)
 end
 -- Signed offsets relative to each crossing. Registered players can always
 -- walk the marked side at their normal pace. No forced movement on touch.
+-- Shared irregular footprints for scenery and server grip checks.
+Trek.patches={Ice={{-3,0,2.6,5},{-2,5,2.3,4},{-4,-7,2,5},{-1,-10,1.65,2.6},{-4,10,1.7,3.4}},
+    Boards={{3,0,2.4,3},{2,6,1.8,2.5},{3.6,-8,1.6,4}}}
+function Trek.patch(id,x,z)
+    for _,v in ipairs(Trek.patches[id]) do
+        if ((x-v[1])/v[3])^2+((z-v[2])/v[4])^2<=1 then return true end
+    end
+    return false
+end
 function Trek.crossing(s,id,x,z,now,moving)
     local ice=id=="Ice"
     local half=ice and 13 or 16
@@ -212,13 +222,12 @@ function Trek.crossing(s,id,x,z,now,moving)
         s.slipped=false
     end
     local hazard=ice and "Ice" or "Weak boards"
-    local risky=(ice and x<0) or (not ice and x>0)
-    local safe=ice and "RIGHT" or "LEFT"
+    local risky=Trek.patch(id,x,z)
     if math.abs(z)>half then
         if z<0 then return end
-        return hazard.." ahead • Keep "..safe.." or walk"
+        return hazard.." ahead • Slow down"
     end
-    if not risky then return "Safe footing • Stay on this side" end
+    if not risky then return "Firm footing" end
     if not s.registered then return hazard.." • Walk carefully" end
     if s.run and moving and now-s.cautionAt>=1.5 and not s.slipped then
         s.slipped=true
@@ -227,7 +236,7 @@ function Trek.crossing(s,id,x,z,now,moving)
         s.energy=math.max(0,s.energy-cost)
         return "Lost footing • −"..cost.." stamina",5
     end
-    return hazard.." • Walk or move "..safe,s.danda and 12 or 8
+    return hazard.." • Walk carefully",s.danda and 12 or 8
 end
 
 function Trek.strike(s,wave,age,x,y,z)

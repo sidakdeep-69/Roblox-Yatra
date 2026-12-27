@@ -3,8 +3,8 @@ local rgb=Color3.fromRGB
 local cards={
     {"PhotoFalls","Mandakini","Tripod at the falls • 25","Dadaji wrote that the spray reached all the way across the path.",rgb(146,198,187),rgb(41,98,79)},
     {"PhotoPeak","Base Camp","Tripod by the gate • 35","The first light found the summit while our camp was still blue.",rgb(255,183,126),rgb(91,84,112)},
-    {"PhotoChora","Chorabari","First left at Kedarnath • 70","A strip of blue between the moraine and an empty sky.",rgb(133,202,227),rgb(44,99,122)},
-    {"PhotoVasuki","Vasuki","Second left at Kedarnath • 100","I thought of turning back at the bridge. Then the wind dropped.",rgb(193,184,226),rgb(59,72,109)}
+    {"PhotoLake","Mirror Lake","Glacial lake tripod • 70","A strip of blue between the moraine and an empty sky.",rgb(133,202,227),rgb(44,99,122)},
+    {"PhotoDome","Kedar Dome","Stamp the summit • 150","The valley looked small from here. We still had the descent ahead.",rgb(193,184,226),rgb(59,72,109)}
 }
 local function count(bits)
     return bits%2+math.floor(bits/2)%2+math.floor(bits/4)%2
@@ -131,14 +131,14 @@ return function(parent,player,widget,button,label)
     local function refresh()
         local total=0
         for i,row in ipairs(cards) do
-            local got=get("p"..string.sub(row[1],2))==1
+            local got=(get(({PhotoLake="mirror",PhotoDome="summits"})[row[1]] or ("p"..string.sub(row[1],2))) or 0)>0
             if got then total=total+1 end
             tabs[i].BackgroundColor3=i==selected and teal or muted
             tabs[i].TextColor3=i==selected and paper or ink
             tabs[i].Text=(got and "✓ " or "")..row[2]
         end
         local row=cards[selected]
-        local got=get("p"..string.sub(row[1],2))==1
+        local got=(get(({PhotoLake="mirror",PhotoDome="summits"})[row[1]] or ("p"..string.sub(row[1],2))) or 0)>0
         pic.BackgroundColor3=got and row[5] or muted
         for _,block in ipairs(ridges) do block.BackgroundColor3=got and row[6] or rgb(154,154,146) end
         water.BackgroundColor3=got and rgb(73,150,163) or rgb(129,138,134)
@@ -150,12 +150,12 @@ return function(parent,player,widget,button,label)
         quest.Text=asha.."   •   Litter "..count(get("cleanup") or 0).."/3\n"..(get("spring")==1 and "Spring visited ✓" or "Hot spring • Behind the Gaurikund gate")
         local name=({"Standard","Night","Hardcore"})[(get("mode") or 0)+1]
         trek.Text=name.."   /   Night wins "..(get("nightWins") or 0).."   •   Hardcore wins "..(get("hardWins") or 0).."\n"..(get("registered") and "Mode locked until Trek Again" or "Change mode by the Gaurikund sign before registering")
-        weather.Text=(get("Weather") or "Clear").."  →  "..(get("Front") or "…").." in "..(get("FrontIn") or 0).."s    /    Torch "..(get("Charge") or 0).."/150\nSwitch off at a gate to recharge, or visit a fire."
+        weather.Text=(get("Weather") or "Clear").."  →  "..(get("Front") or "…").." in "..(get("FrontIn") or 0).."s    /    Torch "..(get("Charge") or 0).."/"..(75*((get("suit") or 1)+1)).."\nSwitch off at a gate to recharge, or visit a fire."
     end
     for i=1,4 do
         tabs[i]=button(page,12+(i-1)*94,198,90,45,"",function() selected=i refresh() end)
     end
-    for _,key in ipairs({"photoFalls","photoPeak","photoChora","photoVasuki","spring","guide","cleanup","Weather","Front","FrontIn","Charge","mode","registered","hardWins","nightWins"}) do
+    for _,key in ipairs({"photoFalls","photoPeak","mirror","summits","suit","spring","guide","cleanup","Weather","Front","FrontIn","Charge","mode","registered","hardWins","nightWins"}) do
         player:GetAttributeChangedSignal(key):Connect(function() if page.Visible then refresh() end end)
     end
     local function show(id)

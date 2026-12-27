@@ -1,5 +1,5 @@
 -- Permanent scenery and prompt anchors. All claims go through Trail.act.
-local Lakes=require(script.Parent:WaitForChild("Lakes"))
+
 local V,C,R,rgb=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromRGB
 local M=Enum.Material
 local tags=game:GetService("CollectionService")
@@ -72,10 +72,10 @@ return function(map,points,station)
         station(pos+V(0,3.5,0),key,title,"Frame a postcard",7)
     end
     local home=points[0]
-    sign(home+V(-7,0,-8),"TREK MODE  •  यात्रा",.27)
-    station(home+V(-7,2,-8),"Mode","Before registration","Change trek mode",6)
+    sign(home+V(-8,0,109),"TREK MODE  •  यात्रा",.27)
+    station(home+V(-8,2,109),"Mode","Before registration","Change trek mode",6)
     -- Quiet wayside shrine and spring behind the market entrance.
-    local spring=home+V(6,0,15)
+    local spring=home+V(31,0,67)
     part("Spring coping",spring,V(11,1.1,6),slate,M.Cobblestone,true)
     part("Spring water",spring+V(-1.8,.61,0),V(6,.15,4.8),rgb(70,167,166),M.Glass)
     local plinth=spring+V(3.2,1,0)
@@ -114,64 +114,55 @@ return function(map,points,station)
             station(bell+V(0,3,0),"Signal","Asha • Orange beacon","Ring the bell",7)
         end
     end
-    local base=points[144]
-    for id,r in ipairs(Lakes.trails) do
-        local nodes=r.nodes
-        local function at(d)
-            local h,z=Lakes.sample(id,d)
-            return base+V(-d,h,-z)
+    -- Broad paved approach. Preserve the old road and the shops beyond the gate.
+    part("Arrival court",home+V(0,-4,74),V(93,7.86,118),slate,M.Cobblestone,true)
+    for side=-1,1,2 do
+        for j=0,5 do
+            local q=home+V(side*43,0,27+j*19)
+            part("Stone parapet",q,V(2,4,19),slate,M.Rock,true)
+            lamp(q+V(-side*2,0,0))
         end
-        sign(at(43)+V(0,0,7),"←  "..string.upper(r.name),-.94)
-        for i=2,#nodes do
-            local a,b=at(nodes[i-1][1]),at(nodes[i][1])
-            local axis=V(b.X-a.X,0,b.Z-a.Z)
-            local turn=CFrame.lookAt(Vector3.zero,axis)
-            local count=math.max(math.ceil(axis.Magnitude/4.6),math.ceil(math.abs(b.Y-a.Y)/.5))
-            local edge=V(axis.Z,0,-axis.X).Unit
-            for j=1,count do
-                local q=a:Lerp(b,(j-.5)/count)
-                local d=base.X-q.X
-                local bridge=id==2 and d>228 and d<257
-                local depth=bridge and .85 or 8
-                local w=bridge and 8.3 or 11.8
-                local len=axis.Magnitude/count+((j==1 or j==count) and 5.9 or .32)
-                part(bridge and "Glacier bridge" or "Glacial moraine",q-V(0,depth*.5,0),
-                    V(w,depth,len),bridge and rgb(148,206,228) or (j%4==0 and snow or slate),
-                    bridge and M.Ice or (j%4==0 and M.Snow or M.Slate),true,turn)
-                if j%5==1 and d>64 and math.abs(d-193)>20 and d<r.finish-19 then
-                    local peg=q+edge*(w*.5-.38)
-                    part("Trail wand",peg+V(0,1,0),V(.24,4.5,.24),iron,M.Metal)
-                    part("Reflector",peg+V(0,3.06,0),V(.36,.7,.36),id==1 and amber or rgb(97,212,255),M.Neon)
-                end
+        for j=1,6 do
+            part("Hewn curb",home+V(side*10,.02,22+j*16),V(1,.15,15.85),iron,M.Slate)
+        end
+    end
+    for i,z in ipairs({45,76,100,108}) do
+        local q=home+V(i==4 and 26 or -26,0,z)
+        local tint=i%2==0 and teal or rust
+        part("Timber frontage",q+V(0,4,0),V(21,8,10),oak,M.WoodPlanks,true)
+        part("Shaded interior",q+V(0,4,5),V(18,6,.25),iron,M.Wood)
+        part("Tin roof",q+V(0,8,2),V(23,.45,16),tint,M.Metal,true,R(.1,0,0))
+        part("Counter",q+V(0,1.6,7),V(17,3.2,1.6),oak,M.Wood,true)
+        for j=-5,5 do
+            part("Scalloped valance",q+V(2*j,6.85,10),V(2,1.2,.28),j%2==0 and tint or snow,M.Fabric)
+            if math.abs(j)>1 then
+                local color=({rust,teal,amber,snow})[(j%4)+1]
+                part("Stock",q+V(j*1.3,3.7,7),V(1,1,1),color,M.Fabric)
             end
         end
-        local camp=at(193)
-        part("Bothy foundation",camp+V(0,-4,2),V(23,8,25),slate,M.Cobblestone,true)
-        for _,side in ipairs({-1,1}) do
-            part("Shelter side",camp+V(8*side,3,9),V(.5,6.2,9),oak,M.WoodPlanks,true)
-            part("Shelter roof",camp+V(4.5*side,7.6,9),V(10,.4,12),id==1 and rust or teal,M.Metal,true,R(0,0,-side*.29))
+        for side=-1,1,2 do
+            part("Awning support",q+V(side*9,3.5,9),V(.44,7,.44),oak,M.Wood,true)
         end
-        part("Windbreak",camp+V(0,3,13.4),V(16,6,.65),oak,M.WoodPlanks,true)
-        part("Tea bench",camp+V(0,1,12),V(10,2,2),oak,M.Wood,true)
-        brazier(camp+V(0,0,7),"LakeFire")
-        lamp(camp+V(8,0,3))
-        sign(camp+V(-7,0,-6),id==1 and "MORAINE  •  REST" or "ICE AHEAD  •  WALK",1.15)
-        if id==2 then station(camp+V(-7,3,-6),"LakeGuide","Nima • Trail note","Read advice",6) end
-        local endPos=at(r.finish)
-        part("Overlook",endPos+V(5,-6,0),V(24,12,31),slate,M.Cobblestone,true)
-        sign(endPos+V(6,0,12),"RETURN  •  KEDARNATH",1.2)
-        station(endPos+V(6,3,11),"LakeBack",r.name,"Return free",7)
-        camera(endPos+V(0,0,-4),"Photo"..r.goal,r.name)
-        for j=-2,2 do
-            local q=endPos+V(-6,0,j*7)
-            part("Safety post",q+V(0,1.25,0),V(.45,3.1,.45),oak,M.Wood,true)
-            if j<2 then part("Handrail",q+V(0,2.5,3.5),V(.36,.36,7),oak,M.Wood,true) end
+        part("Vendor",q+V(0,3.1,5.9),V(2.2,2.7,1),tint,M.Fabric)
+        part("Face",q+V(0,4.95,5.9),V(1.52,1.5,1.38),rgb(173,113,75),M.SmoothPlastic)
+        part("Knit cap",q+V(0,5.65,5.9),V(1.65,.45,1.52),amber,M.Fabric)
+        for side=-1,1,2 do
+            part("Eye",q+V(side*.3,5,6.61),V(.12,.14,.07),iron,M.SmoothPlastic)
         end
-        for j=1,16 do
-            local angle=j*2.4
-            local w=r.water
-            local q=base+V(-w[1]+math.cos(angle)*w[3]*.8,nodes[#nodes][2]-10,-w[2]+math.sin(angle)*w[4]*.8)
-            part("Blue ice",q,V(3+j%6,1+j%4,4+j%5),j%3==0 and snow or rgb(175,217,237),M.Ice,false,R(.28,angle,.12)).Shape=Enum.PartType.Ball
-        end
+        local title=({"ढाबा  •  FOOD","PACKS  •  KIT","पंजीकरण  •  REGISTER","SUPPLIES"})[i]
+        sign(q+V(0,3.4,10.55),title)
+        station(q+V(0,3,8),({"Dhaba","Gear","Register","Shop"})[i],title,
+            ({"Eat free","Collect kit","Register","Shop with coins"})[i],9)
+    end
+    for j=0,2 do
+        local q=home+V(25+j*5,0,37)
+        local bench=Instance.new("Seat")
+        bench.Size=V(4,.6,2.6)
+        bench.Material=M.Wood
+        bench.Color=oak
+        bench.Anchored=true
+        bench.CFrame=C(q+V(0,1.4,0))*R(0,math.pi,0)
+        bench.Parent=folder
+        part("Bench",q+V(0,.62,0),V(3.6,1.35,2),oak,M.Wood,true)
     end
 end

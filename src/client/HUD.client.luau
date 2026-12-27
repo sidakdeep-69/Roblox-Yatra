@@ -59,11 +59,12 @@ for i,v in ipairs({{"Energy","Stamina",rgb(116,220,164)},{"Food","Food",gold},{"
         local number=get(key) or 0
         local weight=key=="Weight"
         value.Text=weight and (number.." kg") or (number.."%")
-        local width=math.clamp(number/(weight and 4 or 100),0,1)
+        local width=math.clamp(number/(weight and (3+(get("suit") or 1)) or 100),0,1)
         fill.BackgroundColor3=(not weight and number<20) and rgb(234,123,87) or v[3]
         tween:Create(fill,TweenInfo.new(.14),{Size=UDim2.fromScale(width,1)}):Play()
     end
     player:GetAttributeChangedSignal(key):Connect(update)
+    if key=="Weight" then player:GetAttributeChangedSignal("suit"):Connect(update) end
     update()
 end
 local guide=widget(gui,"Frame","Journey",0,0,286,66,ink)
@@ -76,9 +77,10 @@ corner(note,.5,0,0,82)
 local menu=widget(gui,"Frame","Passport & pack",0,0,314,302,ink)
 menu.Visible=false
 corner(menu,.5,.5,0,0)
-local passport,shop
+local passport,shop,kits
 local journal,showJournal=require(script.Parent:WaitForChild("Journal"))(gui,player,widget,button,label)
 local function openJournal(id)
+    kits.Visible=false
     if journal.Visible and not id then journal.Visible=false return end
     menu.Visible=false
     passport.Visible=false
@@ -90,11 +92,13 @@ local function closePassport(bag)
     menu.Visible=bag
 end
 local function toggle()
+    kits.Visible=false
     journal.Visible=false
     if passport.Visible then closePassport(false) return end
     menu.Visible=not menu.Visible
 end
 local function openPassport()
+    kits.Visible=false
     journal.Visible=false
     if passport.Visible then closePassport(false) return end
     menu.Visible=false
@@ -143,9 +147,47 @@ local function balance()
     wallet.Text="TRAIL SUPPLIES   /   "..(get("coins") or 0).." coins"
 end
 player:GetAttributeChangedSignal("coins"):Connect(balance)
-actions.OnClientEvent:Connect(function(event,data)
+kits=widget(gui,"Frame","Kedar Dome outfitter",0,0,362,318,ink)
+corner(kits,.5,.5,0,0)
+kits.Visible=false
+local heading=label(kits,12,5,259,39,"")
+heading.TextColor3=gold
+button(kits,286,5,69,39,"Close",function() kits.Visible=false end)
+local kitRows={}
+local colors={rgb(243,185,55),rgb(175,57,43),rgb(32,34,43)}
+local kitTip=label(kits,10,261,342,47,"")
+for i=1,3 do
+    local b=button(kits,10,49+(i-1)*70,342,63,"",function()
+        actions:FireServer("ChooseSuit",i)
+    end)
+    b.BackgroundColor3=colors[i]
+    b.TextColor3=i==1 and ink or cream
+    kitRows[i]=b
+end
+actions.OnClientEvent:Connect(function(event,data,success)
+    if event=="Kits" then
+        menu.Visible=false
+        passport.Visible=false
+        journal.Visible=false
+        shop.Visible=false
+        heading.Text="KEDAR DOME   •   "..(get("coins") or 0).." coins"
+        for i,row in ipairs(data) do
+            local owned=i==1 or get("owns"..row.name)==1
+            local action=owned and "Equip free" or ("Unlock • "..row.cost.." coins")
+            local extra=i==1 and "Standard" or ("+"..((i-1)*10).."% climbing")
+            kitRows[i].Text=row.name.."   /   "..action.."\n"..extra.."   •   "..row.charge.."s light   •   "..row.capacity.." slots"
+        end
+        kitTip.Text="Coin unlocks are permanent. Robux sales are off.\nPlanned prices • Red 80 R$   /   Black 149 R$"
+        kits.Visible=true
+        return
+    elseif event=="KitResult" then
+        kitTip.Text=data
+        kits.Visible=not success
+        return
+    end
     if event=="Postcard" then openJournal(data) return end
     if event=="Shop" then
+        kits.Visible=false
         journal.Visible=false
         menu.Visible=false
         passport.Visible=false
@@ -163,7 +205,7 @@ menu:GetPropertyChangedSignal("Visible"):Connect(function()
 end)
 passport=require(script.Parent:WaitForChild("Passport"))(gui,player,actions,widget,button,label,closePassport)
 local scales={}
-for _,item in ipairs({guide,stats,menu,note,shop}) do scales[item]=Instance.new("UIScale",item) end
+for _,item in ipairs({guide,stats,menu,note,shop,kits}) do scales[item]=Instance.new("UIScale",item) end
 local function layout()
     local small=gui.AbsoluteSize.Y<510 or gui.AbsoluteSize.X<550
     local touch=input.TouchEnabled
@@ -172,6 +214,7 @@ local function layout()
     scales[note].Scale=math.min(1,math.max(.68,gui.AbsoluteSize.X/380))
     scales[menu].Scale=math.clamp(math.min((gui.AbsoluteSize.Y-8)/302,(gui.AbsoluteSize.X-10)/322),.6,1)
     scales[shop].Scale=scales[menu].Scale
+    scales[kits].Scale=math.max(.1,math.min(1.1,(gui.AbsoluteSize.Y-10)/318,(gui.AbsoluteSize.X-14)/362))
     corner(stats,0,1,8,touch and (small and -128 or -176) or -12)
     corner(sprint,1,0,-9,small and 66 or 78)
     corner(pack,1,0,-104,small and 66 or 78)
@@ -210,7 +253,7 @@ local function pointToStop()
             break
         end
     end
-    marker.Enabled=marker.Adornee~=nil and not menu.Visible and not passport.Visible and not shop.Visible and not journal.Visible
+    marker.Enabled=marker.Adornee~=nil and not menu.Visible and not passport.Visible and not shop.Visible and not journal.Visible and not kits.Visible
 end
 tags:GetInstanceAddedSignal("YatraStop"):Connect(pointToStop)
 tags:GetInstanceRemovedSignal("YatraStop"):Connect(pointToStop)
@@ -218,21 +261,22 @@ local function refresh()
     pointToStop()
     header.Text=(get("Altitude") or 1982).." m  •  "..((get("Night") and "☾ " or "")..(get("Weather") or "Dawn")).." • "..(get("coins") or 0).." coins"
     goal.Text=(get("Goal") or "Jungle Chatti").."   /   "..(get("Km") or 0).." of 17 km"
-    if get("LakePercent") then goal.Text=(get("Goal") or "Lake").."   /   "..get("LakePercent").."%   •   Optional" end
+    if get("LakePercent") then goal.Text="Dome "..(get("down")==1 and "↓ " or "↑ ")..get("LakePercent").."%  •  O₂ "..(get("Oxygen") or 100).."%" end
     if get("RidgePercent") then goal.Text="Bhairavnath   /   "..get("RidgePercent").."%   •   Optional" end
     hint.Text=get("Hint") or ""
     if not get("registered") and (get("Km") or 0)<.1 then
-        hint.Text=({"Standard","Night","Hardcore"})[(get("mode") or 0)+1].." • Change mode at sign or register on the left"
+        hint.Text=({"Standard","Night","Hardcore"})[(get("mode") or 0)+1].." • Change mode at sign or register at the left desk"
     end
     if hint.Text=="" then hint.Text="Follow the trail to the next gate" end
-    sprint.Text=get("Running") and "Walk" or "Sprint"
+    local clip=get("Clip") or ""
+    sprint.Text=clip~="" and clip or (get("Running") and "Walk" or "Sprint")
     pack.Text=input.TouchEnabled and "Bag • Pass" or "Bag  [B]"
     local f,w=get("snacks") or 0,get("bottles") or 0
     stamps.Text="Passport   "..(get("StampCount") or 0).."/7"..(get("DailyReady") and "   •   Gift" or "")
     title.Text=get("SaveStatus") or "Loading passport…"
     story.Text=get("stamped") and "Dadaji shared his last paratha with a traveller here." or
         (get("visited") and "Dadaji stopped by these falls. I heard them too." or "One page left in Dadaji’s old passport.")
-    weight.Text=get("gear") and ((f+w+(get("meds") or 0)).."/4 slots  •  "..(get("Weight") or 0).."/4 kg"..(get("repaired") and "  •  Seva ✓" or "")) or "Pick up your kit in Gaurikund"
+    weight.Text=get("gear") and ((f+w+(get("meds") or 0)).."/"..(3+(get("suit") or 1)).." slots  •  "..(get("Weight") or 0).."/"..(3+(get("suit") or 1)).." kg"..(get("repaired") and "  •  Seva ✓" or "")) or "Pick up your kit in Gaurikund"
     buttons.Medicine.Text="Medicine ×"..(get("meds") or 0)
     buttons.Layer.Text="Layer • "..(get("layer") or "none")
     if get("Darshan") then story.Text="Kedarnath • Darshan complete"
@@ -240,15 +284,16 @@ local function refresh()
     buttons.Eat.Text="Paratha  ×"..f
     buttons.Drink.Text="Water  ×"..w
     buttons.Danda.Text=get("danda") and "Stow danda" or "Use danda"
-    buttons.Torch.Text=(get("light") and "Off" or "Torch").." • "..math.ceil((get("Charge") or 0)/1.5).."%"
+    buttons.Torch.Text=(get("light") and "Off" or "Torch").." • "..math.ceil(100*(get("Charge") or 0)/(75*((get("suit") or 1)+1))).."%"
     note.Text=get("Notice") or ""
-    note.Visible=note.Text~="" and not menu.Visible and not passport.Visible and not shop.Visible and not journal.Visible
+    note.Visible=note.Text~="" and not menu.Visible and not passport.Visible and not shop.Visible and not journal.Visible and not kits.Visible
 end
-for _,key in ipairs({"mode","Weather","Night","Charge","guide","LakePercent","SaveStatus","StampCount","branch","RidgePercent","DailyReady","Darshan","coins","meds","delivery","layer","Altitude","Goal","Hint","Running","Km","snacks","bottles","visited","gear","danda","stamped","registered","repaired","Weight","light","Notice"}) do
+for _,key in ipairs({"Clip","Oxygen","down","suit","mode","Weather","Night","Charge","guide","LakePercent","SaveStatus","StampCount","branch","RidgePercent","DailyReady","Darshan","coins","meds","delivery","layer","Altitude","Goal","Hint","Running","Km","snacks","bottles","visited","gear","danda","stamped","registered","repaired","Weight","light","Notice"}) do
     player:GetAttributeChangedSignal(key):Connect(refresh)
 end
 menu:GetPropertyChangedSignal("Visible"):Connect(refresh)
 journal:GetPropertyChangedSignal("Visible"):Connect(refresh)
+kits:GetPropertyChangedSignal("Visible"):Connect(refresh)
 passport:GetPropertyChangedSignal("Visible"):Connect(refresh)
 shop:GetPropertyChangedSignal("Visible"):Connect(refresh)
 local feedback=label(menu,12,78,290,37,"")
@@ -265,12 +310,12 @@ refresh()
 local travel
 if run:IsStudio() then
     travel=storage:WaitForChild("StudioTravel")
-    local admin=widget(gui,"Frame","Studio only",0,0,404,280,ink)
+    local admin=widget(gui,"Frame","Studio only",0,0,404,326,ink)
     admin.Visible=false
     corner(admin,1,.5,-8,0)
     local adminScale=Instance.new("UIScale",admin)
     local function resizeAdmin()
-        adminScale.Scale=math.max(.15,math.min(1,(gui.AbsoluteSize.X-16)/404,(gui.AbsoluteSize.Y-8)/280))
+        adminScale.Scale=math.max(.15,math.min(1,(gui.AbsoluteSize.X-16)/404,(gui.AbsoluteSize.Y-8)/326))
     end
     gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeAdmin)
     resizeAdmin()
@@ -279,10 +324,11 @@ if run:IsStudio() then
         passport.Visible=false
         menu.Visible=false
         shop.Visible=false
+        kits.Visible=false
         admin.Visible=not admin.Visible
     end)
     corner(open,1,0,-199,66)
-    for i,key in ipairs({"Start","Falls","Next","Back","Top","Rain","Market","Cold","Rescue","Pass","Boards","Ice","Ridge","Chora","Vasuki","Asha","Night","Fog","Snow","Clear","Slide","Snowfall","Resume"}) do
+    for i,key in ipairs({"Start","Falls","Next","Back","Top","Rain","Market","Cold","Rescue","Pass","Boards","Ice","Ridge","Dome","Glacier","Lake","Wall","Summit","Asha","Night","Fog","Snow","Clear","Slide","Snowfall","Resume"}) do
         button(admin,3+(i-1)%4*100,3+math.floor((i-1)/4)*46,97,44,key=="Snowfall" and "Avalanche" or key,function()
             admin.Visible=false
             travel:FireServer(key)

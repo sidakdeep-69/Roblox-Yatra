@@ -1,7 +1,7 @@
 -- Pure rules, no Roblox services. Run with texlua or Lua 5.4 from repo root.
 math.clamp=math.clamp or function(x,a,b) return math.min(b,math.max(a,x)) end
 local function module(id) return dofile("src/server/"..id..".luau") end
-local P,T,F,L,C=module("Progress"),module("Trek"),module("Field"),module("Lakes"),module("Climate")
+local P,T,F,L,C=module("Progress"),module("Trek"),module("Field"),module("Dome"),module("Climate")
 local function new() return P.init(T.new()) end
 local function restore(s) return P.restore(new(),P.encode(s)) end
 -- Fixed v1 fixture from B, deliberately independent of the v2 encoder.
@@ -11,7 +11,7 @@ local old={version=1,registered=true,gear=true,danda=true,repaired=true,stamped=
     k=7,delivery=2,album=7,trips=1,day=20750,branch=2,layer="jacket",receipts={test=456}}
 local s=P.restore(new(),old)
 assert(s.coins==491 and s.album==7 and s.branch==2 and s.receipts.test==456)
-assert(s.charge==150 and s.mode==0 and s.lake==0 and P.encode(s).version==2)
+assert(s.charge==150 and s.mode==0 and s.lake==0 and P.encode(s).version==3)
 assert(restore(s).layer=="jacket")
 for k,v in pairs(old) do if k~="version" and k~="receipts" then assert(P.encode(s)[k]==v,k) end end
 local bad=P.encode(s)
@@ -37,7 +37,7 @@ T.act(s,"Gear")
 s.light=true
 s.charge=1
 local speed,expired=C.apply(s,1,"Blizzard",true,true,false,false)
-assert(expired and not s.light and s.charge==0 and speed<1 and s.energy<100 and s.warmth<100)
+assert(expired and not s.light and s.charge==0 and speed<1 and s.energy==100 and s.warmth<100)
 F.act(s,"Charge")
 assert(s.charge==150 and s.warmth==100)
 F.act(s,"Spring")
@@ -71,43 +71,11 @@ s.k=7
 assert(P.finish(s) and not P.finish(s) and s.hardWins==1)
 for _,key in ipairs({"PhotoFalls","PhotoPeak","PhotoFalls","PhotoChora","PhotoVasuki"}) do F.act(s,key) end
 assert(s.coins==520)
-for id,r in ipairs(L.trails) do
-    local function tick(d)
-        local y,z=L.sample(id,d)
-        return L.update(s,d,y+3,z,d/21)
-    end
-    tick(50)
-    tick(r.finish)
-    assert(s.lake==id and s.lakeStage==1)
-    local y,n=L.sample(id,58)
-    assert(select(2,L.update(s,58,y-14,n,3)))
-    for d=56,r.finish do
-        local h,lost,percent=tick(d)
-        assert(h and not lost and percent>=0 and percent<=100)
-        if d==193 or d==r.finish-6 then
-            s=restore(s)
-            local x,sy,z=L.spawn(s)
-            assert(x==-d and sy==h and z==-select(2,L.sample(id,d)))
-            assert(not select(2,L.update(s,-x,sy+4,-z,d/21)))
-        end
-    end
-    assert(s.lakeStage==3)
-    F.act(s,"Photo"..r.goal)
-    F.act(s,"Photo"..r.goal)
-    assert(s.coins==(id==1 and 590 or 690))
-    if id==1 then
-        for d=r.finish,45,-1 do tick(d) end
-    else
-        assert(select(3,F.act(s,"LakeBack"))=="return")
-        L.clear(s)
-    end
-    assert(s.lake==0 and s.lakeStage==0)
-end
 local fresh=P.restart(s,new())
-assert(fresh.guide==0 and fresh.cleanup==7 and fresh.photoVasuki==1 and fresh.mode==0)
-assert(fresh.hardWins==1 and fresh.coins==690)
+assert(fresh.guide==0 and fresh.cleanup==7 and fresh.mode==0)
+assert(fresh.hardWins==1 and fresh.coins==520)
 assert(C.night(fresh,96) and not C.night(fresh,116))
-print("Field: v1 migration, modes, quest order, recharge, replay and both lake routes passed")
+print("Field: v1 migration, modes, quest order, recharge and replay passed")
 local c=C.new(0,{NextInteger=function(_,a,b) return b end})
 assert(C.tick(c,54)=="Clear" and C.tick(c,55)=="Fog" and C.tick(c,85)=="Clear")
 assert(C.localSky("Snow",44)=="Fog" and C.localSky("Thunderstorm",103)=="Blizzard")

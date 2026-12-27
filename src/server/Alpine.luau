@@ -1,0 +1,166 @@
+-- Terrain carries the route. Only the ladder, anchors and tent decks use parts.
+local D=require(script.Parent:WaitForChild("Dome"))
+local V,C,R,rgb=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromRGB
+local M=Enum.Material
+return function(map,base,station)
+    local f=Instance.new("Folder",map)
+    f.Name="Kedar Dome"
+    local gold,red,coal,steel=rgb(248,174,28),rgb(185,48,32),rgb(44,53,62),rgb(156,171,175)
+    local function p(name,pos,size,mat,col,solid,rot)
+        local b=Instance.new("Part")
+        b.Name=name
+        b.Size=size
+        b.Anchored=true
+        b.CFrame=C(pos)*(rot or C())
+        b.Material=mat
+        b.Color=col
+        b.CanCollide=solid==true
+        b.CanTouch=false
+        b.CanQuery=solid==true
+        b.Parent=f
+        return b
+    end
+    local function line(a,b,w,tint,mat,solid)
+        return p("Fixed line",(a+b)/2,V(w,w,(b-a).Magnitude+.12),mat or M.Fabric,tint,solid,CFrame.lookAt(Vector3.zero,b-a))
+    end
+    local function at(d)
+        local y,n=D.sample(d)
+        return base+V(-d,y,-n)
+    end
+    local function flag(a,tint)
+        p("Bamboo wand",a+V(0,1,0),V(.19,8,.19),M.Wood,coal)
+        p("Wind marker",a+V(1.31,4.3,0),V(2.62,1.17,.09),M.Fabric,tint,false,R(0,.18,-.16))
+    end
+    local function tent(a,tint)
+        for _,side in ipairs({-1,1}) do
+            p("Flysheet",a+V(0,2,side*2.38),V(12,9,.3),M.Fabric,tint,false,R(side*.7,0,0))
+            line(a+V(0,5.5,0),a+V(0,0,side*7),.11,red)
+            for _,x in ipairs({-6,6}) do
+                line(a+V(x,5.5,0),a+V(x,0,side*4.75),.21,coal)
+            end
+        end
+        p("Inner tent",a+V(0,1.9,0),V(11,4,4.1),M.Fabric,coal)
+        p("Vent",a+V(5.6,2,0),V(.25,3.5,2.6),M.Neon,rgb(255,201,103))
+        line(a+V(-6,5.46,0),a+V(6,5.46,0),.21,coal)
+    end
+    for i,d in ipairs(D.camps) do
+        local q=at(d)
+        p("Wind shelf",q-V(0,2.97,0),V(31,6,32),M.Snow,rgb(222,234,238),true)
+        flag(q+V(0,0,6),gold)
+        if i<8 then
+            tent(q+V(-5,0,10),gold)
+            if i~=6 and i~=7 then tent(q+V(4,0,-10),red) end
+            for j=1,3 do
+                p("Oxygen",q+V(4,1.58,5+j),V(3.25,.95,.95),M.Metal,j==1 and red or steel,false,R(0,0,1.57)).Shape=Enum.PartType.Cylinder
+            end
+            station(q+V(2,3,5),"DomeRest",D.names[i],"Refill • Free",8)
+            station(q+V(-6,3,-5),"Outfitters","Expedition supplies","Choose kit",7)
+            if i==4 then
+                station(q+V(11,3,-12),"Mirror","Mirror Lake • 5,000 m","Frame postcard",7)
+                p("Camera",q+V(11,2.9,-12),V(1.6,.92,1),M.Metal,coal)
+                for j=-1,1 do line(q+V(11,2.9,-12),q+V(11+j,0,-12+j*j),.13,coal) end
+            end
+            station(q+V(11,3,0),"DomeLeave","Kedarnath",i==1 and "Leave expedition" or "End climb • Return free",5)
+        else
+            flag(q+V(2,0,-3),red)
+            station(q+V(1,3,-3),"DomeTop","Kedar Dome • 6,831 m","Stamp & descend",10)
+        end
+    end
+    p("West approach",at(60)-V(0,3,0),V(36,6,12),M.Slate,steel,true)
+    -- Welded ladder bridge, with a continuous narrow collision deck between rungs.
+    local a,b=at(1510),at(1562)
+    local axis=b-a
+    local edge=V(axis.Z,0,-axis.X).Unit
+    p("Ladder footing",(a+b)/2-V(0,.35,0),V(4.3,.5,axis.Magnitude+.6),M.Metal,steel,true,CFrame.lookAt(Vector3.zero,axis)).Transparency=1
+    for j=0,28 do
+        local q=a:Lerp(b,j/28)
+        line(q-edge*2.15,q+edge*2.15,.28,steel,M.Metal)
+    end
+    for _,side in ipairs({-1,1}) do
+        local off=edge*side*2.1
+        line(a+off,b+off,.32,coal,M.Metal)
+        line(a+off+V(0,2.8,0),b+off+V(0,2.8,0),.13,red)
+    end
+    for i,row in ipairs(D.walls) do
+        local bottom,top=at(row[1]),at(row[2])
+        flag(bottom+V(3,0,5),red)
+        flag(top+V(-4,0,5),red)
+        local start=bottom+V(5,0,0)
+        local stop=top+V(-5,0,0)
+        line(start,top+V(6,3,0),.24,red)
+        line(top+V(6,3,0),stop,.24,red)
+        for j=0,8 do
+            local q=bottom:Lerp(top,j/8)
+            line(q+V(5,1,0),q-V(3,0,0),.24,steel,M.Metal)
+        end
+        station(start+V(0,3,0),"Up"..i,"Fixed rope • "..i,"Clip in to ascend",8)
+        station(stop+V(0,3,0),"Down"..i,"Fixed rope • "..i,"Clip in to rappel",8)
+    end
+    local rng=Random.new(8817)
+    local last
+    for d=112,4950,19 do
+        local h,n=D.sample(d)
+        local q=at(d)
+        local gap=(d>=1495 and d<=1570) or (d>3452 and d<3550) or (d>4054 and d<4160)
+        if gap then last=nil else
+            local stake=q+V(0,.45,3.6*math.sin(d/83))
+            if last then line(last,stake,.17,red) end
+            last=stake
+            if d%5==0 then flag(q+V(0,0,5),d>4160 and red or gold) end
+        end
+        if d%3==0 then
+            local side=rng:NextInteger(0,1)==0 and 1 or -1
+            for j=1,5 do
+                local x=d+rng:NextNumber(-8,8)
+                local z=n+side*rng:NextNumber(13,64)
+                local y,water=D.surface(x,z,h)
+                if not water and math.abs(z-select(2,D.sample(x)))>10 and x>425 then
+                    local size=rng:NextNumber(1.7,10)
+                    local pos=base+V(-x,y,-z)
+                    local turn=R(.3,x,.31)
+                    p("Gneiss",pos,V(size*1.6,size,size*1.35),M.Rock,coal,true,turn).Shape=Enum.PartType.Ball
+                    if size>6 then
+                        p("Snow lip",pos+V(0,size*.28,0),V(size*1.44,size*.59,size*1.16),M.Snow,rgb(232,238,240),false,turn).Shape=Enum.PartType.Ball
+                    end
+                end
+            end
+        end
+    end
+    -- The far lip of the cirque carries a broken icefall. Every rib follows
+    -- the sampled slope down to the water instead of a free-standing sheet.
+    for j=-5,5 do
+        local lastIce
+        for n=710-math.abs(j)*9,516,-8 do
+            local d=2244+j*3.8+9*math.sin(n/49)+rng:NextNumber(-1,1)
+            local height,level=D.surface(d,n,0)
+            local pos=base+V(-d,(level or height)+1.5,-n)
+            if lastIce then
+                local span=pos-lastIce
+                local tint=j%3==0 and rgb(137,181,204) or rgb(202,224,235)
+                p("Icefall rib",(lastIce+pos)/2,V(4.4+rng:NextNumber(0,2),5,span.Magnitude+3),
+                    M.Ice,tint,false,CFrame.lookAt(lastIce,pos))
+                if span.Magnitude>18 then
+                    p("Fracture",pos,V(6,9,7),M.Snow,rgb(229,238,245),false,R(.42,j,.31))
+                end
+            end
+            lastIce=pos
+            if level then break end
+        end
+    end
+    -- A last windbreak offers a refill on the hardest part of the descent.
+    local bivvy=at(4400)
+    p("Bivouac",bivvy-V(0,3,0),V(12,6,15),M.Snow,rgb(227,235,243),true)
+    flag(bivvy+V(0,0,6),gold)
+    for j=1,3 do
+        p("Spare cylinder",bivvy+V(j,1.53,4),V(3,.93,.93),M.Metal,steel,false,R(0,0,1.57)).Shape=Enum.PartType.Cylinder
+    end
+    station(bivvy+V(2,2,4),"DomeRest","Windbreak • Free","Rest and refill",8)
+    for i=1,36 do
+        local theta=i*2.4
+        local d,n=2270+202*math.cos(theta),409+126*math.sin(theta)
+        local _,w=D.surface(d,n,0)
+        if w then
+            p("Drift ice",base+V(-d,w,-n),V(6+i%13,2+i%4,4+i%9),M.Ice,rgb(174,214,231),false,R(.15,theta,.08)).Shape=Enum.PartType.Ball
+        end
+    end
+end

@@ -27,7 +27,9 @@ return function(char,s)
         part.Parent=group
         return part
     end
-    local ochre=rgb(221,128,43)
+    local mountain=s.lake==1
+    local suit=({rgb(245,179,28),rgb(191,43,35),rgb(31,35,44)})[s.suit or 1]
+    local ochre=mountain and suit or rgb(221,128,43)
     local dark=rgb(33,62,65)
     local pack=C(0,-.13,torso.Size.Z*.5+.42)
     attach(torso,pack,V(1.66,1.92,.86),dark)
@@ -36,14 +38,50 @@ return function(char,s)
     for _,side in ipairs({-1,1}) do
         attach(torso,pack*C(side*.55,.25,.48),V(.13,1.59,.12),rgb(224,191,127))
     end
-    if hand and s.danda then
+    if mountain then
+        local steel=rgb(158,176,188)
+        local strap=rgb(33,39,46)
+        for j=0,3 do
+            attach(torso,C(0,torso.Size.Y*(j/4-.375),0),V(torso.Size.X+.32,torso.Size.Y*.29,torso.Size.Z+.35),suit)
+        end
+        attach(torso,C(0,-.55,0),V(torso.Size.X+.43,.2,torso.Size.Z+.48),strap)
+        for _,sign in ipairs({-1,1}) do
+            local side=sign==1 and "Right" or "Left"
+            local arm=char:FindFirstChild(side.."UpperArm") or char:FindFirstChild(side.." Arm")
+            local boot=char:FindFirstChild(side.."Foot") or char:FindFirstChild(side.." Leg")
+            if arm then
+                for j=-1,1 do
+                    attach(arm,C(0,j*arm.Size.Y*.31,0),V(arm.Size.X+.26,arm.Size.Y*.34,arm.Size.Z+.26),suit)
+                end
+            end
+            if boot then
+                attach(boot,C(0,-boot.Size.Y*.5,0),V(boot.Size.X+.12,.16,boot.Size.Z+.24),steel,M.Metal)
+                for j=-1,1 do
+                    attach(boot,C(.32*j,-boot.Size.Y*.5,-boot.Size.Z*.55),V(.12,.24,.38),strap,M.Metal)
+                end
+            end
+            attach(torso,C(sign*.67,.18,-torso.Size.Z*.5-.22)*R(0,0,sign*.19),V(.21,1.65,.13),strap)
+            attach(torso,pack*C(sign*.64,0,.7)*R(0,0,1.57),V(2,.51,.51),steel,M.Metal).Shape=Enum.PartType.Cylinder
+        end
+        local head=char:FindFirstChild("Head")
+        if head then
+            attach(head,C(0,.39,0),V(1.65,.93,1.65),suit).Shape=Enum.PartType.Ball
+            attach(head,C(0,.29,-.77),V(.5,.3,.21),steel,M.Metal)
+        end
+        if hand then
+            local grip=C(0,hand.Name=="Right Arm" and -.85 or 0,-.29)*R(-.19,0,0)
+            attach(hand,grip,V(.16,2.45,.16),strap,M.Metal)
+            attach(hand,grip*C(0,1.15,-.18)*R(.16,0,0),V(.17,.18,1.28),steel,M.Metal)
+            attach(hand,grip*C(0,.97,-.77)*R(-.4,0,0),V(.13,.49,.11),steel,M.Metal)
+        end
+    elseif hand and s.danda then
         local grip=C(0,hand.Name=="Right Arm" and -.85 or 0,-.29)*R(.1,0,.09)
         attach(hand,grip*C(0,-.43,0),V(.14,4.42,.14),rgb(127,86,48),M.Wood)
         attach(hand,grip*C(0,.57,0),V(.18,.84,.18),ochre)
     elseif not s.danda then
         attach(torso,pack*C(-.97,0,0),V(.14,3.85,.14),rgb(127,86,48),M.Wood)
     end
-    if s.layer~="none" then
+    if s.layer~="none" and not mountain then
         local coat=s.layer=="coat" and rgb(230,166,42) or rgb(142,55,50)
         attach(torso,C(0,0,0),torso.Size+V(.12,.13,.13),coat)
         attach(torso,C(0,torso.Size.Y*.43,0),V(torso.Size.X+.25,.23,torso.Size.Z+.28),dark)

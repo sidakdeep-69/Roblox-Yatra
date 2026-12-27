@@ -17,6 +17,11 @@ assert(s.bottles==2 and s.snacks==2 and T.weight(s)==4)
 local light=T.new()
 T.act(light,"Register")
 T.act(light,"Gear")
+s.energy=30
+for i=1,25 do T.tick(s,.1,true,true,true,false,false) end
+assert(s.energy>30)
+s.energy=100
+s.run,light.run=true,true
 for i=1,25 do
     T.tick(s,.1,true,true,false,false,false)
     T.tick(light,.1,true,true,false,false,false)
@@ -29,8 +34,9 @@ local speed=T.tick(s,.1,true,true,true,true,false)
 T.act(s,"Danda")
 assert(T.tick(s,.1,true,true,true,true,false)<speed)
 s.run=true
-for i=1,220 do T.tick(s,.1,true,true,true,true,false) end
-assert(s.energy==0 and not s.run)
+for i=1,220 do T.tick(s,.1,true,true,true,true,false) if not s.run then break end end
+assert(s.energy<1 and not s.run)
+s.energy=0
 T.tick(s,1,false,false,false,false,true)
 assert(s.energy==17)
 T.act(s,"Repair")

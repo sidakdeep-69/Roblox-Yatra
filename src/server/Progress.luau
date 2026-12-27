@@ -7,8 +7,10 @@ local limits={coins=1000000000,meds=4,bottles=4,snacks=4,k=7,delivery=3,album=7,
 -- v1 has no field journal. Keep reading it and upgrade on the next write.
 local journal={mode=2,charge=150,guide=3,cleanup=7,spring=1,photoFalls=1,photoPeak=1,
     photoChora=1,photoVasuki=1,lake=2,lakeStage=3,hardWins=1000000,nightWins=1000000}
+local climb={suit=3,ownsRed=1,ownsBlack=1,down=1,summits=1000000,returns=1000000,mirror=1}
 local function default(k) return k=="charge" and 150 or 0 end
 function Progress.init(s)
+    for k in pairs(climb) do s[k]=s[k] or (k=="suit" and 1 or 0) end
     for k in pairs(journal) do s[k]=s[k] or default(k) end
     for _,key in ipairs(booleans) do s[key]=s[key] or false end
     for key in pairs(limits) do s[key]=s[key] or 0 end
@@ -16,17 +18,30 @@ function Progress.init(s)
     return s
 end
 function Progress.encode(s)
-    local out={version=2,layer=s.layer,receipts={}}
+    local out={version=3,layer=s.layer,receipts={}}
     for _,key in ipairs(booleans) do out[key]=s[key] end
     for key in pairs(limits) do out[key]=s[key] end
+    for k in pairs(climb) do out[k]=s[k] end
     for k in pairs(journal) do out[k]=math.ceil(s[k]) end
     for id,product in pairs(s.receipts) do out.receipts[id]=product end
     return out
 end
 function Progress.valid(d)
-    if type(d)~="table" or (d.version~=1 and d.version~=2) or type(d.receipts)~="table" then return false end
-    if d.version==2 then
-        for k,max in pairs(journal) do
+    if type(d)~="table" or (d.version~=1 and d.version~=2 and d.version~=3) or type(d.receipts)~="table" then return false end
+    if d.version==3 then
+        for k,max in pairs(climb) do
+            local n=d[k]
+            if type(n)~="number" or n%1~=0 or n<0 or n>max then return false end
+        end
+        if d.suit<1 or (d.suit==2 and d.ownsRed~=1) or (d.suit==3 and d.ownsBlack~=1) then return false end
+        if d.returns>d.summits or (d.down==1 and (d.lake==0 or d.summits==0)) then return false end
+    end
+    if d.version>=2 then
+        for k,limit in pairs(journal) do
+            local max=limit
+            if d.version==3 then
+                if k=="charge" then max=75*(d.suit+1) elseif k=="lakeStage" then max=8 elseif k=="lake" then max=1 end
+            end
             local n=d[k]
             if type(n)~="number" or n%1~=0 or n<0 or n>max then return false end
         end
@@ -34,14 +49,16 @@ function Progress.valid(d)
         if d.lake>0 and (d.k~=7 or d.branch~=0) then return false end
     end
     for key in pairs(d) do
-        if key~="version" and key~="layer" and key~="receipts" and limits[key]==nil and not (d.version==2 and journal[key]) then
+        if key~="version" and key~="layer" and key~="receipts" and limits[key]==nil and not (d.version>=2 and journal[key]) and not (d.version==3 and climb[key]) then
             local known=false
             for _,name in ipairs(booleans) do if name==key then known=true break end end
             if not known then return false end
         end
     end
     for _,key in ipairs(booleans) do if type(d[key])~="boolean" then return false end end
-    for key,max in pairs(limits) do
+    for key,limit in pairs(limits) do
+        local max=limit
+        if d.version==3 and (key=="meds" or key=="snacks" or key=="bottles") then max=3+d.suit end
         local n=d[key]
         if type(n)~="number" or n%1~=0 or n<0 or n>max then return false end
     end
@@ -52,7 +69,8 @@ function Progress.valid(d)
     if d.k<1 or (d.branch>0 and d.k~=7) or (d.finished and d.k~=7) then return false end
     if d.registered and d.k>=2 and not (d.stamped and d.visited) then return false end
     if d.stamped and (not d.registered or d.k<2) then return false end
-    if d.meds+d.bottles+d.snacks>4 or d.meds*.25+d.snacks*.5+d.bottles>3 then return false end
+    local cap=3+(d.suit or 1)
+    if d.meds+d.bottles+d.snacks>cap or d.meds*.25+d.snacks*.5+d.bottles>cap-1 then return false end
     if not d.gear and (d.light or d.danda or d.meds+d.bottles+d.snacks>0) then return false end
     return true
 end
@@ -61,6 +79,9 @@ function Progress.restore(s,d)
     for _,key in ipairs(booleans) do s[key]=d[key] end
     for key in pairs(limits) do s[key]=d[key] end
     for k in pairs(journal) do s[k]=d[k] or default(k) end
+    for k in pairs(climb) do s[k]=d[k] or (k=="suit" and 1 or 0) end
+    -- Retired lookouts have no equivalent safe spawn on the new mountain.
+    if d.version<3 then s.lake,s.lakeStage=0,0 end
     s.layer=d.layer
     s.receipts={}
     for id,product in pairs(d.receipts) do s.receipts[id]=product end
@@ -71,7 +92,8 @@ function Progress.restart(s,fresh)
     new.k,new.branch,new.delivery=1,0,0
     new.registered,new.stamped,new.visited,new.repaired,new.darshan,new.finished=false,false,false,false,false,false
     new.lake,new.lakeStage,new.guide,new.mode=0,0,0,0
-    new.charge=150
+    new.down=0
+    new.charge=75*(new.suit+1)
     return new
 end
 function Progress.current(s)
