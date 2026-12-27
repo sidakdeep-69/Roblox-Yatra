@@ -6,7 +6,12 @@
     "ServerScriptService": {
       "$className": "ServerScriptService",
       "$ignoreUnknownInstances": true,
-      "Trail": { "$path": "src/server/Trail.server.luau" }
+      "Trail": {
+        "$path": "src/server/Trail.server.luau"
+      },
+      "A1Environment": {
+        "$path": "src/server/A1Environment.luau"
+      }
     },
     "StarterPlayer": {
       "$className": "StarterPlayer",
@@ -14,7 +19,9 @@
       "StarterPlayerScripts": {
         "$className": "StarterPlayerScripts",
         "$ignoreUnknownInstances": true,
-        "HUD": { "$path": "src/client/HUD.client.luau" }
+        "HUD": {
+          "$path": "src/client/HUD.client.luau"
+        }
       }
     }
   }

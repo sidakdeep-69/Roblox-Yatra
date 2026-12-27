@@ -30,7 +30,7 @@ local light=game:GetService("Lighting")
 light.ClockTime=7.4
 light.Brightness=2.3
 light.OutdoorAmbient=rgb(133,151,164)
-local mist=Instance.new("Atmosphere")
+local mist=light:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
 mist.Density=.245
 mist.Haze=1.3
 mist.Color=rgb(204,221,232)
@@ -76,6 +76,9 @@ for i=0,N do
     y=y+(rises[i] or 0)
     points[i]=V(bends[i+1],y,-36*i)
 end
+local opening=require(script.Parent:WaitForChild("A1Environment")).new({
+    points=points, terrain=terrain, map=map
+})
 local function surface(x,z)
     local u=math.clamp(-z/36,0,N)
     local i=math.min(N-1,math.floor(u))
@@ -99,18 +102,19 @@ local function surface(x,z)
     local m=M.Grass
     if d<14 then m=M.Ground elseif d>87 or cut>.2 then m=M.Rock end
     if h-a.Y>line-math.max(0,u-92)*2.25 then m=M.Snow end
+    if u<=24 then return opening.surface(x,z,a,u,h,m) end
     return h,m
 end
 -- Build a surface shell in aligned 64-stud tiles. No external assets.
 local function tile(x0,z0)
-    local heights,skin={},{}
+    local heights,skin,water={},{},{}
     local lo,hi=1e5,-1e5
     for i=1,16 do
-        heights[i],skin[i]={},{}
+        heights[i],skin[i],water[i]={},{},{}
         for k=1,16 do
-            local h,m=surface(x0+i*4-2,z0+k*4-2)
-            heights[i][k],skin[i][k]=h,m
-            lo,hi=math.min(lo,h),math.max(hi,h)
+            local h,m,w=surface(x0+i*4-2,z0+k*4-2)
+            heights[i][k],skin[i][k],water[i][k]=h,m,w
+            lo,hi=math.min(lo,h),math.max(hi,w or h)
         end
     end
     lo=math.floor(lo/4)*4-32
@@ -123,8 +127,13 @@ local function tile(x0,z0)
             mat[i][j],occ[i][j]=mm,oo
             for k=1,16 do
                 local depth=heights[i][k]-lo-(j-1)*4
+                local level=water[i][k]
                 oo[k]=math.clamp(depth*.25,0,1)
                 mm[k]=depth<=0 and M.Air or (depth>12 and M.Rock or skin[i][k])
+                if level and depth<=0 and level>lo+(j-1)*4 then
+                    mm[k]=M.Water
+                    oo[k]=math.clamp((level-lo-(j-1)*4)/4,0,1)
+                end
             end
         end
     end
@@ -174,7 +183,9 @@ local function path()
         local axis=V(b.X-a.X,0,b.Z-a.Z)
         local len=axis.Magnitude
         local yaw=CFrame.lookAt(Vector3.zero,axis)
-        if i>24 and i<=30 then
+        if i<=24 then
+            opening.trail(i,a,b,rises[i])
+        elseif i<=30 then
             for j=1,15 do
                 local p=a:Lerp(b,(j-.5)/15)
                 block("Bridge plank",V(12,.7,2.36),C(p-V(0,.35,0)),rgb(122+j%4*7,86,54),M.WoodPlanks)
@@ -319,12 +330,17 @@ end
 local shops={}
 for k,item in ipairs({"Chai","Paratha","Water","Maggi","Hot soup","Biscuits"}) do
     local pos=points[stops[k]]+V(13,0,0)
-    local counter=block(item,V(4,3,12),C(pos+V(0,1.5,0)),wood,M.WoodPlanks)
-    for _,z in ipairs({-5,5}) do
-        block("Post",V(.6,9,.6),C(pos+V(1,4,z)),wood)
-    end
-    for j=-3,3 do
-        block("Canvas",V(9,.45,2),C(pos+V(0,8,j*2))*rot(0,0,.12),j%2==0 and rgb(192,71,38) or rgb(242,218,163),M.Fabric)
+    local counter
+    if k<=2 then
+        counter=opening.stall(pos,item)
+    else
+        counter=block(item,V(4,3,12),C(pos+V(0,1.5,0)),wood,M.WoodPlanks)
+        for _,z in ipairs({-5,5}) do
+            block("Post",V(.6,9,.6),C(pos+V(1,4,z)),wood)
+        end
+        for j=-3,3 do
+            block("Canvas",V(9,.45,2),C(pos+V(0,8,j*2))*rot(0,0,.12),j%2==0 and rgb(192,71,38) or rgb(242,218,163),M.Fabric)
+        end
     end
     local prompt=Instance.new("ProximityPrompt",counter)
     prompt.ObjectText=item.." stall"
@@ -367,6 +383,7 @@ local again=Instance.new("ProximityPrompt",finish)
 again.ActionText="Trek again"
 again.HoldDuration=1
 task.spawn(valley)
+task.defer(opening.scenery,surface)
 local states={}
 local function reset(p,char)
     local root=char:WaitForChild("HumanoidRootPart",10)
