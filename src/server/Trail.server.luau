@@ -1,0 +1,499 @@
+-- Yatra | short fictional test route. Generated once per server.
+local Players = game:GetService("Players")
+local remote = Instance.new("RemoteEvent")
+remote.Name = "ToggleSprint"
+remote.Parent = game:GetService("ReplicatedStorage")
+local WALK, RUN, DRAIN, RECOVERY = 14, 23, 12, 8
+local V, C, rgb = Vector3.new, CFrame.new, Color3.fromRGB
+local map = Instance.new("Folder", workspace)
+map.Name = "Yatra"
+local wood, stone, gold = rgb(111,70,45), rgb(112,121,124), rgb(255,171,55)
+local function block(name,size,cf,color,material)
+    local p = Instance.new("Part")
+    p.Name, p.Anchored, p.Size, p.CFrame = name,true,size,cf
+    p.Color, p.Material = color, material or Enum.Material.Slate
+    p.Parent = map
+    return p
+end
+local function beam(a,b,width,height,color,material)
+    return block("Span",V(width,height,(b-a).Magnitude+.4),CFrame.lookAt((a+b)/2,b),color,material)
+end
+local stops={0,24,48,72,96,120,144}
+local names={"Gaurikund","Jungle Chatti","Bheembali","Rambara","Linchauli","Base Camp","Kedarnath"}
+local N=144
+local studio=game:GetService("RunService"):IsStudio()
+local random=Random.new()
+local points = {}
+local rng = Random.new(42)
+local terrain=workspace.Terrain
+local light=game:GetService("Lighting")
+light.ClockTime=7.4
+light.Brightness=2.3
+light.OutdoorAmbient=rgb(133,151,164)
+local mist=Instance.new("Atmosphere")
+mist.Density=.245
+mist.Haze=1.3
+mist.Color=rgb(204,221,232)
+mist.Decay=rgb(114,136,164)
+mist.Parent=light
+light.GlobalShadows=true
+local function house(pos,side,tint)
+    local function part(n,x,y,z,w,h,d,color,mat)
+        return block(n,V(w,h,d),C(pos+V(x*side,y,z)),color,mat)
+    end
+    part("Stone footings",0,-6,0,18,12,23,stone)
+    part("Masonry",0,1.4,0,16.4,2.8,21.4,stone,Enum.Material.Cobblestone)
+    part("Plaster",0,6,0,16,12,21,rgb(228,207,171),Enum.Material.Concrete)
+    part("Door",-8,4,0,.4,8,4,wood)
+    for _,j in ipairs({-1,1}) do
+        local roof=part("Tin roof",0,14,6*j,20,.65,13,tint,Enum.Material.Metal)
+        roof.CFrame=roof.CFrame*CFrame.Angles(j*.31,0,0)
+        part("Shutters",-8,6,j*6,.5,5,5,tint)
+        part("Light",-8.3,6,j*6,.3,3.8,3.8,rgb(90,124,134),Enum.Material.Glass)
+        part("Frame",-8.6,6,j*6,.2,4,.3,wood)
+    end
+end
+local M=Enum.Material
+local rot=CFrame.Angles
+local rand=function(a,b) return rng:NextNumber(a,b) end
+local function oval(name,cf,x,y,z,col,mat)
+    local p=block(name,V(x,y,z),cf,col,mat)
+    p.Shape=Enum.PartType.Ball
+    p.CanCollide=false
+    return p
+end
+-- Uneven cadence with level landings at camps, a traverse and a ravine.
+local bends={0,0,0,4,19,46,77,94,89,65,35,15,10,8,-13,-45,-79,-96,-90,-63,-27,4,25,33,33,33,33,33,33,33,33,30,14,-17,-41,-52,-53,-50,-26,6,44,76,83,70,42,11,-6,-8,-8}
+local rises={0,0,2,4,8,9,4,0,2,6,8,0,0,4,8,9,5,0,3,7,8,5,0,0,0,0,0,0,0,0,3,7,9,7,2,0,0,5,7,8,4,0,2,7,9,6,0,0}
+for i=49,N do
+    local t=i-48
+    bends[i+1]=-8+math.sin(t*.26)*64*math.sin(t*.11)^2
+    rises[i]=(i%24<3 or i%24>21) and 0 or (3+math.floor(5*math.sin(i*.24)^2))
+    if i%24<3 or i%24>21 then bends[i+1]=-8 else bends[i+1]=-8+(bends[i+1]+8)*math.min(1,(i%24-2)/5,(22-i%24)/5) end
+end
+local y=80
+for i=0,N do
+    y=y+(rises[i] or 0)
+    points[i]=V(bends[i+1],y,-36*i)
+end
+local function surface(x,z)
+    local u=math.clamp(-z/36,0,N)
+    local i=math.min(N-1,math.floor(u))
+    local a=points[i]:Lerp(points[i+1],u-i)
+    local dx=x-a.X
+    local d=math.max(math.abs(dx),-z-N*36,z)
+    local n=math.noise
+    local rough=n(x/55,z/55,.76)*18+n(x/18,z/18,1.7)*6
+    if u==N and d<58 then return a.Y-2,M.Snow end
+    local slope=math.max(0,d-24)
+    local cut=math.clamp((3-math.abs(u-27))*.8,0,1)
+    local base=a.Y-1.8+math.clamp(slope/34,0,1)*rough
+    base=base+math.min(slope,94)*(dx<0 and .71 or -.67)
+    base=base-cut*118*math.clamp((185-d)/115,0,1)
+    local t=math.max(0,d-90)
+    local ridge=1-math.abs(n(x/142,z/173,2.71)*1.6)
+    local crags=1-math.abs(n(x/43,z/64,.43)*1.6)
+    local lift=t*(.46+.82*ridge+.28*crags+.46*n(x/210,z/205,.55))
+    local h=base+lift
+    local line=98+34*n(x/80,z/70,.8)+rough
+    local m=M.Grass
+    if d<14 then m=M.Ground elseif d>87 or cut>.2 then m=M.Rock end
+    if h-a.Y>line-math.max(0,u-92)*2.25 then m=M.Snow end
+    return h,m
+end
+-- Build a surface shell in aligned 64-stud tiles. No external assets.
+local function tile(x0,z0)
+    local heights,skin={},{}
+    local lo,hi=1e5,-1e5
+    for i=1,16 do
+        heights[i],skin[i]={},{}
+        for k=1,16 do
+            local h,m=surface(x0+i*4-2,z0+k*4-2)
+            heights[i][k],skin[i][k]=h,m
+            lo,hi=math.min(lo,h),math.max(hi,h)
+        end
+    end
+    lo=math.floor(lo/4)*4-32
+    hi=math.ceil(hi/4)*4+4
+    local mat,occ={},{}
+    for i=1,16 do
+        mat[i],occ[i]={},{}
+        for j=1,(hi-lo)/4 do
+            local mm,oo={},{}
+            mat[i][j],occ[i][j]=mm,oo
+            for k=1,16 do
+                local depth=heights[i][k]-lo-(j-1)*4
+                oo[k]=math.clamp(depth*.25,0,1)
+                mm[k]=depth<=0 and M.Air or (depth>12 and M.Rock or skin[i][k])
+            end
+        end
+    end
+    terrain:WriteVoxels(Region3.new(V(x0,lo,z0),V(x0+64,hi,z0+64)),4,mat,occ)
+end
+local function valley()
+    local count=0
+    for ring=0,6 do
+        for z=-82-ring,ring do
+            for x=-ring-1,ring do
+                if x==-ring-1 or x==ring or z==-82-ring or z==ring then
+                    tile(64*x,64*z)
+                    count=count+1
+                    if count%5==0 then task.wait() end
+                end
+            end
+        end
+    end
+    print("[Yatra] Snow basin complete",count)
+end
+local function cedar(pos,scale)
+    local f=C(pos)*rot(0,rand(0,6),rand(-.055,.055))
+    local trunk=block("Deodar",V(24,1.35,1.35)*scale,f*C(0,11*scale,0)*rot(0,0,math.pi/2),rgb(79,57,43),M.Wood)
+    trunk.Shape=Enum.PartType.Cylinder
+    local tint=rand(-9,10)
+    for level=0,5 do
+        local length=(9-level*1.32)*scale
+        local count=level<4 and 6 or 4
+        for j=1,count do
+            local r=length*rand(.72,1.13)
+            local branch=Instance.new("WedgePart")
+            branch.Name="Fir spray"
+            branch.Anchored=true
+            branch.CanCollide=false
+            branch.Material=M.Grass
+            branch.Color=rgb(23+level*3+tint,60+level*6+tint,46+level*5+tint)
+            branch.Size=V(r*.8,scale*3.7,r)
+            branch.CFrame=f*rot(0,j*6.283/count+level*1.7+rand(-.12,.12),0)
+                *C(0,(6+level*3.4+rand(-.52,.52))*scale,-r*.42)*rot(-.22,0,rand(-.16,.16))
+            branch.Parent=map
+        end
+    end
+end
+local function path()
+    for i=1,N do
+        local a,b=points[i-1],points[i]
+        local axis=V(b.X-a.X,0,b.Z-a.Z)
+        local len=axis.Magnitude
+        local yaw=CFrame.lookAt(Vector3.zero,axis)
+        if i>24 and i<=30 then
+            for j=1,15 do
+                local p=a:Lerp(b,(j-.5)/15)
+                block("Bridge plank",V(12,.7,2.36),C(p-V(0,.35,0)),rgb(122+j%4*7,86,54),M.WoodPlanks)
+            end
+            for _,s in ipairs({-1,1}) do
+                for h=1,4,3 do
+                    local d=V(s*5.3,h,0)
+                    beam(a+d,b+d,.36,.36,wood,M.Wood)
+                end
+            end
+        else
+            local steps=math.max(6,math.ceil(rises[i]/.65))
+            for j=1,steps do
+                local p=a:Lerp(b,(j-.5)/steps)
+                local f=C(p)*yaw
+                local tone=rng:NextInteger(115,147)
+                local width=rand(13,15)
+                local depth=len/steps+((j==1 or j==steps) and 3 or .4)
+                block("Flagstone",V(width,3.6,depth),f*C(0,-1.8,0),rgb(tone+9,tone+4,tone-4),M.Slate)
+                if i>=4 and i<=N-3 and i%12~=0 and i%12~=1 then
+                    local wall=i%7<4
+                    local s=wall and -1 or 1
+                    local h=wall and rand(3.8,5.4) or rand(.5,1.1)
+                    block("Dry stone",V(1.8,h+4,depth),f*C(s*8,h*.5-2,0),rgb(tone-28,tone-26,tone-21),M.Cobblestone)
+                    if wall then
+                        block("Cap",V(2.1,.5,depth),f*C(s*8,h,0),stone,M.Slate)
+                    end
+                end
+            end
+            if i>3 and i<108 and i~=12 and i~=13 then
+                for _,s in ipairs({-1,1}) do
+                    local x,z=a.X+s*rand(29,67),a.Z-rand(2,24)
+                    local ground=surface(x,z)
+                    if (i+s)%3~=0 and (i<77 or i%3==0) then cedar(V(x,ground-1,z),rand(.76,1.55)) end
+                    local r=rand(3,9)
+                    oval("Scree",C(x+3,ground,z)*rot(.1,i,.4),r*2,r,r*1.4,stone,M.Rock)
+                end
+            end
+        end
+    end
+end
+path()
+for _,i in ipairs({0,1,2,47,48,119,120}) do
+    for _,s in ipairs({-1,1}) do
+        house(points[i]+V(s*24,0,0),s,s==1 and rgb(37,91,95) or rgb(142,57,41))
+    end
+end
+-- Cables hang between two pairs of pylons.
+for _,side in ipairs({-1,1}) do
+    local prev
+    for j=0,24 do
+        local t=j/4
+        local n=math.min(29,24+math.floor(t))
+        local foot=points[n]:Lerp(points[n+1],24+t-n)+V(side*5.3,0,0)
+        local top=foot+V(0,7+16*((t-3)/3)^2,0)
+        local w=(j==0 or j==24) and 1.2 or .17
+        beam(foot,top,w,w,stone,Enum.Material.Metal)
+        if prev then beam(prev,top,.45,.45,wood) end
+        prev=top
+    end
+end
+local function mule(origin,angle,coat,cloth)
+    local f=C(origin)*rot(0,angle,0)
+    local dark=rgb(44,35,32)
+    local cream=rgb(202,181,146)
+    local model=Instance.new("Model",map)
+    model.Name="Pack mule"
+    local function shape(x,y,z,w,h,d,color,pitch,roll)
+        local p=oval("Mule",f*C(x,y,z)*rot(pitch or 0,0,roll or 0),w,h,d,color,M.SmoothPlastic)
+        p.Parent=model
+    end
+    shape(0,3.1,0,1.98,2.18,4.55,coat)
+    shape(0,4,-1.86,1.25,2.94,1.57,coat,-.42)
+    shape(0,4.95,-2.68,1.15,1.38,2.05,coat,-.45)
+    shape(0,4.48,-3.46,1,.94,1.04,cream,-.45)
+    shape(0,4.79,-3.11,1.17,1.19,.19,cloth,-.44)
+    shape(0,4.65,-1.39,.4,2.17,.65,dark,-.5)
+    shape(0,2.32,2.23,.41,3.15,.49,dark,-.19)
+    shape(0,4,.19,2.37,.72,2.74,cloth)
+    shape(0,4.39,.19,1.56,.53,2.04,wood)
+    for _,s in ipairs({-1,1}) do
+        shape(.37*s,5.96,-2.26,.36,1.39,.52,coat,.18,-s*.21)
+        shape(.37*s,6,-2.45,.21,.94,.19,dark,.18,-s*.21)
+        shape(.54*s,5.16,-2.84,.17,.21,.23,dark)
+        shape(.29*s,4.55,-3.88,.14,.17,.16,dark)
+        shape(1.03*s,3.39,.16,.89,1.86,2.27,cloth)
+        for _,j in ipairs({-1,1}) do
+            local z=1.39*j+s*.15
+            shape(.63*s,2.34,z,.79,2.16,.91,coat,j*.09)
+            shape(.63*s,1,z,.4,1.86,.49,dark)
+            shape(.63*s,.21,z-.06,.58,.49,.71,dark)
+            shape(1.1*s,3.41,.16+.68*j,.89,1.91,.21,gold)
+        end
+    end
+end
+for _,i in ipairs({0,24,48,72,96,120}) do
+    mule(points[i]+V(-5,0,-4),1.08,rgb(119,85,63),rgb(170,48,36))
+    mule(points[i]+V(-12,0,3),-.8,rgb(147,136,120),rgb(26,105,113))
+end
+local river=block("River",V(330,4,124),C(33,points[24].Y-91,-972),rgb(45,153,177),Enum.Material.Glass)
+river.CanCollide=false
+for j=1,45 do
+    local x=rand(-88,150)
+    local z=rand(-1024,-920)
+    oval("Current",C(x,points[24].Y-88.9,z)*rot(0,rand(-.14,.14),0),rand(6,22),.28,rand(.5,2),rgb(168,214,217),M.Ice)
+end
+local tween=game:GetService("TweenService")
+local function weather(mode)
+    workspace:SetAttribute("Sky",mode)
+    local rain=mode=="Thunderstorm"
+    tween:Create(mist,TweenInfo.new(3),{Density=rain and .36 or .23,Haze=rain and 2.6 or 1.2}):Play()
+    tween:Create(light,TweenInfo.new(3),{Brightness=rain and 1.3 or 2.5}):Play()
+end
+weather("Clear")
+task.spawn(function()
+    while true do
+        task.wait(random:NextInteger(52,84))
+        weather("Thunderstorm")
+        task.wait(random:NextInteger(17,23))
+        weather("Clear")
+    end
+end)
+for k,i in ipairs(stops) do
+    local a=points[i]
+    block("Stop",V(34,2,22),C(a-V(0,1,0)),stone)
+    for _,x in ipairs({-9,9}) do
+        block("Marker",V(1,13,1),C(a+V(x,6,-8)),wood)
+    end
+    local sign=block("Sign",V(20,3,1),C(a+V(0,12,-8)),rgb(21,55,58))
+    local gui=Instance.new("SurfaceGui",sign)
+    gui.Face=Enum.NormalId.Back
+    local title=Instance.new("TextLabel",gui)
+    title.Size=UDim2.fromScale(1,1)
+    title.BackgroundTransparency=1
+    title.TextColor3=gold
+    gui.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
+    gui.CanvasSize=Vector2.new(800,120)
+    title.TextScaled=true
+    title.Font=Enum.Font.GothamBold
+    title.Text=names[k]
+end
+local shops={}
+for k,item in ipairs({"Chai","Paratha","Water","Maggi","Hot soup","Biscuits"}) do
+    local pos=points[stops[k]]+V(13,0,0)
+    local counter=block(item,V(4,3,12),C(pos+V(0,1.5,0)),wood,M.WoodPlanks)
+    for _,z in ipairs({-5,5}) do
+        block("Post",V(.6,9,.6),C(pos+V(1,4,z)),wood)
+    end
+    for j=-3,3 do
+        block("Canvas",V(9,.45,2),C(pos+V(0,8,j*2))*rot(0,0,.12),j%2==0 and rgb(192,71,38) or rgb(242,218,163),M.Fabric)
+    end
+    local prompt=Instance.new("ProximityPrompt",counter)
+    prompt.ObjectText=item.." stall"
+    prompt.ActionText="Free "..item.."  •  Restore stamina"
+    prompt.RequiresLineOfSight=false
+    shops[prompt]=counter
+end
+-- Original stylised stone shrine and courtyard beyond the arrival gate.
+local base=points[N]
+local function shrine(name,x,y,z,w,h,d,color,mat)
+    return block(name,V(w,h,d),C(base+V(x,y,z)),color,mat or M.Slate)
+end
+shrine("Courtyard",0,-4,-24,66,8,60,stone,M.Cobblestone)
+shrine("Mandapa",0,8,-31,23,16,26,rgb(119,124,128),M.Cobblestone)
+for _,side in ipairs({-1,1}) do
+    local roof=shrine("Roof",side*6.4,19,-31,15,1,31,rgb(66,76,86))
+    roof.CFrame=roof.CFrame*rot(0,0,-side*.48)
+    shrine("Pillar",side*5,6,-17,1.7,12,2,gold)
+    shrine("Trim",side*3.65,5,-16.7,.55,10,1.6,rgb(51,99,150))
+end
+shrine("Entry",0,5,-17.8,7,10,1,rgb(53,39,33),M.Wood)
+shrine("Lintel",0,12,-16.6,13,1,2,gold)
+for j=0,13 do
+    local w=19-j*.83
+    shrine("Shikhara",0,17+j*2,-43,w,2.1,w,stone,M.Cobblestone)
+end
+shrine("Finial",0,46,-43,1,6,1,gold,M.Metal)
+shrine("Pennant",3,48,-43,6,2,.25,rgb(235,98,23),M.Fabric)
+local spawnPad=Instance.new("SpawnLocation")
+spawnPad.Size=V(10,1,10)
+spawnPad.Anchored=true
+spawnPad.Position=points[0]
+spawnPad.Neutral=true
+spawnPad.Parent=map
+spawnPad.Transparency=1
+spawnPad.CanCollide=false
+spawnPad.Duration=0
+local finish=block("Return",V(3,5,3),C(points[N]+V(6,2.5,-5)),gold,Enum.Material.Glass)
+local again=Instance.new("ProximityPrompt",finish)
+again.ActionText="Trek again"
+again.HoldDuration=1
+task.spawn(valley)
+local states={}
+local function reset(p,char)
+    local root=char:WaitForChild("HumanoidRootPart",10)
+    local s=states[p]
+    if root and s and char==p.Character then
+        char:PivotTo(C(points[stops[s.k]]+V(0,5,0)))
+        root.AssemblyLinearVelocity=V(0,0,0)
+        s.run=false
+        s.energy=100
+    end
+end
+again.Triggered:Connect(function(p)
+    local s=states[p]
+    local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+    if root and s and s.k==#stops and (root.Position-finish.Position).Magnitude<12 then
+        s.k=1
+        s.due=os.clock()+26
+        p:SetAttribute("Notice","")
+        reset(p,p.Character)
+    end
+end)
+local function join(p)
+    if states[p] then return end
+    states[p]={due=os.clock()+26,k=1,energy=100,run=false,last=-1}
+    p.CharacterAdded:Connect(function(char) reset(p,char) end)
+    if p.Character then task.spawn(reset,p,p.Character) end
+end
+Players.PlayerAdded:Connect(join)
+Players.PlayerRemoving:Connect(function(p) states[p]=nil end)
+for _,p in ipairs(Players:GetPlayers()) do join(p) end
+remote.OnServerEvent:Connect(function(p)
+    local s=states[p]
+    if s and os.clock()-s.last>.15 then
+        s.last=os.clock()
+        s.run=not s.run and s.energy>=10
+    end
+end)
+local function notice(p,msg)
+    p:SetAttribute("Notice",msg)
+    task.delay(4,function()
+        if p.Parent and p:GetAttribute("Notice")==msg then p:SetAttribute("Notice","") end
+    end)
+end
+for prompt,counter in pairs(shops) do
+    prompt.Triggered:Connect(function(p)
+        local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+        if root and states[p] and (root.Position-counter.Position).Magnitude<12 then
+            states[p].energy=100
+            notice(p,counter.Name.."  •  Full stamina")
+        end
+    end)
+end
+if studio then
+    local jump=Instance.new("RemoteEvent")
+    jump.Name="StudioTravel"
+    jump.Parent=game:GetService("ReplicatedStorage")
+    jump.OnServerEvent:Connect(function(p,key)
+        local s=states[p]
+        if not s or not p.Character then return end
+        if key=="Rain" then
+            weather("Thunderstorm")
+            task.delay(20,function() weather("Clear") end)
+            return
+        end
+        local target=({Top=#stops,Start=1,Next=math.min(#stops,s.k+1),Back=math.max(1,s.k-1)})[key]
+        if not target then return end
+        s.k=target
+        s.quest=nil
+        s.due=os.clock()+26
+        p:SetAttribute("Notice","")
+        reset(p,p.Character)
+    end)
+end
+while true do
+    local dt=math.min(task.wait(.1),.3)
+    for p,s in pairs(states) do
+        local char=p.Character
+        local root=char and char:FindFirstChild("HumanoidRootPart")
+        local hum=char and char:FindFirstChildOfClass("Humanoid")
+        if root and hum and hum.Health>0 then
+            
+            local index=math.clamp(math.floor(-root.Position.Z/36+.5),0,N)
+            local nextIndex=stops[s.k+1]
+            if root.Position.Y<points[index].Y-19 or math.abs(root.Position.X-points[index].X)>66 or root.Position.Z>24 or root.Position.Z< -N*36-55 then
+                reset(p,char)
+            elseif nextIndex and (root.Position-points[nextIndex]).Magnitude<16 then
+                s.k=s.k+1
+            end
+            local moving=(root.AssemblyLinearVelocity*V(1,0,1)).Magnitude>2
+            s.energy=math.clamp(s.energy+dt*((s.run and moving) and -DRAIN or RECOVERY),0,100)
+            if s.energy<=0 then s.run=false end
+            local rain=workspace:GetAttribute("Sky")=="Thunderstorm"
+            hum.WalkSpeed=(s.run and RUN or WALK)*(rain and .85 or 1)
+            local now=os.clock()
+            if s.k==#stops then
+                if s.quest then p:SetAttribute("Notice","") end
+                s.quest=nil
+            elseif s.quest then
+                local q=s.quest
+                if now>q.deadline then
+                    s.quest=nil
+                    p:SetAttribute("Notice","")
+                else
+                    local success=false
+                    if q.walk then
+                        if moving and not s.run then q.time=q.time+dt end
+                        success=q.time>=6
+                    else
+                        success=root.Position.Z<=q.z-80
+                    end
+                    if success then
+                        s.energy=100
+                        s.quest=nil
+                        notice(p,"Trail bonus  •  Full stamina")
+                    end
+                end
+            elseif now>=(s.due or math.huge) and moving and not rain then
+                s.due=now+random:NextInteger(75,110)
+                local walk=random:NextInteger(1,2)==1
+                s.quest={walk=walk,time=0,z=root.Position.Z,deadline=now+22}
+                p:SetAttribute("Notice",walk and "Optional • Walk 6s without sprinting" or "Optional • Advance 80 studs in 22s")
+            end
+            p:SetAttribute("Energy",math.floor(s.energy))
+            p:SetAttribute("Running",s.run)
+            local fraction=math.clamp(-root.Position.Z/(N*36),0,1)
+            p:SetAttribute("Km",s.k==#stops and 17 or math.floor(170*fraction)/10)
+            p:SetAttribute("Goal",s.k==#stops and "Kedarnath • Arrived" or names[s.k+1])
+        end
+    end
+end

@@ -1,1 +1,27 @@
 # Roblox-Yatra
+
+A free cooperative trek from Gaurikund to Kedarnath. The prototype represents 17 km on a compressed fictional trail. The distance readout tracks forward progress. This is a game map and has no navigation accuracy.
+
+## Run with Rojo 7
+
+1. Clone the project with `git clone https://github.com/sidakdeep-69/Roblox-Yatra.git` and enter the directory with `cd Roblox-Yatra`.
+2. On Linux x86_64, run `bash install-rojo.sh` if Rojo 7 is missing. Install the [Studio plugin](https://create.roblox.com/store/asset/13916111004).
+3. Stop any other Rojo server holding port 34872. Run `bash serve.sh` here.
+4. In Studio, save a backup of the existing Yatra place, stop Play and connect to 127.0.0.1 on port 34872. Check that the sync affects only Trail and HUD. A new empty place also works if you remove the template floor and spawn first.
+5. Save the place and press F5. The world builds during Play. Wait for the Snow basin complete message before judging distant scenery.
+
+## Playtest
+
+- Use Shift or Sprint to toggle running. Try free food at any of six stalls. The pack mules beside them are stationary.
+- A storm slows walking and sprinting by 15% for 17–23 seconds. Thunder references [Creator Store SFX 9120017499](https://create.roblox.com/store/asset/9120017499). If Studio denies playback, check asset access for the experience.
+- Optional challenges restore stamina. There is no penalty for skipping them.
+- In Studio use T for Kedarnath or Admin for checkpoint travel and a rain preview. The travel remote only exists in Studio. Rain affects the test server.
+- Test a fall, the bridge, all seven checkpoint gates, temple arrival and the return prompt. Session progress clears when you leave.
+
+## Contribute
+
+Edit src/server/Trail.server.luau for terrain, shops and gameplay. Edit src/client/HUD.client.luau for controls and effects. Changes to these scripts inside Studio can be overwritten on sync. Keep place backups separately.
+
+To receive updates, stop Play and run `git pull --ff-only` in a second terminal in this clone. Optionally run `bash watch-remote.sh` to pull every 20 seconds when the working tree is clean. Use the watcher only on a branch you trust. Stop it before developing locally.
+
+For your own changes create a branch with `git switch -c improve-shops`, edit and test, then stage the relevant files with `git add src`, commit with `git commit -m "Improve trail shops"` and push with `git push -u origin improve-shops`. Open a pull request into main. Keep personal information and credentials out of this public repository.
