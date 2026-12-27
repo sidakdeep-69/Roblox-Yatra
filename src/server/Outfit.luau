@@ -43,6 +43,11 @@ return function(char,s)
     elseif not s.danda then
         attach(torso,pack*C(-.97,0,0),V(.14,3.85,.14),rgb(127,86,48),M.Wood)
     end
+    if s.layer~="none" then
+        local coat=s.layer=="coat" and rgb(230,166,42) or rgb(142,55,50)
+        attach(torso,C(0,0,0),torso.Size+V(.12,.13,.13),coat)
+        attach(torso,C(0,torso.Size.Y*.43,0),V(torso.Size.X+.25,.23,torso.Size.Z+.28),dark)
+    end
     if s.light then
         local torch=attach(torso,C(.66,.34,-torso.Size.Z*.5-.12),V(.31,.31,.22),rgb(255,231,181),M.Neon)
         local lamp=Instance.new("SpotLight",torch)

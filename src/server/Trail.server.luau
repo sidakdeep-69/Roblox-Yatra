@@ -387,8 +387,11 @@ else
     print("[Yatra] Manual terrain mode. Voxel generation skipped.")
 end
 task.defer(opening.scenery,surface)
+local kit=Instance.new("RemoteEvent")
+kit.Name="YatraBag"
+kit.Parent=game:GetService("ReplicatedStorage")
 local states={}
-print("[Yatra A1.2] Passport desk open")
+print("[Yatra A2.1] Coin shops ready")
 local function reset(p,char)
     local root=char:WaitForChild("HumanoidRootPart",10)
     local s=states[p]
@@ -396,6 +399,9 @@ local function reset(p,char)
         char:PivotTo(C(points[stops[s.k]]+V(0,5,0)))
         root.AssemblyLinearVelocity=V(0,0,0)
         s.run=false
+        if s.shop then kit:FireClient(p,"Closed") end
+        s.shop=nil
+        s.peak=nil
         s.energy=100
         outfit(char,s)
     end
@@ -433,10 +439,13 @@ local function notice(p,msg)
 end
 -- Bind server actions to world positions. No client can request a stamp, a
 -- repair or new inventory through the equipment remote.
-local kit=Instance.new("RemoteEvent")
-kit.Name="YatraBag"
-kit.Parent=game:GetService("ReplicatedStorage")
-local function act(p,key,anchor,radius)
+local function rescue(p,s,char)
+    if s.shop then kit:FireClient(p,"Closed") end
+    Trek.rescue(s)
+    reset(p,char)
+    notice(p,"You collapsed and were rescued • Free return to "..names[s.k])
+end
+local function act(p,key,anchor,radius,choice)
     local s=states[p]
     local char=p.Character
     local root=char and char:FindFirstChild("HumanoidRootPart")
@@ -445,13 +454,37 @@ local function act(p,key,anchor,radius)
     if not s or not root or not hum or hum.Health<=0 or (s.nextAction or 0)>now then return end
     if anchor and not ((root.Position-anchor.Position).Magnitude<=radius) then return end
     s.nextAction=now+.36
+    if key=="Dhaba" then
+        s.food=100
+        s.energy=100
+        notice(p,"Free paratha • Eat here or buy packed food at Supplies")
+        return
+    end
+    if key=="Shop" then
+        if not s.registered then notice(p,"Register in Gaurikund first.") return end
+        s.shop={anchor=anchor,expires=now+45}
+        kit:FireClient(p,"Shop",Trek.catalog)
+        return
+    elseif key=="Buy" then
+        local shop=s.shop
+        if not shop or now>shop.expires or not ((root.Position-shop.anchor.Position).Magnitude<=9) then
+            kit:FireClient(p,"Closed")
+            notice(p,"Return to the shop to buy supplies.")
+            return
+        end
+        if type(choice)~="number" or not (choice>=1 and choice<=#Trek.catalog and choice%1==0) then return end
+        local message=Trek.buy(s,choice)
+        kit:FireClient(p,"Result",message)
+        if choice==4 or choice==5 then outfit(char,s) end
+        return
+    end
     local message=Trek.act(s,key)
     if message then notice(p,message) end
-    if key=="Gear" or key=="Danda" or key=="Torch" then outfit(char,s) end
+    if key=="Layer" or key=="Gear" or key=="Danda" or key=="Torch" then outfit(char,s) end
 end
-local actions={Eat=true,Drink=true,Danda=true,Torch=true}
-kit.OnServerEvent:Connect(function(p,key)
-    if type(key)=="string" and actions[key] then act(p,key) end
+local actions={Medicine=true,Layer=true,Buy=true,Eat=true,Drink=true,Danda=true,Torch=true}
+kit.OnServerEvent:Connect(function(p,key,choice)
+    if type(key)=="string" and actions[key] then act(p,key,nil,nil,choice) end
 end)
 local function station(pos,key,title,action,radius)
     local anchor=block(key,V(.3,.3,.3),C(pos),stone)
@@ -459,7 +492,7 @@ local function station(pos,key,title,action,radius)
     anchor.CanCollide=false
     anchor.CanQuery=false
     anchor.CanTouch=false
-    if key=="Register" or key=="Gear" or key=="Lookout" or key=="Stamp" then
+    if key=="Dispatch" or key=="Worker" or key=="Medic" or key=="Register" or key=="Gear" or key=="Lookout" or key=="Stamp" then
         anchor:SetAttribute("Destination",key)
         game:GetService("CollectionService"):AddTag(anchor,"YatraStop")
     end
@@ -488,13 +521,50 @@ local function station(pos,key,title,action,radius)
         act(p,key,anchor,radius+1)
     end)
 end
+-- A small attended counter with a bilingual canopy. Keep the centre lane clear.
+local function booth(index,side,key,title,action,tint)
+    local base=points[index]+V(side*5,0,0)
+    local function prop(name,x,y,z,w,h,d,col,solid)
+        local p=block(name,V(w,h,d),C(base+V(x,y,z)),col,M.SmoothPlastic)
+        p.CanCollide=solid==true
+        return p
+    end
+    prop("Field counter",0,1.4,1,3.5,2.8,1.25,wood,true)
+    prop("Canvas",0,7,0,4.6,.22,5,tint)
+    for _,x in ipairs({-1.8,1.8}) do
+        prop("Post",x,3.5,-1.7,.16,7,.16,wood)
+        prop("Eye",x*.16,4.55,.2,.12,.14,.09,rgb(41,28,23))
+    end
+    prop("Coat",0,2.6,-.5,1.94,2.7,1.2,tint)
+    prop("Face",0,4.46,-.5,1.38,1.4,1.36,rgb(182,126,87))
+    prop("Cap",0,5.13,-.5,1.61,.43,1.55,gold)
+    local fascia=prop("Counter sign",0,6.39,2.38,5.7,1.29,.18,tint)
+    local g=Instance.new("SurfaceGui",fascia)
+    g.Face=Enum.NormalId.Back
+    g.CanvasSize=Vector2.new(440,96)
+    local text=Instance.new("TextLabel",g)
+    text.Size=UDim2.fromScale(1,1)
+    text.BackgroundTransparency=1
+    text.TextScaled=true
+    text.Font=Enum.Font.GothamBold
+    text.TextColor3=rgb(255,241,193)
+    text.Text=title
+    station(base+V(0,3,1.8),key,title,action,6)
+end
+local green,red=rgb(34,94,89),rgb(161,65,42)
+booth(23,-1,"Dispatch","MEENA • SEVA","Take parcel",green)
+booth(23,1,"Shop","सामान • SUPPLIES","Shop with coins",red)
+booth(32,-1,"Worker","HARI • TRAIL CREW","Deliver parcel",green)
+booth(47,-1,"Medic","TARA • CLINIC","Report / heal",red)
+booth(47,1,"Shop","सामान • SUPPLIES","Shop with coins",green)
 station(points[0]+V(-24,3,0),"Register","Gaurikund • Dadaji’s passport","Register",9)
 station(points[0]+V(-11,3,8),"Handler","Mule handler","Talk",6)
-station(points[0]+V(24,3,0),"PackFood","Pahadi Dhaba","Pack paratha",8)
+station(points[0]+V(24,3,0),"Dhaba","Pahadi Dhaba","Eat free paratha",8)
 station(points[1]+V(-24,3,0),"Gear","Trek supplies","Get free kit",9)
 station(points[1]+V(23,3,0),"Rest","Gauri Lodge","Rest",8)
 station(points[2]+V(-24,3,0),"Aid","First aid","Take a break",9)
-station(points[2]+V(24,3,0),"PackWater","Trail supplies","Pack water",9)
+station(points[2]+V(24,3,0),"Shop","Trail supplies","Shop with coins",8)
+station(points[2]+V(14,3,8),"PackWater","Free water","Fill bottle",5)
 station(points[12]+V(15,3,-7.1),"PackWater","Drinking water","Refill bottle",5)
 station(points[12]+V(21,3,6.5),"Lookout","Waterfall lookout","Read the note",5)
 station(points[15]:Lerp(points[19],.45)+V(3,2,0),"Repair","Trail seva","Tie the rope",7)
@@ -507,7 +577,9 @@ for prompt,counter in pairs(shops) do
             if (s.nextAction or 0)>os.clock() then return end
             s.nextAction=os.clock()+.45
             s.energy=100
-            s.water=math.min(100,s.water+30)
+            s.water=math.min(100,s.water+45)
+            s.food=math.min(100,s.food+45)
+            s.warmth=100
             notice(p,counter.Name.."  •  Full stamina")
         end
     end)
@@ -519,6 +591,13 @@ if studio then
     jump.OnServerEvent:Connect(function(p,key)
         local s=states[p]
         if not s or not p.Character or type(key)~="string" then return end
+        if key=="Rescue" then rescue(p,s,p.Character) return end
+        if key=="Cold" then s.hp=55 s.warmth=5 return end
+        if key=="Market" then
+            p.Character:PivotTo(C(points[2]+V(19,4,0)))
+            s.peak=nil
+            return
+        end
         if key=="Falls" then
             s.quest=nil
             s.k=1
@@ -548,6 +627,10 @@ while true do
         local hum=char and char:FindFirstChildOfClass("Humanoid")
         if root and hum and hum.Health>0 then
 
+            if s.shop and (os.clock()>s.shop.expires or (root.Position-s.shop.anchor.Position).Magnitude>9) then
+                s.shop=nil
+                kit:FireClient(p,"Closed")
+            end
             local index=math.clamp(math.floor(-root.Position.Z/36+.5),0,N)
             local nextIndex=stops[s.k+1]
             if s.registered and s.k==1 and not s.stamped and index>25 then
@@ -557,7 +640,8 @@ while true do
                 index=24
             end
             if root.Position.Y<points[index].Y-19 or math.abs(root.Position.X-points[index].X)>66 or root.Position.Z>24 or root.Position.Z< -N*36-55 then
-                reset(p,char)
+                if s.registered then rescue(p,s,char) else reset(p,char) end
+                index=stops[s.k]
             elseif nextIndex and (root.Position-points[nextIndex]).Magnitude<16 then
                 if s.k>1 or not s.registered or s.stamped then s.k=s.k+1 end
             end
@@ -567,8 +651,34 @@ while true do
             local timber=u>15.25 and u<18.75 and math.abs(root.Position.X-points[15]:Lerp(points[19],(u-15)/4).X)<5
             local slope=(rises[math.ceil(u)] or 0)>1 and root.AssemblyLinearVelocity.Z< -1
             hum.WalkSpeed=Trek.tick(s,dt,moving,slope,rain,timber,hum.Sit)
+            local nearCamp=math.abs(index-stops[math.clamp(math.floor(index/24+.5)+1,1,#stops)])<=1
+            local sheltered=hum.Sit or (nearCamp and not moving) or (index==12 and not moving)
+            Trek.survive(s,dt,rain,index,moving,sheltered)
+            if s.registered then
+                local height=root.Position.Y
+                if height<points[index].Y-9 and not s.warned then
+                    notice(p,"Steep drop! Turn back toward the stone path.")
+                    s.warned=true
+                elseif height>=points[index].Y-5 then s.warned=false end
+                if hum.FloorMaterial==M.Air then
+                    s.peak=math.max(s.peak or height,height)
+                elseif s.peak then
+                    local drop=s.peak-height
+                    s.peak=nil
+                    if drop>11 then
+                        s.hp=math.max(0,s.hp-(drop-11)*4)
+                        notice(p,"Hard landing • Rest at camp or use medicine")
+                    end
+                end
+                if s.hp<=0 then rescue(p,s,char) end
+            end
+            p:SetAttribute("Health",math.ceil(s.hp))
+            p:SetAttribute("Warmth",math.floor(s.warmth))
+            for _,key in ipairs({"coins","meds","layer","delivery","coat","jacket"}) do
+                p:SetAttribute(key,s[key])
+            end
             local hint=Trek.hint(s,index,timber)
-            if s.k>=2 and (index>25 or s.k>2) then hint="" end
+
             p:SetAttribute("Hint",hint)
             local baseIndex=math.min(N-1,math.floor(u))
             local elevation=points[baseIndex]:Lerp(points[baseIndex+1],u-baseIndex).Y
@@ -602,7 +712,7 @@ while true do
                         notice(p,"Trail bonus  •  Full stamina")
                     end
                 end
-            elseif s.k>1 and now>=(s.due or math.huge) and moving and not rain then
+            elseif s.k>3 and now>=(s.due or math.huge) and moving and not rain then
                 s.due=now+random:NextInteger(75,110)
                 local walk=random:NextInteger(1,2)==1
                 s.quest={walk=walk,time=0,z=root.Position.Z,deadline=now+22}

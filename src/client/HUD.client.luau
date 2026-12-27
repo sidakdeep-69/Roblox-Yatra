@@ -44,10 +44,10 @@ local function corner(p,x,y,dx,dy)
     p.AnchorPoint=Vector2.new(x,y)
     p.Position=UDim2.new(x,dx,y,dy)
 end
-local stats=widget(gui,"Frame","Trail meters",0,0,230,122,ink)
+local stats=widget(gui,"Frame","Trail meters",0,0,230,166,ink)
 local header=label(stats,10,6,210,20,"GAURIKUND")
 header.TextColor3=gold
-for i,v in ipairs({{"Energy","Stamina",rgb(116,220,164)},{"Food","Food",gold},{"Water","Water",rgb(109,194,226)},{"Weight","Bag",rgb(210,166,122)}}) do
+for i,v in ipairs({{"Energy","Stamina",rgb(116,220,164)},{"Food","Food",gold},{"Water","Water",rgb(109,194,226)},{"Weight","Bag",rgb(210,166,122)},{"Health","Health",rgb(239,125,110)},{"Warmth","Heat",rgb(239,177,103)}}) do
     local y=29+(i-1)*22
     local key=v[1]
     label(stats,5,y,65,18,v[2])
@@ -72,7 +72,7 @@ goal.TextColor3=gold
 local hint=label(guide,8,27,270,33,"")
 local note=widget(gui,"TextLabel","Note",0,0,350,55,ink,"")
 corner(note,.5,0,0,82)
-local menu=widget(gui,"Frame","Passport & pack",0,0,314,252,ink)
+local menu=widget(gui,"Frame","Passport & pack",0,0,314,302,ink)
 menu.Visible=false
 corner(menu,.5,.5,0,0)
 local function toggle() menu.Visible=not menu.Visible end
@@ -84,7 +84,7 @@ local story=label(menu,12,78,290,37,"")
 local weight=label(menu,9,117,296,26,"")
 weight.TextColor3=gold
 local buttons={}
-for i,key in ipairs({"Eat","Drink","Danda","Torch"}) do
+for i,key in ipairs({"Eat","Drink","Danda","Torch","Medicine","Layer"}) do
     local btn=button(menu,10+(i-1)%2*150,148+math.floor((i-1)/2)*50,143,45,key,function()
         actions:FireServer(key)
     end)
@@ -93,15 +93,51 @@ for i,key in ipairs({"Eat","Drink","Danda","Torch"}) do
 end
 local pack=button(gui,0,0,90,46,"Bag  [B]",toggle)
 local sprint=button(gui,0,0,90,46,"Sprint",function() remote:FireServer() end)
+local shop=widget(gui,"Frame","Supplies",0,0,322,291,ink)
+shop.Visible=false
+corner(shop,.5,.5,0,0)
+local wallet=label(shop,8,7,241,35,"")
+wallet.TextColor3=gold
+local status=label(shop,10,237,302,46,"")
+button(shop,255,5,60,40,"Close",function() shop.Visible=false end)
+local offers={}
+local tips={"Food +48","Water +55","Health +45","Rain protection","Cold protection","Eat now"}
+for i=1,6 do
+    local b=button(shop,9+(i-1)%2*155,49+math.floor((i-1)/2)*62,149,56,"Buy",function()
+        actions:FireServer("Buy",i)
+    end)
+    b.BackgroundColor3=rgb(40,75,76)
+    offers[i]=b
+end
+local function balance()
+    wallet.Text="TRAIL SUPPLIES   /   "..(get("coins") or 0).." coins"
+end
+player:GetAttributeChangedSignal("coins"):Connect(balance)
+actions.OnClientEvent:Connect(function(event,data)
+    if event=="Shop" then
+        menu.Visible=false
+        balance()
+        for i,row in ipairs(data) do
+            offers[i].Text=row[1].." • "..row[2].." coins\n"..tips[i]..(row[4]>0 and " · "..row[4].." kg" or "")
+        end
+        status.Text="Tap to buy with earned coins. Clothing equips automatically."
+        shop.Visible=true
+    elseif event=="Result" then status.Text=data
+    elseif event=="Closed" then shop.Visible=false end
+end)
+menu:GetPropertyChangedSignal("Visible"):Connect(function()
+    if menu.Visible then shop.Visible=false end
+end)
 local scales={}
-for _,item in ipairs({guide,stats,menu,note}) do scales[item]=Instance.new("UIScale",item) end
+for _,item in ipairs({guide,stats,menu,note,shop}) do scales[item]=Instance.new("UIScale",item) end
 local function layout()
     local small=gui.AbsoluteSize.Y<510 or gui.AbsoluteSize.X<550
     local touch=input.TouchEnabled
-    scales[stats].Scale=small and .74 or 1
+    scales[stats].Scale=small and .68 or 1
     scales[guide].Scale=small and .82 or 1
     scales[note].Scale=math.min(1,math.max(.68,gui.AbsoluteSize.X/380))
-    scales[menu].Scale=math.clamp((gui.AbsoluteSize.Y-8)/252,.65,1)
+    scales[menu].Scale=math.clamp(math.min((gui.AbsoluteSize.Y-8)/302,(gui.AbsoluteSize.X-10)/322),.6,1)
+    scales[shop].Scale=scales[menu].Scale
     corner(stats,0,1,8,touch and (small and -128 or -176) or -12)
     corner(sprint,1,0,-9,small and 66 or 78)
     corner(pack,1,0,-104,small and 66 or 78)
@@ -124,12 +160,15 @@ local function pointToStop()
     if not get("registered") then key="Register"
     elseif not get("gear") and (get("Km") or 0)<.4 then key="Gear"
     elseif not get("visited") then key="Lookout"
-    elseif not get("stamped") then key="Stamp" end
+    elseif not get("stamped") then key="Stamp"
+    elseif get("delivery")==0 then key="Dispatch"
+    elseif get("delivery")==1 then key="Worker"
+    elseif get("delivery")==2 then key="Medic" end
     marker.Adornee=nil
     for _,anchor in ipairs(tags:GetTagged("YatraStop")) do
         if key and anchor:GetAttribute("Destination")==key then
             marker.Adornee=anchor
-            tag.Text=({Register="01  •  Register",Gear="02  •  Trek kit",Lookout="Read the note",Stamp="Stamp desk"})[key]
+            tag.Text=({Dispatch="Meena • Parcel",Worker="Hari • Deliver",Medic="Dr Tara",Register="01  •  Register",Gear="02  •  Trek kit",Lookout="Read the note",Stamp="Stamp desk"})[key]
             break
         end
     end
@@ -139,7 +178,7 @@ tags:GetInstanceAddedSignal("YatraStop"):Connect(pointToStop)
 tags:GetInstanceRemovedSignal("YatraStop"):Connect(pointToStop)
 local function refresh()
     pointToStop()
-    header.Text=(get("Altitude") or 1982).." m  •  "..(workspace:GetAttribute("Sky") or "Dawn")
+    header.Text=(get("Altitude") or 1982).." m  •  "..(workspace:GetAttribute("Sky") or "Dawn").." • "..(get("coins") or 0).." coins"
     goal.Text=(get("Goal") or "Jungle Chatti").."   /   "..(get("Km") or 0).." of 17 km"
     hint.Text=get("Hint") or ""
     if hint.Text=="" then hint.Text="Follow the trail to the next gate" end
@@ -149,7 +188,10 @@ local function refresh()
     stamps.Text=(get("registered") and "✓ Gaurikund" or "○ Gaurikund").."     "..(get("stamped") and "✓ Jungle Chatti" or "○ Jungle Chatti")
     story.Text=get("stamped") and "Dadaji shared his last paratha with a traveller here." or
         (get("visited") and "Dadaji stopped by these falls. I heard them too." or "One page left in Dadaji’s old passport.")
-    weight.Text=get("gear") and ((f+w).."/4 slots  •  "..(get("Weight") or 0).."/4 kg"..(get("repaired") and "  •  Seva ✓" or "")) or "Pick up your kit in Gaurikund"
+    weight.Text=get("gear") and ((f+w+(get("meds") or 0)).."/4 slots  •  "..(get("Weight") or 0).."/4 kg"..(get("repaired") and "  •  Seva ✓" or "")) or "Pick up your kit in Gaurikund"
+    buttons.Medicine.Text="Medicine ×"..(get("meds") or 0)
+    buttons.Layer.Text="Layer • "..(get("layer") or "none")
+    if get("delivery")==3 then story.Text="Bheembali • Dadaji brought the first aid kit." end
     buttons.Eat.Text="Paratha  ×"..f
     buttons.Drink.Text="Water  ×"..w
     buttons.Danda.Text=get("danda") and "Stow danda" or "Use danda"
@@ -157,7 +199,7 @@ local function refresh()
     note.Text=get("Notice") or ""
     note.Visible=note.Text~="" and not menu.Visible
 end
-for _,key in ipairs({"Altitude","Goal","Hint","Running","Km","snacks","bottles","visited","gear","danda","stamped","registered","repaired","Weight","light","Notice"}) do
+for _,key in ipairs({"coins","meds","delivery","layer","Altitude","Goal","Hint","Running","Km","snacks","bottles","visited","gear","danda","stamped","registered","repaired","Weight","light","Notice"}) do
     player:GetAttributeChangedSignal(key):Connect(refresh)
 end
 menu:GetPropertyChangedSignal("Visible"):Connect(refresh)
@@ -175,12 +217,12 @@ refresh()
 local travel
 if run:IsStudio() then
     travel=storage:WaitForChild("StudioTravel")
-    local admin=widget(gui,"Frame","Studio only",0,0,304,96,ink)
+    local admin=widget(gui,"Frame","Studio only",0,0,304,142,ink)
     admin.Visible=false
     corner(admin,1,0,-8,126)
     local open=button(gui,0,0,67,46,"Admin",function() admin.Visible=not admin.Visible end)
     corner(open,1,0,-199,66)
-    for i,key in ipairs({"Start","Falls","Next","Back","Top","Rain"}) do
+    for i,key in ipairs({"Start","Falls","Next","Back","Top","Rain","Market","Cold","Rescue"}) do
         button(admin,3+(i-1)%3*100,3+math.floor((i-1)/3)*46,97,44,key,function()
             admin.Visible=false
             travel:FireServer(key)
