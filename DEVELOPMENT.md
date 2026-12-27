@@ -1,4 +1,6 @@
-# Kedarnath Yatra | A1.1 review and playtest
+# Historical A1.1 design review
+
+For the live A1.2 playtest and actual script layout, see [A1.md](A1.md). A1.2 includes an opt-in preview of packing and passport play for the opening only. The following is the earlier planning snapshot.
 
 ## 1. Baseline
 

@@ -3,7 +3,8 @@ local Players = game:GetService("Players")
 local remote = Instance.new("RemoteEvent")
 remote.Name = "ToggleSprint"
 remote.Parent = game:GetService("ReplicatedStorage")
-local WALK, RUN, DRAIN, RECOVERY = 14, 23, 12, 8
+local Trek=require(script.Parent:WaitForChild("Trek"))
+local outfit=require(script.Parent:WaitForChild("Outfit"))
 local V, C, rgb = Vector3.new, CFrame.new, Color3.fromRGB
 local map = Instance.new("Folder", workspace)
 map.Name = "Yatra"
@@ -102,7 +103,7 @@ local function surface(x,z)
     local m=M.Grass
     if d<14 then m=M.Ground elseif d>87 or cut>.2 then m=M.Rock end
     if h-a.Y>line-math.max(0,u-92)*2.25 then m=M.Snow end
-    if u<=27 then return opening.surface(x,z,a,u,h,m) end
+    if u<=33 then return opening.surface(x,z,a,u,h,m) end
     return h,m
 end
 -- Build a surface shell in aligned 64-stud tiles. No external assets.
@@ -129,7 +130,7 @@ local function tile(x0,z0)
                 local depth=heights[i][k]-lo-(j-1)*4
                 local level=water[i][k]
                 oo[k]=math.clamp(depth*.25,0,1)
-                mm[k]=depth<=0 and M.Air or (depth>12 and M.Rock or skin[i][k])
+                mm[k]=depth<=0 and M.Air or (depth>24 and skin[i][k]~=M.Snow and M.Rock or skin[i][k])
                 if level and depth<=0 and level>lo+(j-1)*4 then
                     mm[k]=M.Water
                     oo[k]=math.clamp((level-lo-(j-1)*4)/4,0,1)
@@ -282,15 +283,8 @@ local function mule(origin,angle,coat,cloth)
     end
 end
 for _,i in ipairs({0,24,48,72,96,120}) do
-    mule(points[i]+V(-5,0,-4),1.08,rgb(119,85,63),rgb(170,48,36))
+    mule(points[i]+V(i==0 and -9 or -5,0,i==0 and 2 or (i==24 and 5 or -4)),1.08,rgb(119,85,63),rgb(170,48,36))
     mule(points[i]+V(-12,0,3),-.8,rgb(147,136,120),rgb(26,105,113))
-end
-local river=block("River",V(330,4,124),C(33,points[24].Y-91,-972),rgb(45,153,177),Enum.Material.Glass)
-river.CanCollide=false
-for j=1,45 do
-    local x=rand(-88,150)
-    local z=rand(-1024,-920)
-    oval("Current",C(x,points[24].Y-88.9,z)*rot(0,rand(-.14,.14),0),rand(6,22),.28,rand(.5,2),rgb(168,214,217),M.Ice)
 end
 local tween=game:GetService("TweenService")
 local function weather(mode)
@@ -329,7 +323,7 @@ for k,i in ipairs(stops) do
 end
 local shops={}
 for k,item in ipairs({"Chai","Paratha","Water","Maggi","Hot soup","Biscuits"}) do
-    local pos=points[stops[k]]+V(13,0,0)
+    local pos=points[stops[k]]+V(13,0,k==1 and 10 or 0)
     local counter
     if k<=2 then
         counter=opening.stall(pos,item)
@@ -370,6 +364,10 @@ for j=0,13 do
 end
 shrine("Finial",0,46,-43,1,6,1,gold,M.Metal)
 shrine("Pennant",3,48,-43,6,2,.25,rgb(235,98,23),M.Fabric)
+-- Timber desk and a pinned letter at the two story interactions.
+block("Stamp desk",V(3.4,2.96,1.8),C(points[24]+V(-7,1.5,-3)),wood,M.WoodPlanks)
+block("Passport",V(1.2,.16,.92),C(points[24]+V(-7,3.05,-3)),gold,M.Fabric)
+block("Dadaji's note",V(.1,1.54,1.27),C(points[12]+V(21.81,3,6.5)),rgb(244,211,146),M.Sandstone)
 local spawnPad=Instance.new("SpawnLocation")
 spawnPad.Size=V(10,1,10)
 spawnPad.Anchored=true
@@ -390,6 +388,7 @@ else
 end
 task.defer(opening.scenery,surface)
 local states={}
+print("[Yatra A1.2] Passport desk open")
 local function reset(p,char)
     local root=char:WaitForChild("HumanoidRootPart",10)
     local s=states[p]
@@ -398,21 +397,21 @@ local function reset(p,char)
         root.AssemblyLinearVelocity=V(0,0,0)
         s.run=false
         s.energy=100
+        outfit(char,s)
     end
 end
 again.Triggered:Connect(function(p)
     local s=states[p]
     local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
     if root and s and s.k==#stops and (root.Position-finish.Position).Magnitude<12 then
-        s.k=1
-        s.due=os.clock()+26
+        states[p]=Trek.new()
         p:SetAttribute("Notice","")
         reset(p,p.Character)
     end
 end)
 local function join(p)
     if states[p] then return end
-    states[p]={due=os.clock()+26,k=1,energy=100,run=false,last=-1}
+    states[p]=Trek.new()
     p.CharacterAdded:Connect(function(char) reset(p,char) end)
     if p.Character then task.spawn(reset,p,p.Character) end
 end
@@ -432,11 +431,83 @@ local function notice(p,msg)
         if p.Parent and p:GetAttribute("Notice")==msg then p:SetAttribute("Notice","") end
     end)
 end
+-- Bind server actions to world positions. No client can request a stamp, a
+-- repair or new inventory through the equipment remote.
+local kit=Instance.new("RemoteEvent")
+kit.Name="YatraBag"
+kit.Parent=game:GetService("ReplicatedStorage")
+local function act(p,key,anchor,radius)
+    local s=states[p]
+    local char=p.Character
+    local root=char and char:FindFirstChild("HumanoidRootPart")
+    local hum=char and char:FindFirstChildOfClass("Humanoid")
+    local now=os.clock()
+    if not s or not root or not hum or hum.Health<=0 or (s.nextAction or 0)>now then return end
+    if anchor and not ((root.Position-anchor.Position).Magnitude<=radius) then return end
+    s.nextAction=now+.36
+    local message=Trek.act(s,key)
+    if message then notice(p,message) end
+    if key=="Gear" or key=="Danda" or key=="Torch" then outfit(char,s) end
+end
+local actions={Eat=true,Drink=true,Danda=true,Torch=true}
+kit.OnServerEvent:Connect(function(p,key)
+    if type(key)=="string" and actions[key] then act(p,key) end
+end)
+local function station(pos,key,title,action,radius)
+    local anchor=block(key,V(.3,.3,.3),C(pos),stone)
+    anchor.Transparency=1
+    anchor.CanCollide=false
+    anchor.CanQuery=false
+    anchor.CanTouch=false
+    if key=="Register" or key=="Gear" or key=="Lookout" or key=="Stamp" then
+        anchor:SetAttribute("Destination",key)
+        game:GetService("CollectionService"):AddTag(anchor,"YatraStop")
+    end
+    local prompt=Instance.new("ProximityPrompt")
+    prompt.ObjectText=title
+    prompt.ActionText=action
+    prompt.MaxActivationDistance=radius
+    prompt.HoldDuration=key=="Repair" and 1.8 or .34
+    prompt.RequiresLineOfSight=false
+    prompt.Parent=anchor
+    local holds={}
+    if key=="Repair" then
+        holds=setmetatable({},{__mode="k"})
+        prompt.PromptButtonHoldBegan:Connect(function(p)
+            local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+            if root and (root.Position-pos).Magnitude<radius+1 then holds[p]=os.clock() end
+        end)
+        prompt.PromptButtonHoldEnded:Connect(function(p)
+            local when=holds[p]
+            task.delay(.35,function() if holds[p]==when then holds[p]=nil end end)
+        end)
+    end
+    prompt.Triggered:Connect(function(p)
+        if key=="Repair" and (not holds[p] or os.clock()-holds[p]<1.55) then return end
+        holds[p]=nil
+        act(p,key,anchor,radius+1)
+    end)
+end
+station(points[0]+V(-24,3,0),"Register","Gaurikund • Dadaji’s passport","Register",9)
+station(points[0]+V(-11,3,8),"Handler","Mule handler","Talk",6)
+station(points[0]+V(24,3,0),"PackFood","Pahadi Dhaba","Pack paratha",8)
+station(points[1]+V(-24,3,0),"Gear","Trek supplies","Get free kit",9)
+station(points[1]+V(23,3,0),"Rest","Gauri Lodge","Rest",8)
+station(points[2]+V(-24,3,0),"Aid","First aid","Take a break",9)
+station(points[2]+V(24,3,0),"PackWater","Trail supplies","Pack water",9)
+station(points[12]+V(15,3,-7.1),"PackWater","Drinking water","Refill bottle",5)
+station(points[12]+V(21,3,6.5),"Lookout","Waterfall lookout","Read the note",5)
+station(points[15]:Lerp(points[19],.45)+V(3,2,0),"Repair","Trail seva","Tie the rope",7)
+station(points[24]+V(-7,3,-3),"Stamp","Jungle Chatti","Stamp passport",8)
 for prompt,counter in pairs(shops) do
     prompt.Triggered:Connect(function(p)
         local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
         if root and states[p] and (root.Position-counter.Position).Magnitude<12 then
-            states[p].energy=100
+            local s=states[p]
+            if (s.nextAction or 0)>os.clock() then return end
+            s.nextAction=os.clock()+.45
+            s.energy=100
+            s.water=math.min(100,s.water+30)
             notice(p,counter.Name.."  •  Full stamina")
         end
     end)
@@ -447,7 +518,14 @@ if studio then
     jump.Parent=game:GetService("ReplicatedStorage")
     jump.OnServerEvent:Connect(function(p,key)
         local s=states[p]
-        if not s or not p.Character then return end
+        if not s or not p.Character or type(key)~="string" then return end
+        if key=="Falls" then
+            s.quest=nil
+            s.k=1
+            reset(p,p.Character)
+            p.Character:PivotTo(C(points[12]+V(0,5,0)))
+            return
+        end
         if key=="Rain" then
             weather("Thunderstorm")
             task.delay(20,function() weather("Clear") end)
@@ -469,19 +547,38 @@ while true do
         local root=char and char:FindFirstChild("HumanoidRootPart")
         local hum=char and char:FindFirstChildOfClass("Humanoid")
         if root and hum and hum.Health>0 then
-            
+
             local index=math.clamp(math.floor(-root.Position.Z/36+.5),0,N)
             local nextIndex=stops[s.k+1]
+            if s.registered and s.k==1 and not s.stamped and index>25 then
+                char:PivotTo(C(points[24]+V(0,5,1)))
+                root.AssemblyLinearVelocity=V(0,0,0)
+                notice(p,"Collect your stamp at the left gatepost before crossing.")
+                index=24
+            end
             if root.Position.Y<points[index].Y-19 or math.abs(root.Position.X-points[index].X)>66 or root.Position.Z>24 or root.Position.Z< -N*36-55 then
                 reset(p,char)
             elseif nextIndex and (root.Position-points[nextIndex]).Magnitude<16 then
-                s.k=s.k+1
+                if s.k>1 or not s.registered or s.stamped then s.k=s.k+1 end
             end
             local moving=(root.AssemblyLinearVelocity*V(1,0,1)).Magnitude>2
-            s.energy=math.clamp(s.energy+dt*((s.run and moving) and -DRAIN or RECOVERY),0,100)
-            if s.energy<=0 then s.run=false end
             local rain=workspace:GetAttribute("Sky")=="Thunderstorm"
-            hum.WalkSpeed=(s.run and RUN or WALK)*(rain and .85 or 1)
+            local u=math.clamp(-root.Position.Z/36,0,N)
+            local timber=u>15.25 and u<18.75 and math.abs(root.Position.X-points[15]:Lerp(points[19],(u-15)/4).X)<5
+            local slope=(rises[math.ceil(u)] or 0)>1 and root.AssemblyLinearVelocity.Z< -1
+            hum.WalkSpeed=Trek.tick(s,dt,moving,slope,rain,timber,hum.Sit)
+            local hint=Trek.hint(s,index,timber)
+            if s.k>=2 and (index>25 or s.k>2) then hint="" end
+            p:SetAttribute("Hint",hint)
+            local baseIndex=math.min(N-1,math.floor(u))
+            local elevation=points[baseIndex]:Lerp(points[baseIndex+1],u-baseIndex).Y
+            p:SetAttribute("Altitude",math.floor(1982+(elevation-80)*1.85))
+            p:SetAttribute("Food",math.floor(s.food))
+            p:SetAttribute("Water",math.floor(s.water))
+            p:SetAttribute("Weight",Trek.weight(s))
+            for _,k in ipairs({"gear","danda","snacks","bottles","registered","visited","stamped","light","repaired"}) do
+                p:SetAttribute(k,s[k])
+            end
             local now=os.clock()
             if s.k==#stops then
                 if s.quest then p:SetAttribute("Notice","") end
@@ -505,7 +602,7 @@ while true do
                         notice(p,"Trail bonus  •  Full stamina")
                     end
                 end
-            elseif now>=(s.due or math.huge) and moving and not rain then
+            elseif s.k>1 and now>=(s.due or math.huge) and moving and not rain then
                 s.due=now+random:NextInteger(75,110)
                 local walk=random:NextInteger(1,2)==1
                 s.quest={walk=walk,time=0,z=root.Position.Z,deadline=now+22}

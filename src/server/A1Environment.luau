@@ -40,71 +40,105 @@ function A1.new(ctx)
         p.Shape=Enum.PartType.Cylinder
         return p
     end
-    -- The valley is an asymmetric cross-section. Carve the river into the
-    -- lower right bank, leaving a shallow trail bench on the opposite bank.
+    local function smooth(t)
+        t=math.clamp(t,0,1)
+        return t*t*(3-2*t)
+    end
+    -- A continuous watercourse. The channel crosses the trail under the
+    -- suspension bridge before disappearing into a narrowing rock cleft.
+    local function stream(u)
+        if u<24 then return 105+11*math.sin(u*36/105) end
+        return (105+11*math.sin(864/105))*(1-2*smooth((u-24)/6))
+    end
+    local function waterline(u)
+        return 38+(points[24].Y-127)*math.min(u/24,1)
+    end
+    local fallZ=-475
+    local fallY=waterline(-fallZ/36)
+    -- A stepped tributary bed shared by the terrain and the falling water.
+    local bed={{96,-7},{118,-6},{124,5},{127,24},{138,25},{142,56},
+        {153,57},{159,96},{170,99},{181,108},{199,120}}
+    local function channelFloor(x)
+        for i=2,#bed do
+            local p,q=bed[i-1],bed[i]
+            if x<=q[1] then
+                return fallY+p[2]+(q[2]-p[2])*smooth((x-p[1])/(q[1]-p[1]))
+            end
+        end
+        return fallY+120
+    end
     function first.surface(x,z,a,u,oldH,oldM)
-        if z>110 or u>27 then return oldH,oldM,nil end
+        if z>140 or u>=33 then return oldH,oldM,nil end
         local dx=x-a.X
         local d=math.abs(dx)
-        local river=105+11*math.sin(-z/105)+7*n(x/190,z/180,1)
-        local channel=math.abs(dx-river)
-        local water=38+(points[24].Y-89-38)*math.min(u/25,1)
-        -- Join the waterfall valley to the existing bridge pool along its east bank.
-        if u>=22 and channel<42 then
-            local edge=math.clamp((42-channel)/16,0,1)
-            local bed=math.min(oldH,water-9)
-            local h=oldH+(bed-oldH)*edge
-            if u>=24 then
-                return h,M.Rock,channel<33 and h<water and water or nil
+        local river=stream(u)
+        local width=24+4*math.sin(u*1.37)+3*n(x/36,z/46,.26)
+        if u>24 then
+            width=width+15*math.sin(math.pi*math.min(1,(u-24)/6))^2
+        end
+        local water=waterline(u)
+        local bank=math.abs(dx-river)-width+65*smooth((u-30)/2)+64*smooth((z-35)/90)
+        local rough=n(x/47,z/73,.71)*14+n(x/14,z/17,2.3)*4.5
+        local bench=a.Y-4.6
+        local descend=math.max(0,(dx-15)/math.max(1,river-38))
+        local h
+        if u<24 then
+            if dx<0 then
+                h=bench+math.max(0,-dx-15)*(.56+.29*n(x/65,z/150,1.8))
+            elseif dx<river then
+                h=bench+(water+4-bench)*math.min(1,descend)^1.12
+            else
+                h=water+5+math.max(0,bank)*.92
             end
+        else
+            -- The two abutments stay high and dry. Cut a V, not a box.
+            h=water+math.max(0,bank)*1.12
+            h=math.min(h,bench+math.max(0,d-23)*.52)
+            local landing=smooth((math.abs(u-27)-1.65)/1.35)
+            if d<43 then h=h+(bench-h)*landing*smooth((43-d)/18) end
         end
-        local rough=n(x/47,z/73,.71)*11+n(x/14,z/17,2.3)*4.5
-        local h=a.Y-2.8
-        if dx < -12 then
-            local run=-dx-12
-            h=h+math.min(run,110)*(.67+.21*n(x/65,z/150,1.8))
-        elseif dx>12 then
-            local run=dx-12
-            h=h-math.min(run,83)*.57
-            if dx>river+25 then
-                h=water+math.min(dx-river-25,120)*.86
-            end
-        end
-        h=h+rough*math.clamp((d-14)/34,0,1)
-        if channel<26 then
-            h=water-5-7*(1-channel/26)+rough*.17
-        elseif channel<38 then
-            local t=(channel-26)/12
-            h=(water-5)*(1-t)+h*t
-        end
-        if u>24 then return oldH,oldM,nil end
-        local outer=math.max(0,d-138)
-        local ridge=1-math.abs(n(x/148,z/194,6.1)*1.8)
-        local rib=1-math.abs(n(x/54,z/83,5.2)*1.8)
-        h=h+outer*(.48+.67*ridge+.23*rib)
-        -- Separate taller, snow-covered mountain crests behind the banks.
-        local crest=math.max(0,1-math.abs(d-385)/160)
-        h=h+crest*crest*(135+65*n(z/190,x/270,3))
+        h=h+rough*smooth((d-16)/24)
+        -- Anchor distant skyline to world space so it does not trace trail bends.
+        local far=math.abs(x-15)
+        local ridge=1-math.abs(n(x/184,z/209,6.1)*1.55)
+        local rib=1-math.abs(n(x/75,z/114,5.2)*1.45)
+        local spine=348+51*n(z/170,1.5,x/460)
+        local crest=math.max(0,1-math.abs(far-spine)/176)
+        local high=116+math.max(0,far-130)*(.53+.52*ridge+.24*rib)
+            +crest^2*(145+79*n(z/163,x/290,3))+rough*.55
+        local blend=smooth((d-140)/155)
+        h=h+(high-h)*blend
+        h=h+(water+math.max(bank,0)*.88-10*smooth((5-bank)/10)-2-h)*smooth((25-bank)/24)
+        if bank<=1 then h=water-6-8*smooth(-bank/18)+rough*.13 end
         local mat=M.Grass
-        if channel<36 then mat=M.Rock
-        elseif d<11 then mat=M.Ground
-        elseif d>125 or math.abs(n(x/31,z/43,.1))>.36 then mat=M.Rock end
-        if h-a.Y>132+31*n(x/112,z/91,2.1) then mat=M.Snow end
-        if z>15 and d<30 then h=oldH;mat=oldM end
-        local fade=math.clamp((24-u)/2.2,0,1)*math.clamp((110-z)/72,0,1)
-        h=oldH*(1-fade)+h*fade
+        if bank<12 or d>118 or math.abs(n(x/31,z/43,.1))>.385 then mat=M.Rock end
+        -- Cliff shelves behind the cascade, with a broken gorge along both sides.
+        local gully=math.abs(z-fallZ-3*math.sin((x-96)/19))
+        if x>103 and x<244 and gully<53 then
+            local t=smooth((x-103)/15)*smooth((244-x)/45)*smooth((53-gully)/30)
+            local target=channelFloor(x)+math.max(0,gully-14)*1.45+rough*smooth((gully-11)/10)
+            h=h+(target-h)*t
+            if t>.12 then mat=M.Rock end
+        end
+        if h>236+24*n(x/139,z/112,2.1) and d>155 then mat=M.Snow end
+        local fade=smooth((33-u)/2)*smooth((140-z)/107)
+        h=oldH+(h-oldH)*fade
         if fade<.5 then mat=oldM end
-        if u>=22 and channel<42 then
-            local edge=math.clamp((42-channel)/16,0,1)
-            h=h+(math.min(h,water-9)-h)*edge
-            mat=M.Rock
+        -- Keep the whole projected width of the stairway below paving,
+        -- including diagonal segments and space for voxel interpolation.
+        if z<24 and (u<=24 or u>=30) then
+            local radius=(u<2.45 or math.abs(u-23)<.54) and 39 or (math.abs(u-12)<.42 and 25 or 17)
+            h=h+(bench-h)*smooth((radius+8-d)/8)
+            if d<radius then mat=M.Ground end
         end
-        -- Flatten the two market terraces to keep shop entrances clear.
-        if (u<2.5 or math.abs(u-23)<.52) and d<42 then
-            local t=math.clamp((42-d)/7,0,1)
-            h=h*(1-t)+(a.Y-2.6)*t
+        if u>=24 and u<=30 and d<15 and math.abs(u-27)>2.15 then
+            h=math.min(h,bench)
         end
-        return h,mat,(fade>.85 or u>=22) and channel<34 and h<water and water or nil
+        if u>=15 and u<=19 then
+            local line=points[15]:Lerp(points[19],(u-15)/4)
+            if math.abs(x-line.X)<10 then h=math.min(h,line.Y-4) end
+        end
+        return h,mat,bank<6 and h<water and water or nil
     end
 
     -- Individual stone slabs with an overlapping load-bearing foundation.
@@ -120,15 +154,15 @@ function A1.new(ctx)
             local p=a:Lerp(b,(j-.5)/steps)
             local f=C(p)*yaw
             local depth=length/steps+.35
-            local overlap=(j==1 or j==steps) and 3 or 0
-            part("Trail foundation",V(15.4,3.3,depth+overlap),f*C(0,-1.79,0),stone,M.Cobblestone,true)
+            local overlap=(j==1 or j==steps) and 5 or 0
+            part("Trail foundation",V(15.4,6.1,depth+overlap),f*C(0,-3.19,0),stone,M.Cobblestone,true)
             local cut=rand(-1.6,1.6)
             for k=1,2 do
                 local left=k==1
                 local w=left and 7.6+cut or 7.6-cut
                 local x=left and (-7.62+w/2) or (7.62-w/2)
                 local tone=rng:NextInteger(102,139)
-                part("Split slate paver",V(w-.10,.28,depth-.07),
+                part("Split slate paver",V(w-.10,.28,depth-.07+overlap*.55),
                     f*C(x,-.09,0),rgb(tone+8,tone+5,tone),M.Slate,true)
             end
             if i>2 and i<23 and i~=12 and i~=13 then
@@ -137,7 +171,7 @@ function A1.new(ctx)
                 part("River-side curb",V(1.0,.55,depth+.2),f*C(8.05,.15,0),rgb(107,111,105),M.Cobblestone,true)
             end
         end
-        if i>2 and i<23 and i~=12 and i~=13 then
+        if i>2 and i<23 and i~=12 and i~=13 and i~=16 and i~=19 then
             do
                 local function edge(p,y)
                     assert(p, "Missing railing endpoint")
@@ -203,11 +237,11 @@ function A1.new(ctx)
         local gui=Instance.new("SurfaceGui",panel)
         gui.Face=Enum.NormalId.Front
         gui.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
-        gui.CanvasSize=Vector2.new(560,120)
         local text=Instance.new("TextLabel",gui)
         text.Size=UDim2.fromScale(1,1)
         text.BackgroundTransparency=1
         text.Text=words
+        gui.CanvasSize=Vector2.new(math.floor(94*w/h),94)
         text.TextScaled=true
         text.Font=Enum.Font.GothamBold
         text.TextColor3=rgb(245,228,186)
@@ -232,7 +266,7 @@ function A1.new(ctx)
         end
         local counter=b(name,0,1.62,-2.2,10.6,3.24,1.9,teak,M.WoodPlanks,true)
         b("Counter top",0,3.32,-2.2,10.9,.18,2.3,rgb(183,147,105),M.Wood,true)
-        sign(f*C(0,6.6,-3.5),name:upper().."  •  PAHADI TEA",10.4,1.35)
+        sign(f*C(0,6.6,-3.5),name=="Chai" and "चाय   •   PAHADI CHAI" or "पराठा   •   PARATHA",10.4,1.35)
         for j=1,5 do
             b("Tea glass",-4.2+j*.75,3.64,-2.16,.40,.46,.40,rgb(180,152,115),M.Glass,false)
         end
@@ -249,6 +283,7 @@ function A1.new(ctx)
         for _,x in ipairs({-2,2}) do
             b("Bench support",x,.5,-5.0,.35,1,.85,teak,M.Wood,true)
         end
+        Villages.tea(f,part)
         return counter
     end
     local function soundAt(parent,id,volume,range)
@@ -279,7 +314,7 @@ function A1.new(ctx)
                     local center=a:Lerp(points[i],(a.Z-z)/36)
                     x=x+center.X-a.X
                     local h,m,water=surface(x,z)
-                    if i>3 and i~=12 and i~=13 and not water and m~=M.Snow and not (i>=12 and i<=15 and side==1) then
+                    if i>3 and i~=12 and i~=13 and not water and m~=M.Snow and not (i>=12 and i<=19 and side==1) then
                         pine(V(x,h-.6,z),rand(.77,1.48),j==1)
                     end
                 end
@@ -287,59 +322,182 @@ function A1.new(ctx)
                 local z=a.Z-rand(7,25)
                 x=x+a:Lerp(points[i],(a.Z-z)/36).X-a.X
                 local h=surface(x,z)
-                if i>3 and i~=12 and i~=13 then rock("Weathered boulder",V(x,h-.65,z),V(rand(3,7),rand(2,4),rand(4,8)),rgb(112,117,111),M.Rock) end
+                if i>3 and i~=12 and i~=13 and not (side==1 and i>=15 and i<=19) then rock("Weathered boulder",V(x,h-.65,z),V(rand(3,7),rand(2,4),rand(4,8)),rgb(112,117,111),M.Rock) end
             end
         end
-        -- Waterfall spills from the right-hand bedrock wall into the river.
-        local z=-504
-        local a=points[14]
-        local rx=a.X+105+11*math.sin(-z/105)
-        local lowH,_,water=surface(rx,z)
-        local low=V(rx,water or lowH+6,z)
-        local highX=rx+56
-        local highH=surface(highX,z)
-        local high=V(highX,math.max(low.Y+39,highH+4),z)
-        for j=0,5 do
-            local t=j/5
-            local p=low:Lerp(high,t)
-            rock("Waterfall crag",p+V(4,0,0),V(14+3*math.sin(t*math.pi),17,26),rgb(97,105,104),M.Rock)
+        -- Secondary canopy and low plants grow in irregular groups. Leave
+        -- the overlook, shortcut and inside of tight curves clear.
+        for i=3,21 do
+            for _,side in ipairs({-1,1}) do
+                local lookout=side==1 and i>=11 and i<=19
+                if not lookout and i~=12 then
+                    local seed=points[i]:Lerp(points[i+1],rand(.24,.76))
+                    for j=1,4 do
+                        local x=seed.X+side*rand(22,49)
+                        local z=seed.Z+rand(-9,9)
+                        local h,_,w=surface(x,z)
+                        if not w then
+                            local scale=rand(.52,1.55)
+                            local p=V(x,h-.46,z)
+                            if j==1 or (j==3 and side<0) then
+                                local tip=p+V(rand(-1,1),12*scale,rand(-1,1))
+                                trunk(p-V(0,1,0),tip,.83*scale,rgb(76,64,43))
+                                for l=1,6 do
+                                    local hue=rand(-10,11)
+                                    local angle=l*2.4
+                                    local spread=(6-l)*.8*scale
+                                    rock("Himalayan oak",tip+V(math.sin(angle)*spread,(l-3)*1.45*scale,math.cos(angle)*spread),
+                                        V(6,7,6)*scale,rgb(55+hue,88+hue,49+hue),M.Grass)
+                                end
+                            else
+                                for l=-1,1 do
+                                    rock("Fern bank",p+V(l*1.7,1,l*.55),V(3,rand(1.8,3.5),3.2)*scale,
+                                        rgb(57+l*9,92+l*11,45+l*6),M.Grass)
+                                end
+                            end
+                        end
+                    end
+                    if side<0 then
+                        local x=seed.X-rand(76,123)
+                        local h=surface(x,seed.Z)
+                        pine(V(x,h-1,seed.Z),rand(.78,1.63),false)
+                    end
+                end
+            end
         end
-        -- Five thin falling sheets and pale turbulent foam.
-        for j=1,5 do
-            local offset=V(-8,0,(j-3)*1.45)
-            local p=bar("Cascade",high+offset,low+offset,1.8,.75,
-                j%2==0 and rgb(203,230,233) or rgb(155,208,214),M.Glass,false)
-            p.Transparency=.16+j%2*.13
-            p.CastShadow=false
+        -- A narrow timber traverse cuts across the elbow of the stone road.
+        -- Both ends are flush with the pavers. Everyone can take the stairs.
+        for _,pair in ipairs({{15,16},{19,18}}) do
+            local stop=points[pair[2]]
+            local near=points[pair[1]]:Lerp(stop,.46)
+            local delta=points[pair[2]+1]-points[pair[2]-1]
+            local edge=V(-delta.Z,0,delta.X).Unit*8.1
+            local front=near+V(9,0,0)
+            local rear=stop+edge
+            part("Trail fork post",V(.37,3.64,.37),C(front+V(0,1.7,0)),rgb(61,70,74),M.Metal,true)
+            for _,y in ipairs({1.65,3.43}) do
+                local up=V(0,y,0)
+                bar("Trail fork rail",front+up,rear+up,.26,.26,rgb(61,70,74),M.Metal,true)
+            end
         end
-        for j=1,13 do
-            local foam=rock("River foam",low+V(rand(-7,6),.35,rand(-8,8)),V(rand(1.2,3.7),.35,rand(1.8,5.3)),rgb(233,242,238),M.SmoothPlastic)
-            foam.Transparency=.19
-            foam.CastShadow=false
+        local from,to=points[15],points[19]
+        local delta=to-from
+        local across=V(-delta.Z,0,delta.X).Unit
+        local function deck(t) return from:Lerp(to,t) end
+        for j=1,58 do
+            local a,b=deck((j-1)/58),deck(j/58)
+            local tone=104+j%5*6
+            bar("Gorge footboard",a-V(0,.26,0),b-V(0,.26,0),6.6,.54,rgb(tone,tone-30,tone-55),M.WoodPlanks,true)
         end
-        local lip=part("Cascade lip",V(1,1,8),C(high+V(-8,0,0)),rgb(220,241,245),M.SmoothPlastic,false)
-        lip.Transparency=1
-        local drops=Instance.new("ParticleEmitter",lip)
-        drops.Texture="rbxasset://textures/particles/smoke_main.dds"
-        drops.Rate=32
-        drops.Speed=NumberRange.new(0)
-        drops.Lifetime=NumberRange.new(.94,1)
-        drops.Acceleration=(low-high)*2
-        drops.Size=NumberSequence.new(1.3,3)
-        drops.Color=ColorSequence.new(rgb(236,249,255))
-        drops.Transparency=NumberSequence.new(.33,.68)
-        local emitterPart=part("Waterfall mist origin",V(3,1,7),C(low+V(0,1,0)),rgb(255,255,255),M.SmoothPlastic,false)
-        emitterPart.Transparency=1
-        local spray=Instance.new("ParticleEmitter",emitterPart)
-        spray.Texture="rbxasset://textures/particles/smoke_main.dds"
-        spray.Rate=15
-        spray.Lifetime=NumberRange.new(.7,1.4)
-        spray.Speed=NumberRange.new(4,8)
-        spray.SpreadAngle=Vector2.new(36,36)
-        spray.Color=ColorSequence.new(rgb(225,240,239))
-        spray.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.8),NumberSequenceKeypoint.new(1,4)})
-        spray.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.45),NumberSequenceKeypoint.new(1,1)})
-        soundAt(emitterPart,9116496231,.32,165)
+        for _,side in ipairs({-1,1}) do
+            local offset=across*(3.21*side)
+            bar("Timber stringer",from+offset-V(0,.75,0),to+offset-V(0,.75,0),.51,.92,rgb(73,52,41),M.Wood,true)
+            local prev
+            for j=1,9 do
+                local p=deck(j/10)+offset
+                local ground=surface(p.X,p.Z)
+                local bottom=math.min(ground-2,p.Y-1)
+                part("Trestle",V(.4,p.Y+3-bottom,.4),C(p.X,(bottom+p.Y+3)/2,p.Z),rgb(91,61,48),M.Wood,true)
+                if prev then
+                    for _,y in ipairs({1.2,2.8}) do
+                        if not (side==1 and y>2 and j==5) then
+                            local up=V(0,y,0)
+                            bar("Guide rope",prev+up,p+up,.17,.17,rgb(204,174,112),M.Fabric,true)
+                        else
+                            local up=V(0,y,0)
+                            local rope=bar("Mended rope",prev+up,p+up,.2,.2,rgb(238,181,88),M.Fabric,false)
+                            rope.Transparency=1
+                            game:GetService("CollectionService"):AddTag(rope,"YatraMended")
+                            for _,post in ipairs({prev,p}) do
+                                bar("Loose rope end",post+up,post+V(.18,.91,.4),.17,.17,rgb(221,149,63),M.Fabric,false)
+                            end
+                        end
+                    end
+                end
+                prev=p
+            end
+        end
+        sign(C(from+V(-2,5,-9))*rot(0,math.pi,0),"STAIRS  ↖   |   ↗  TIMBER WALK",13,1.6)
+        part("Fork marker",V(.38,6,.38),C(from+V(-2,2,-9)),rgb(97,72,46),M.Wood,false)
+        sign(C(points[12]+V(18,5.6,8.9))*rot(0,math.pi,0),"LOOKOUT  •  DADAJI’S NOTE",8,1.13)
+        part("Lookout post",V(.24,5.9,.24),C(points[12]+V(21,2.93,8.9)),rgb(99,70,46),M.Wood,false)
+        local tap=points[12]+V(15,0,-7.1)
+        part("Refill stand",V(2.7,2.8,1.55),C(tap+V(0,1.4,0)),rgb(66,121,122),M.Metal,true)
+        local tank=part("Drinking water",V(2.6,2.15,2.15),C(tap+V(0,4,0))*rot(0,0,math.pi/2),rgb(127,172,189),M.Glass,false)
+        tank.Shape=Enum.PartType.Cylinder
+        sign(C(tap+V(-1.47,2,0))*rot(0,math.pi/2,0),"WATER",2,.87)
+        -- Anchor every ribbon to one assembly so a streamed cascade stays intact.
+        local pivot=part("Mandakini tributary",V(1,1,1),C(125,fallY,fallZ),rgb(255,255,255),M.Rock)
+        pivot.Transparency=1
+        local function pin(p,axis)
+            local a=Instance.new("Attachment")
+            a.Position=p-pivot.Position
+            a.Axis=axis
+            a.Parent=pivot
+            return a
+        end
+        local function ribbon(a,b,width,tip,alpha,tone,bend)
+            local sheet=Instance.new("Beam")
+            sheet.Attachment0=pin(a,V(-1,0,0))
+            sheet.Attachment1=pin(b,bend>0 and V(0,-1,0) or V(-1,0,0))
+            sheet.CurveSize0=bend
+            sheet.CurveSize1=bend*1.6
+            sheet.Segments=12
+            sheet.Width0=width
+            sheet.Width1=tip
+            sheet.FaceCamera=true
+            sheet.Color=ColorSequence.new(tone,rgb(232,248,247))
+            sheet.Transparency=NumberSequence.new(alpha,alpha+.12)
+            sheet.LightInfluence=.58
+            sheet.Parent=pivot
+        end
+        local function plume(p,w,speed,rate,life,acc)
+            local anchor=part("Glacial spray",V(2,1,w),C(p),rgb(255,255,255),M.Rock)
+            anchor.Transparency=1
+            local spray=Instance.new("ParticleEmitter",anchor)
+            spray.Texture="rbxasset://textures/particles/smoke_main.dds"
+            spray.Rate=rate
+            spray.Speed=NumberRange.new(speed*.62,speed)
+            spray.Lifetime=NumberRange.new(life*.81,life)
+            spray.Acceleration=acc
+            spray.SpreadAngle=Vector2.new(23,36)
+            spray.Color=ColorSequence.new(rgb(214,239,245))
+            spray.Size=NumberSequence.new(1.4,w*.4)
+            spray.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.42),NumberSequenceKeypoint.new(.56,.59),NumberSequenceKeypoint.new(1,1)})
+            return anchor
+        end
+        local function point(x,y,z) return V(x,fallY+y,fallZ+z) end
+        local tiers={
+            {point(159,99,-3),point(147,59,1),13},
+            {point(139,59,1),point(131,27,3),18},
+            {point(124,27,3),point(112,1,0),21}
+        }
+        local prior=point(183,114,-3)
+        for i,tier in ipairs(tiers) do
+            local lip,pool,w=table.unpack(tier)
+            ribbon(prior,lip,w*.8,w,.20,rgb(108,170,183),0)
+            for lane=-3,3 do
+                local offset=lane*w/7
+                local line=lip+V(rand(-1.3,.5),rand(-.2,.4),offset)
+                local endP=pool+V(rand(-2,1),0,offset*1.32+rand(-1,1))
+                ribbon(line,endP,w*rand(.15,.22),w*rand(.21,.33),rand(.14,.38),
+                    lane%2==0 and rgb(152,204,215) or rgb(200,227,235),rand(4.6,7.3))
+            end
+            plume(lip,w*.85,1.2,21,1,V(-19,-2*(lip.Y-pool.Y),0))
+            local spray=plume(pool,w,9,16,1.5,V(-4,-6,0))
+            if i==3 then soundAt(spray,9116496231,.41,195) end
+            for _,side in ipairs({-1,1}) do
+                for j=1,5 do
+                    local p=pool:Lerp(lip,j/6)+V(6,0,side*(w*.83+rand(3,8)))
+                    rock("Wet basalt buttress",p,V(rand(10,18),rand(11,19),rand(7,12)),rgb(74,88,89),M.Slate)
+                end
+            end
+            prior=pool
+        end
+        for j=1,8 do
+            local a=point(112,.85,rand(-11,10))
+            ribbon(a,a+V(-rand(8,19),-.1,rand(-5,11)),rand(1,4),.3,.42,rgb(213,239,238),0)
+        end
         for i=2,20,6 do
             local a=points[i]
             local x,z=a.X+104,a.Z
@@ -394,7 +552,7 @@ function A1.new(ctx)
             part("Prayer flag",V(1.05,.8,.06),f*C(x,y,-5.45),flagColors[(j-1)%5+1],M.Fabric,false)
         end
         sign(f*C(0,5.5,5.7)*rot(0,math.pi,0),"REST SHELTER  •  JUNGLE CHATTI",11,1.2)
-        print("[Yatra A1] Scenery ready: stone trail, pines, Mandakini, waterfall, stalls")
+        print("[Yatra A1.2] Scenery ready: stone trail, pines, Mandakini, waterfall, stalls")
     end
     local rest=points[12]
     part("Tea terrace",V(46,4,20),C(rest+V(0,-2,0)),rgb(109,117,113),M.Cobblestone,true)
@@ -420,6 +578,7 @@ function A1.new(ctx)
     first.teaPrompt=Instance.new("ProximityPrompt",first.teaCounter)
     first.teaPrompt.ActionText="Free chai"
     first.teaPrompt.ObjectText="Waterfall tea stop"
+    first.teaPrompt.MaxActivationDistance=6
     first.teaPrompt.RequiresLineOfSight=false
     return first
 end

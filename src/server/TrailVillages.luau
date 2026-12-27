@@ -1,5 +1,6 @@
--- A1.1. Generated in Play only. Local -Z is the open street frontage.
-local Village={}
+-- A1.2. Generated in Play only. Local -Z is the open street frontage.
+local Market=require(script.Parent:WaitForChild("Market"))
+local Village={tea=Market.tea}
 local V,C,R,rgb=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromRGB
 local M=Enum.Material
 local timber=rgb(91,61,41)
@@ -37,9 +38,11 @@ function Village.build(ctx)
         glow.Color=rgb(255,185,101)
     end
     -- Hand-built figures avoid avatar downloads or external character scripts.
-    local function person(f,coat,cap)
+    local function person(f,coat,cap,group)
         local function body(name,x,y,z,w,h,d,col)
-            return box(f,name,x,y,z,w,h,d,col,M.SmoothPlastic)
+            local p=box(f,name,x,y,z,w,h,d,col,M.SmoothPlastic)
+            if group then p.Parent=group end
+            return p
         end
         for _,s in ipairs({-1,1}) do
             body("Boot",s*.44,.27,-.12,.74,.53,1.23,timber)
@@ -58,6 +61,7 @@ function Village.build(ctx)
         body("Cap band",0,5.25,0,1.66,.15,1.55,brass)
     end
     local function lodge(f,label,floors,k,kind)
+        Market.dress(f,kind,k,part,sign)
         local tint,roof=walls[k],roofs[k]
         local function b(...) return box(f,...) end
         b("Terraced foundation",0,-5,0,26,10,18,slate,M.Cobblestone,true)
@@ -69,7 +73,7 @@ function Village.build(ctx)
             b("Canopy brace",s*6.6,7,-8.4,.33,2.6,.33,timber,M.Wood)
         end
         b("Lintel",0,8,-8.5,26,1.9,.45,timber,M.Wood,true)
-        sign(f*C(0,8,-8.85),label,18,1.65)
+        sign(f*C(0,8.51,-14.48),label,20,1.67)
         lantern(f*C(9,6.45,-8.2))
         for level=1,floors-1 do
             local y=level*9
@@ -96,9 +100,9 @@ function Village.build(ctx)
             person(f*C(0,.14,3),roof,roofs[k%3+1])
             for x=-5,5,2 do
                 if kind=="gear" then
-                    b("Walking staff",x,3,6,.23,6,.23,timber,M.Wood)
-                    b("Grip",x,5.5,6,.28,1,.28,brass,M.Fabric)
-                else
+                    b("Walking staff",x+4,3,-.68,.23,6,.23,timber,M.Wood)
+                    b("Grip",x+4,5.5,-.68,.28,1,.28,brass,M.Fabric)
+                elseif kind=="aid" or (kind=="store" and x<0) then
                     b("Supply tin",x,3.75,1,.71,.94,.71,roof,M.Metal)
                     b("Lid",x,4.23,1,.75,.1,.75,brass,M.Metal)
                 end
@@ -110,10 +114,18 @@ function Village.build(ctx)
             b("Crate strap",9,1.4+j*2.5,4,.32,2.58,3.04,brass,M.Metal)
         end
     end
+    -- Cover the seams between shop aprons, including the back of spawn.
+    box(C(points[0]),"Bazaar paving",0,-3.05,-34,71,5.82,106,slate,M.Cobblestone,true)
+    box(C(points[23]),"Forest plaza",0,-3.05,-15,68,5.82,62,slate,M.Cobblestone,true)
+    for _,side in ipairs({-1,1}) do
+        for k=0,8 do
+            box(C(points[0]),"Stone drain",side*8.4,-.09,10-k*10,1.26,.14,9.84,roofs[3],M.Slate)
+        end
+    end
     local shops={
-        {"GAURI LODGE",3,1,"rest"},{"HILL KITCHEN",2,2,"food"},
-        {"TREK SUPPLIES",2,3,"gear"},{"PILGRIM REST",3,1,"rest"},
-        {"RIVER VIEW LODGE",2,2,"rest"},{"TRAIL KITCHEN",1,3,"food"}
+        {"पंजीकरण   •   REGISTER",3,1,"desk"},{"पहाड़ी ढाबा   •   DHABA",2,2,"food"},
+        {"डंडा   •   PACKS & GEAR",2,3,"gear"},{"गौरी लॉज   •   GAURI LODGE",3,1,"rest"},
+        {"प्राथमिक उपचार   •   FIRST AID",2,2,"aid"},{"राशन   •   TRAIL SUPPLIES",2,3,"store"}
     }
     for j,row in ipairs(shops) do
         local side=j%2==0 and 1 or -1
@@ -121,6 +133,62 @@ function Village.build(ctx)
         local f=C(a+V(side*26,0,0))*R(0,side*math.pi/2,0)
         lodge(f,table.unpack(row))
         box(f,"Apron",0,-1,-14,25,2,10,slate,M.Slate,true)
+    end
+    -- Wires between real fascia anchors and a string of warm bulbs.
+    for row=0,2 do
+        local start=points[row]
+        for cable=0,1 do
+            local last
+            for j=0,12 do
+                local t=j/12
+                local p=start+V(-17+34*t,12+cable*2-(2+cable)*math.sin(t*math.pi),-6+cable*2)
+                if last then
+                    part("Power line",V(.064,.064,(p-last).Magnitude+.04),CFrame.lookAt((p+last)/2,p),rgb(42,43,43),M.Metal,false)
+                end
+                if cable==0 and j%2==1 then
+                    box(C(p),"Fairy light",0,-.18,0,.24,.36,.24,rgb(255,207,113),M.Neon).Shape=Enum.PartType.Ball
+                end
+                last=p
+            end
+        end
+    end
+    local start=points[0]
+    -- Each walker is one streamed unit. The client moves only nearby figures.
+    for i,x in ipairs({-3.8,-1.7,3.5,1.45}) do
+        local pos=start+V(x,.18,-18-i*7)
+        local group=Instance.new("Model")
+        group.Name="Market walker"
+        group.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+        group:SetAttribute("Lane",i)
+        group:SetAttribute("Origin",pos)
+        person(C(pos),({roofs[2],roofs[1],brass,roofs[3]})[i],roofs[i%3+1],group)
+        group.WorldPivot=C(pos)
+        group.Parent=ctx.folder
+        game:GetService("CollectionService"):AddTag(group,"YatraWalker")
+    end
+    -- A pair of pilgrims sitting on the steps outside the lodge.
+    for j=0,1 do
+        local f=C(start+V(13,0,-30+j*3))*R(0,1.37+j*.34,0)
+        box(f,"Resting block",0,.78,0,2.92,1.56,2.2,slate,M.Slate,true)
+        local coat=roofs[j+1]
+        box(f,"Shawl",0,2.81,0,2,2.05,1.12,coat,M.Fabric)
+        box(f,"Face",0,4.44,-.06,1.43,1.34,1.33,rgb(172,116,84),M.SmoothPlastic)
+        box(f,"Wool hat",0,5.07,-.06,1.59,.52,1.53,brass,M.Fabric)
+        box(f,"Scarf",0,3.83,-.03,1.85,.33,1.35,cream,M.Fabric)
+        for _,side in ipairs({-1,1}) do
+            box(f,"Eye",side*.31,4.49,-.74,.12,.14,.04,timber,M.SmoothPlastic)
+            box(f,"Knee",side*.5,1.87,-.84,.81,.72,1.92,roofs[3],M.Fabric)
+            box(f,"Boot",side*.5,.86,-1.64,.78,1.68,.82,timber,M.Fabric)
+            box(f,"Sleeve",side*1.07,2.84,-.38,.54,1.48,.78,coat,M.Fabric)
+        end
+        box(f,"Chai cup",0,2.56,-1.09,.54,.69,.53,cream,M.Glass)
+    end
+    person(C(start+V(-11,0,8))*R(0,-1.3,0),roofs[1],brass)
+    person(C(start+V(11,0,-41))*R(0,1.56,0),roofs[3],roofs[2])
+    person(C(start+V(12,0,-44))*R(0,.52,0),roofs[2],brass)
+    person(C(points[23]+V(-8,0,-6))*R(0,-1.1,0),roofs[1],roofs[3])
+    for _,a in ipairs({points[0]+V(13,0,10),points[12]+V(15,0,0),points[24]+V(13,0,0)}) do
+        person(C(a+V(1,0,0))*R(0,math.pi/2,0),roofs[2],brass)
     end
     -- Shelter and tea house occupy the level approach before the bridge.
     lodge(C(points[23]+V(-24,0,0))*R(0,-math.pi/2,0),"FOREST REST",1,1,"rest")
@@ -137,6 +205,6 @@ function Village.build(ctx)
         box(C(a),"Trail marker",0,1,0,.45,7,.45,timber,M.Wood)
         sign(C(a+V(0,4,.3))*R(0,math.pi,0),"JUNGLE CHATTI  ↑",7,1.45)
     end
-    print("[Yatra A1.1] Market and forest rest ready")
+    print("[Yatra A1.2] Market and forest rest ready")
 end
 return Village
