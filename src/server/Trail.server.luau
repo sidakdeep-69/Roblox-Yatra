@@ -80,6 +80,7 @@ end
 local opening=require(script.Parent:WaitForChild("A1Environment")).new({
     points=points, terrain=terrain, map=map
 })
+local Summit=require(script.Parent:WaitForChild("Summit"))
 local function surface(x,z)
     local u=math.clamp(-z/36,0,N)
     local i=math.min(N-1,math.floor(u))
@@ -88,7 +89,7 @@ local function surface(x,z)
     local d=math.max(math.abs(dx),-z-N*36,z)
     local n=math.noise
     local rough=n(x/55,z/55,.76)*18+n(x/18,z/18,1.7)*6
-    if u==N and d<58 then return a.Y-2,M.Snow end
+    if u>=N-.55 then return Summit.surface(points[N],x,z) end
     local slope=math.max(0,d-24)
     local cut=math.clamp((3-math.abs(u-27))*.8,0,1)
     local base=a.Y-1.8+math.clamp(slope/34,0,1)*rough
@@ -103,6 +104,12 @@ local function surface(x,z)
     local m=M.Grass
     if d<14 then m=M.Ground elseif d>87 or cut>.2 then m=M.Rock end
     if h-a.Y>line-math.max(0,u-92)*2.25 then m=M.Snow end
+    if u>N-3 then
+        local top,topMat=Summit.surface(points[N],x,z)
+        local blend=math.clamp((u-N+3)/2.45,0,1)
+        h=h+(top-h)*blend
+        if blend>.4 then m=topMat end
+    end
     if u<=33 then return opening.surface(x,z,a,u,h,m) end
     return h,m
 end
@@ -302,7 +309,8 @@ task.spawn(function()
         weather("Clear")
     end
 end)
-for k,i in ipairs(stops) do
+for k=1,#stops-1 do
+    local i=stops[k]
     local a=points[i]
     block("Stop",V(34,2,22),C(a-V(0,1,0)),stone)
     for _,x in ipairs({-9,9}) do
@@ -343,27 +351,7 @@ for k,item in ipairs({"Chai","Paratha","Water","Maggi","Hot soup","Biscuits"}) d
     shops[prompt]=counter
 end
 shops[opening.teaPrompt]=opening.teaCounter
--- Original stylised stone shrine and courtyard beyond the arrival gate.
-local base=points[N]
-local function shrine(name,x,y,z,w,h,d,color,mat)
-    return block(name,V(w,h,d),C(base+V(x,y,z)),color,mat or M.Slate)
-end
-shrine("Courtyard",0,-4,-24,66,8,60,stone,M.Cobblestone)
-shrine("Mandapa",0,8,-31,23,16,26,rgb(119,124,128),M.Cobblestone)
-for _,side in ipairs({-1,1}) do
-    local roof=shrine("Roof",side*6.4,19,-31,15,1,31,rgb(66,76,86))
-    roof.CFrame=roof.CFrame*rot(0,0,-side*.48)
-    shrine("Pillar",side*5,6,-17,1.7,12,2,gold)
-    shrine("Trim",side*3.65,5,-16.7,.55,10,1.6,rgb(51,99,150))
-end
-shrine("Entry",0,5,-17.8,7,10,1,rgb(53,39,33),M.Wood)
-shrine("Lintel",0,12,-16.6,13,1,2,gold)
-for j=0,13 do
-    local w=19-j*.83
-    shrine("Shikhara",0,17+j*2,-43,w,2.1,w,stone,M.Cobblestone)
-end
-shrine("Finial",0,46,-43,1,6,1,gold,M.Metal)
-shrine("Pennant",3,48,-43,6,2,.25,rgb(235,98,23),M.Fabric)
+local finish=Summit.build(map,points[N])
 -- Timber desk and a pinned letter at the two story interactions.
 block("Stamp desk",V(3.4,2.96,1.8),C(points[24]+V(-7,1.5,-3)),wood,M.WoodPlanks)
 block("Passport",V(1.2,.16,.92),C(points[24]+V(-7,3.05,-3)),gold,M.Fabric)
@@ -377,7 +365,6 @@ spawnPad.Parent=map
 spawnPad.Transparency=1
 spawnPad.CanCollide=false
 spawnPad.Duration=0
-local finish=block("Return",V(3,5,3),C(points[N]+V(6,2.5,-5)),gold,Enum.Material.Glass)
 local again=Instance.new("ProximityPrompt",finish)
 again.ActionText="Trek again"
 again.HoldDuration=1
@@ -391,7 +378,7 @@ local kit=Instance.new("RemoteEvent")
 kit.Name="YatraBag"
 kit.Parent=game:GetService("ReplicatedStorage")
 local states={}
-print("[Yatra A2.1] Coin shops ready")
+print("[Yatra A2.2] Summit and pass ready")
 local function reset(p,char)
     local root=char:WaitForChild("HumanoidRootPart",10)
     local s=states[p]
@@ -454,6 +441,15 @@ local function act(p,key,anchor,radius,choice)
     if not s or not root or not hum or hum.Health<=0 or (s.nextAction or 0)>now then return end
     if anchor and not ((root.Position-anchor.Position).Magnitude<=radius) then return end
     s.nextAction=now+.36
+    if key=="Darshan" then
+        s.darshan=true
+        s.hp,s.warmth,s.energy=100,100,100
+        notice(p,s.registered and "Darshan • Dadaji, I carried your passport all the way." or "Darshan • Take a quiet moment here.")
+        return
+    elseif key=="Boulder" then
+        notice(p,"Bhim Shila • Rest a moment behind the temple.")
+        return
+    end
     if key=="Dhaba" then
         s.food=100
         s.energy=100
@@ -557,6 +553,8 @@ booth(23,1,"Shop","सामान • SUPPLIES","Shop with coins",red)
 booth(32,-1,"Worker","HARI • TRAIL CREW","Deliver parcel",green)
 booth(47,-1,"Medic","TARA • CLINIC","Report / heal",red)
 booth(47,1,"Shop","सामान • SUPPLIES","Shop with coins",green)
+station(points[N]+V(0,6,-89),"Darshan","Kedarnath Temple","Darshan",10)
+station(points[N]+V(17,3,-129),"Boulder","Bhim Shila","Pause here",9)
 station(points[0]+V(-24,3,0),"Register","Gaurikund • Dadaji’s passport","Register",9)
 station(points[0]+V(-11,3,8),"Handler","Mule handler","Talk",6)
 station(points[0]+V(24,3,0),"Dhaba","Pahadi Dhaba","Eat free paratha",8)
@@ -584,6 +582,60 @@ for prompt,counter in pairs(shops) do
         end
     end)
 end
+-- The approach from Bheembali is level. A shared warning precedes each
+-- short fall. Server-side damage is limited to one hit per player per wave.
+local pass=points[50]
+local cycleStart=nil
+local stones={}
+local function marker(side,words,color)
+    local post=block("Pass sign",V(6,2,.3),C(pass+V(side*3.6,7,11)),color)
+    post.CanCollide=false
+    local gui=Instance.new("SurfaceGui",post)
+    gui.Face=Enum.NormalId.Back
+    gui.CanvasSize=Vector2.new(400,120)
+    local t=Instance.new("TextLabel",gui)
+    t.Size=UDim2.fromScale(1,1)
+    t.TextScaled=true
+    t.BackgroundTransparency=1
+    t.TextColor3=rgb(255,244,217)
+    t.Font=Enum.Font.GothamBold
+    t.Text=words
+    return t
+end
+marker(-1,"SAFE  ←",rgb(29,108,86))
+local warning=marker(1,"ROCKFALL",rgb(161,78,33))
+for i=1,7 do
+    local b=oval("Loose scree",C(pass+V(10,14,0)),2.1,1.8,2.3,stone,M.Rock)
+    b.Transparency=1
+    stones[i]=b
+end
+local function hazard(s,pos,now)
+    local offset=pos-pass
+    if math.abs(offset.Z)>64 or math.abs(offset.X)>24 then return end
+    if not cycleStart or now-cycleStart>=20 then cycleStart=now end
+    local age=now-cycleStart
+    if age<5 then return "Rockfall in "..math.ceil(5-age).."s • Keep LEFT or wait before the sign" end
+    if age<7 then
+        if Trek.strike(s,cycleStart,age,offset.X,offset.Y,offset.Z) then
+            return "Loose rock • −22 health. Move left!"
+        end
+        return "Rockfall • Left lane clear"
+    end
+    return "Pass clear • Cross now"
+end
+local function animatePass(now)
+    if not cycleStart then return end
+    local age=now-cycleStart
+    local stage=age<5 and "WAIT  "..math.ceil(5-age) or (age<7 and "FALLING" or "CLEAR")
+    if warning.Text~=stage then warning.Text=stage end
+    for j,b in ipairs(stones) do
+        local t=math.clamp((age-5-(j-1)*.16)/.96,0,1)
+        if t>0 and t<1 then
+            b.Transparency=0
+            b.CFrame=C(pass+V(10-t*9,1+13*(1-t*t),j*3-12))*rot(t*6,j,t*4)
+        elseif b.Transparency~=1 then b.Transparency=1 end
+    end
+end
 if studio then
     local jump=Instance.new("RemoteEvent")
     jump.Name="StudioTravel"
@@ -591,6 +643,13 @@ if studio then
     jump.OnServerEvent:Connect(function(p,key)
         local s=states[p]
         if not s or not p.Character or type(key)~="string" then return end
+        if key=="Pass" then
+            s.k=3
+            reset(p,p.Character)
+            cycleStart=os.clock()
+            p.Character:PivotTo(C(pass+V(0,5,32)))
+            return
+        end
         if key=="Rescue" then rescue(p,s,p.Character) return end
         if key=="Cold" then s.hp=55 s.warmth=5 return end
         if key=="Market" then
@@ -621,6 +680,7 @@ if studio then
 end
 while true do
     local dt=math.min(task.wait(.1),.3)
+    animatePass(os.clock())
     for p,s in pairs(states) do
         local char=p.Character
         local root=char and char:FindFirstChild("HumanoidRootPart")
@@ -639,7 +699,7 @@ while true do
                 notice(p,"Collect your stamp at the left gatepost before crossing.")
                 index=24
             end
-            if root.Position.Y<points[index].Y-19 or math.abs(root.Position.X-points[index].X)>66 or root.Position.Z>24 or root.Position.Z< -N*36-55 then
+            if root.Position.Y<points[index].Y-19 or math.abs(root.Position.X-points[index].X)>66 or root.Position.Z>24 or root.Position.Z< -N*36-161 then
                 if s.registered then rescue(p,s,char) else reset(p,char) end
                 index=stops[s.k]
             elseif nextIndex and (root.Position-points[nextIndex]).Magnitude<16 then
@@ -650,10 +710,19 @@ while true do
             local u=math.clamp(-root.Position.Z/36,0,N)
             local timber=u>15.25 and u<18.75 and math.abs(root.Position.X-points[15]:Lerp(points[19],(u-15)/4).X)<5
             local slope=(rises[math.ceil(u)] or 0)>1 and root.AssemblyLinearVelocity.Z< -1
-            hum.WalkSpeed=Trek.tick(s,dt,moving,slope,rain,timber,hum.Sit)
+            local pace=14
+            if index==N then
+                s.run=false
+                s.energy=100
+            else
+                pace=Trek.tick(s,dt,moving,slope,rain,timber,hum.Sit)
+            end
+            hum.WalkSpeed=pace
             local nearCamp=math.abs(index-stops[math.clamp(math.floor(index/24+.5)+1,1,#stops)])<=1
             local sheltered=hum.Sit or (nearCamp and not moving) or (index==12 and not moving)
-            Trek.survive(s,dt,rain,index,moving,sheltered)
+            local summit=index==N
+            local alert=hazard(s,root.Position,os.clock())
+            if not summit then Trek.survive(s,dt,rain,index,moving,sheltered) end
             if s.registered then
                 local height=root.Position.Y
                 if height<points[index].Y-9 and not s.warned then
@@ -677,12 +746,16 @@ while true do
             for _,key in ipairs({"coins","meds","layer","delivery","coat","jacket"}) do
                 p:SetAttribute(key,s[key])
             end
-            local hint=Trek.hint(s,index,timber)
+            local hint=alert or Trek.hint(s,index,timber)
+            if summit then
+                hint=s.darshan and "Darshan complete • Walk around the hall to Bhim Shila" or "Enter the hall for free darshan • Return sign to the right"
+            elseif index>=140 then hint="Kedarnath ahead • Follow the lamps" end
+            p:SetAttribute("Darshan",s.darshan==true)
 
             p:SetAttribute("Hint",hint)
             local baseIndex=math.min(N-1,math.floor(u))
             local elevation=points[baseIndex]:Lerp(points[baseIndex+1],u-baseIndex).Y
-            p:SetAttribute("Altitude",math.floor(1982+(elevation-80)*1.85))
+            p:SetAttribute("Altitude",math.floor(1982+(elevation-80)*1604/(points[N].Y-80)+.5))
             p:SetAttribute("Food",math.floor(s.food))
             p:SetAttribute("Water",math.floor(s.water))
             p:SetAttribute("Weight",Trek.weight(s))
@@ -691,7 +764,6 @@ while true do
             end
             local now=os.clock()
             if s.k==#stops then
-                if s.quest then p:SetAttribute("Notice","") end
                 s.quest=nil
             elseif s.quest then
                 local q=s.quest

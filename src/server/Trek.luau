@@ -197,4 +197,11 @@ function Trek.hint(s,i,timber)
     if i<=15 then return "Left for stone steps  •  Right for timber across the gorge" end
     return "Collect the stamp by the Jungle Chatti gate"
 end
+function Trek.strike(s,wave,age,x,y,z)
+    if not s.registered or s.lastWave==wave or age<5 or age>=7 then return false end
+    if x<=0 or x>8 or math.abs(z)>10 or y<0 or y>9 then return false end
+    s.lastWave=wave
+    s.hp=math.max(0,s.hp-22)
+    return true
+end
 return Trek

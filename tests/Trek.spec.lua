@@ -79,3 +79,13 @@ T.act(x,"Stamp")
 for _,key in ipairs({"Medic","Dispatch","Dispatch","Worker","Worker","Medic","Medic"}) do T.act(x,key) end
 assert(x.delivery==3 and x.coins==185)
 print("Economy, rescue, clothing and delivery passed")
+local h=T.new()
+assert(not T.strike(h,1,5,3,3,0))
+h.registered=true
+assert(not T.strike(h,1,4.9,3,3,0))
+assert(not T.strike(h,1,5,-2,3,0))
+assert(T.strike(h,1,5,3,3,0))
+assert(not T.strike(h,1,6,3,3,0))
+assert(not T.strike(h,2,7,3,3,0))
+assert(h.hp==78)
+print("Rockfall warning, safe lane and damage cap passed")

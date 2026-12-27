@@ -1,6 +1,12 @@
 # Roblox-Yatra
 
-**[Current build — A2.1 survival and shops](A2.md)** · [Update, rollback, script locations and Studio tests](A1.md)
+**A2.2 · Summit and rockfall** · [A2.1 survival and shops](A2.md)
+
+Restart Rojo after pulling. Check the new ModuleScript ServerScriptService/Summit from src/server/Summit.luau alongside the existing Trail Script, Trek ModuleScript and StarterPlayer/StarterPlayerScripts/HUD LocalScript. The summit builds during Play. Keep a separate backup of your Studio place.
+
+- Wait for Snow basin complete 1330. Use T in Studio. Check the steps, enter through the blue doorway, use Darshan at the inner doors and open Bag to see the memory. Walk around the outside to Bhim Shila. Check that you stay in the courtyard. Trek Again on the right restarts the session and resets your inventory.
+- Register at Gaurikund for survival. Admin → Pass starts a five-second rockfall warning above Bheembali. Left is safe. Stand on the right beneath the rocks during the two-second fall to test one 22 HP hit. Move away after CLEAR. The pass can repeat after 20 seconds.
+- Darshan is free. This is an original stylised scene. Temple artwork, sound, aarti and the surrounding town remain subject to further development. · [Update, rollback, script locations and Studio tests](A1.md)
 
 A free cooperative trek from Gaurikund to Kedarnath. The prototype represents 17 km on a compressed fictional trail. The distance readout tracks forward progress. This is a game map and has no navigation accuracy.
 

@@ -191,7 +191,8 @@ local function refresh()
     weight.Text=get("gear") and ((f+w+(get("meds") or 0)).."/4 slots  •  "..(get("Weight") or 0).."/4 kg"..(get("repaired") and "  •  Seva ✓" or "")) or "Pick up your kit in Gaurikund"
     buttons.Medicine.Text="Medicine ×"..(get("meds") or 0)
     buttons.Layer.Text="Layer • "..(get("layer") or "none")
-    if get("delivery")==3 then story.Text="Bheembali • Dadaji brought the first aid kit." end
+    if get("Darshan") then story.Text="Kedarnath • Darshan complete"
+    elseif get("delivery")==3 then story.Text="Bheembali • Dadaji brought the first aid kit." end
     buttons.Eat.Text="Paratha  ×"..f
     buttons.Drink.Text="Water  ×"..w
     buttons.Danda.Text=get("danda") and "Stow danda" or "Use danda"
@@ -199,7 +200,7 @@ local function refresh()
     note.Text=get("Notice") or ""
     note.Visible=note.Text~="" and not menu.Visible
 end
-for _,key in ipairs({"coins","meds","delivery","layer","Altitude","Goal","Hint","Running","Km","snacks","bottles","visited","gear","danda","stamped","registered","repaired","Weight","light","Notice"}) do
+for _,key in ipairs({"Darshan","coins","meds","delivery","layer","Altitude","Goal","Hint","Running","Km","snacks","bottles","visited","gear","danda","stamped","registered","repaired","Weight","light","Notice"}) do
     player:GetAttributeChangedSignal(key):Connect(refresh)
 end
 menu:GetPropertyChangedSignal("Visible"):Connect(refresh)
@@ -217,12 +218,12 @@ refresh()
 local travel
 if run:IsStudio() then
     travel=storage:WaitForChild("StudioTravel")
-    local admin=widget(gui,"Frame","Studio only",0,0,304,142,ink)
+    local admin=widget(gui,"Frame","Studio only",0,0,304,188,ink)
     admin.Visible=false
-    corner(admin,1,0,-8,126)
+    corner(admin,1,.5,-8,0)
     local open=button(gui,0,0,67,46,"Admin",function() admin.Visible=not admin.Visible end)
     corner(open,1,0,-199,66)
-    for i,key in ipairs({"Start","Falls","Next","Back","Top","Rain","Market","Cold","Rescue"}) do
+    for i,key in ipairs({"Start","Falls","Next","Back","Top","Rain","Market","Cold","Rescue","Pass"}) do
         button(admin,3+(i-1)%3*100,3+math.floor((i-1)/3)*46,97,44,key,function()
             admin.Visible=false
             travel:FireServer(key)
