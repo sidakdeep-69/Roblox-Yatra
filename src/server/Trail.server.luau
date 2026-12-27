@@ -1,5 +1,7 @@
 -- Yatra | short fictional test route. Generated once per server.
-local Players = game:GetService("Players")
+local Progress=require(script.Parent:WaitForChild("Progress"))
+local Sessions=require(script.Parent:WaitForChild("Sessions"))
+local Routes=require(script.Parent:WaitForChild("Routes"))
 local remote = Instance.new("RemoteEvent")
 remote.Name = "ToggleSprint"
 remote.Parent = game:GetService("ReplicatedStorage")
@@ -378,12 +380,19 @@ local kit=Instance.new("RemoteEvent")
 kit.Name="YatraBag"
 kit.Parent=game:GetService("ReplicatedStorage")
 local states={}
-print("[Yatra A2.3] Crossings ready")
+print("[Yatra B] Passport and Bhairavnath ready")
 local function reset(p,char)
+    if not char then return end
     local root=char:WaitForChild("HumanoidRootPart",10)
     local s=states[p]
     if root and s and char==p.Character then
-        char:PivotTo(C(points[stops[s.k]]+V(0,5,0)))
+        local spawn=points[stops[s.k]]
+        if s.branch>0 then
+            spawn=points[N]+V(Routes.spawn(s.branch))
+            s.ridgeStep=nil
+        end
+        s.leg=nil
+        char:PivotTo(C(spawn+V(0,5,0)))
         root.AssemblyLinearVelocity=V(0,0,0)
         s.run=false
         if s.shop then kit:FireClient(p,"Closed") end
@@ -393,24 +402,16 @@ local function reset(p,char)
         outfit(char,s)
     end
 end
+local sessions=Sessions.start(states,reset)
 again.Triggered:Connect(function(p)
     local s=states[p]
     local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
     if root and s and s.k==#stops and (root.Position-finish.Position).Magnitude<12 then
-        states[p]=Trek.new()
+        sessions.restart(p)
         p:SetAttribute("Notice","")
         reset(p,p.Character)
     end
 end)
-local function join(p)
-    if states[p] then return end
-    states[p]=Trek.new()
-    p.CharacterAdded:Connect(function(char) reset(p,char) end)
-    if p.Character then task.spawn(reset,p,p.Character) end
-end
-Players.PlayerAdded:Connect(join)
-Players.PlayerRemoving:Connect(function(p) states[p]=nil end)
-for _,p in ipairs(Players:GetPlayers()) do join(p) end
 remote.OnServerEvent:Connect(function(p)
     local s=states[p]
     if s and os.clock()-s.last>.15 then
@@ -426,6 +427,10 @@ local function notice(p,msg)
 end
 -- Bind server actions to world positions. No client can request a stamp, a
 -- repair or new inventory through the equipment remote.
+local function commit(p,s)
+    Progress.record(s)
+    sessions.changed(p)
+end
 local function rescue(p,s,char)
     if s.shop then kit:FireClient(p,"Closed") end
     s.quest=nil
@@ -433,7 +438,7 @@ local function rescue(p,s,char)
     s.crossing=nil
     Trek.rescue(s)
     reset(p,char)
-    notice(p,"You collapsed and were rescued • Free return to "..names[s.k])
+    notice(p,"You collapsed and were rescued • Free return to "..(s.branch>0 and "Bhairavnath trail" or names[s.k]))
 end
 local function act(p,key,anchor,radius,choice)
     local s=states[p]
@@ -444,13 +449,50 @@ local function act(p,key,anchor,radius,choice)
     if not s or not root or not hum or hum.Health<=0 or (s.nextAction or 0)>now then return end
     if anchor and not ((root.Position-anchor.Position).Magnitude<=radius) then return end
     s.nextAction=now+.36
-    if key=="Darshan" then
-        s.darshan=true
+    if key=="ReturnToGate" then
+        if now<(s.nextReturn or 0) then return end
+        s.nextReturn=now+8
+        s.quest=nil
+        s.crossing=nil
+        reset(p,char)
+        notice(p,"Back at your last checkpoint • Free")
+        return
+    elseif key=="Daily" then
+        if Progress.daily(s,os.time()) then
+            commit(p,s)
+            notice(p,"Daily gift • +50 coins")
+        else notice(p,"Today’s gift is already in your wallet.") end
+        return
+    elseif key=="Darshan" then
+        local completed=Progress.finish(s)
         s.hp,s.warmth,s.energy=100,100,100
-        notice(p,s.registered and "Darshan • Dadaji, I carried your passport all the way." or "Darshan • Take a quiet moment here.")
+        commit(p,s)
+        notice(p,completed and "7 / 7 • Dadaji, I brought your passport home." or "Darshan • Take a quiet moment here.")
         return
     elseif key=="Boulder" then
-        notice(p,"Bhim Shila • Rest a moment behind the temple.")
+        if s.k==7 then s.stone=true commit(p,s) end
+        notice(p,"Bhim Shila • Dadaji sketched this boulder on a loose page.")
+        return
+    elseif key=="RidgeStamp" then
+        if s.branch==3 then
+            s.ridge=true
+            commit(p,s)
+            notice(p,"Bhairavnath • From here I can see the whole courtyard.")
+        else notice(p,"Follow the ridge from its sign through the halfway shelter.") end
+        return
+    elseif key=="RidgeRest" then
+        s.energy,s.warmth,s.water=100,100,100
+        notice(p,"Garam chai • Rest and refill")
+        return
+    elseif key=="RidgeReturn" and s.branch>0 then
+        s.branch=0
+        s.ridgeStep=nil
+        commit(p,s)
+        reset(p,char)
+        return
+    end
+    if key=="Stamp" and not s.stamped and s.registered and not s.preview and not Progress.ready(s,now) then
+        notice(p,"Missed a trail section • Return to the last gate and follow the trail.")
         return
     end
     if key=="Dhaba" then
@@ -472,16 +514,18 @@ local function act(p,key,anchor,radius,choice)
             return
         end
         if type(choice)~="number" or not (choice>=1 and choice<=#Trek.catalog and choice%1==0) then return end
+        local before=s.coins
         local message=Trek.buy(s,choice)
+        if s.coins~=before then commit(p,s) end
         kit:FireClient(p,"Result",message)
         if choice==4 or choice==5 then outfit(char,s) end
         return
     end
     local message=Trek.act(s,key)
-    if message then notice(p,message) end
+    if message then commit(p,s) notice(p,message) end
     if key=="Layer" or key=="Gear" or key=="Danda" or key=="Torch" then outfit(char,s) end
 end
-local actions={Medicine=true,Layer=true,Buy=true,Eat=true,Drink=true,Danda=true,Torch=true}
+local actions={ReturnToGate=true,Daily=true,Medicine=true,Layer=true,Buy=true,Eat=true,Drink=true,Danda=true,Torch=true}
 kit.OnServerEvent:Connect(function(p,key,choice)
     if type(key)=="string" and actions[key] then act(p,key,nil,nil,choice) end
 end)
@@ -491,7 +535,7 @@ local function station(pos,key,title,action,radius)
     anchor.CanCollide=false
     anchor.CanQuery=false
     anchor.CanTouch=false
-    if key=="Dispatch" or key=="Worker" or key=="Medic" or key=="Register" or key=="Gear" or key=="Lookout" or key=="Stamp" then
+    if key=="RidgeStamp" or key=="Dispatch" or key=="Worker" or key=="Medic" or key=="Register" or key=="Gear" or key=="Lookout" or key=="Stamp" then
         anchor:SetAttribute("Destination",key)
         game:GetService("CollectionService"):AddTag(anchor,"YatraStop")
     end
@@ -556,6 +600,7 @@ booth(23,1,"Shop","सामान • SUPPLIES","Shop with coins",red)
 booth(32,-1,"Worker","HARI • TRAIL CREW","Deliver parcel",green)
 booth(47,-1,"Medic","TARA • CLINIC","Report / heal",red)
 booth(47,1,"Shop","सामान • SUPPLIES","Shop with coins",green)
+Routes.build(map,points[N],station)
 station(points[N]+V(0,6,-89),"Darshan","Kedarnath Temple","Darshan",10)
 station(points[N]+V(17,3,-129),"Boulder","Bhim Shila","Pause here",9)
 station(points[0]+V(-24,3,0),"Register","Gaurikund • Dadaji’s passport","Register",9)
@@ -665,6 +710,23 @@ if studio then
     jump.OnServerEvent:Connect(function(p,key)
         local s=states[p]
         if not s or not p.Character or type(key)~="string" then return end
+        if key=="Resume" then sessions.resume(p) return end
+        if key~="Rain" and key~="Rescue" and key~="Cold" then
+            if s.shop then
+                s.shop=nil
+                kit:FireClient(p,"Closed")
+            end
+            s=sessions.preview(p)
+            s.preview=true
+            s.branch=0
+            s.ridgeStep=nil
+        end
+        if key=="Ridge" then
+            s.k=7
+            reset(p,p.Character)
+            p.Character:PivotTo(C(points[N]+V(41,5,-37)))
+            return
+        end
         if key=="Boards" or key=="Ice" then
             s.k=key=="Ice" and 6 or 2
             s.quest=nil
@@ -729,19 +791,45 @@ while true do
                 notice(p,"Collect your stamp at the left gatepost before crossing.")
                 index=24
             end
-            if root.Position.Y<points[index].Y-19 or math.abs(root.Position.X-points[index].X)>66 or root.Position.Z>24 or root.Position.Z< -N*36-161 then
+            local relative=root.Position-points[N]
+            local old=s.branch
+            local ridgeY,fell=Routes.update(s,relative.X,relative.Y,relative.Z,os.clock())
+            if old~=s.branch then
+                commit(p,s)
+                if s.branch==2 then notice(p,"Halfway shelter • Checkpoint reached") end
+            end
+            local offTrail=root.Position.Y<points[index].Y-19 or math.abs(root.Position.X-points[index].X)>66
+                or root.Position.Z>24 or root.Position.Z< -N*36-161
+            local u=math.clamp(-root.Position.Z/36,0,N)
+            local step=math.min(N-1,math.floor(u))
+            local foot=points[step]:Lerp(points[step+1],u-step)
+            if fell or (s.branch==0 and offTrail) then
                 if s.registered then rescue(p,s,char) else reset(p,char) end
                 index=stops[s.k]
-            elseif nextIndex and (root.Position-points[nextIndex]).Magnitude<16 then
-                if s.k>1 or not s.registered or s.stamped then s.k=s.k+1 end
+                u=index
+            elseif s.branch==0 then
+                Progress.observe(s,u,root.Position.X-foot.X,root.Position.Y-foot.Y,os.clock())
+                if nextIndex and (root.Position-points[nextIndex]).Magnitude<16 and
+                    (s.k>1 or not s.registered or s.stamped) and (s.preview or Progress.ready(s,os.clock())) then
+                    s.k=s.k+1
+                    commit(p,s)
+                    if s.registered then
+                        notice(p,s.k==7 and "Kedarnath • Enter for your final stamp" or (names[s.k].." • Passport stamped"))
+                    end
+                elseif s.registered and not s.preview and nextIndex and s.k>=2 and u>nextIndex+1 then
+                    reset(p,char)
+                    notice(p,"Missed a gate • Follow the marked trail through the arch.")
+                end
             end
             local moving=(root.AssemblyLinearVelocity*V(1,0,1)).Magnitude>2
             local rain=workspace:GetAttribute("Sky")=="Thunderstorm"
-            local u=math.clamp(-root.Position.Z/36,0,N)
             local timber=u>15.25 and u<18.75 and math.abs(root.Position.X-points[15]:Lerp(points[19],(u-15)/4).X)<5
             local slope=(rises[math.ceil(u)] or 0)>1 and root.AssemblyLinearVelocity.Z< -1
             local pace=14
-            if index==N then
+            if s.branch>0 then
+                slope=root.AssemblyLinearVelocity.X>1
+                pace=Trek.tick(s,dt,moving,slope,rain,false,hum.Sit)
+            elseif index==N then
                 s.run=false
                 s.energy=100
             else
@@ -757,7 +845,10 @@ while true do
             hum.WalkSpeed=pace
             local nearCamp=math.abs(index-stops[math.clamp(math.floor(index/24+.5)+1,1,#stops)])<=1
             local sheltered=hum.Sit or (nearCamp and not moving) or (index==12 and not moving)
-            local summit=index==N
+            local summit=index==N and s.branch==0
+            if s.branch>0 then
+                sheltered=not moving and (math.abs(relative.X-181)<11 or relative.X>319)
+            end
             local alert=caution or hazard(s,root.Position,os.clock())
             if not summit then Trek.survive(s,dt,rain,index,moving,sheltered) end
             if s.registered then
@@ -784,14 +875,25 @@ while true do
                 p:SetAttribute(key,s[key])
             end
             local hint=alert or Trek.hint(s,index,timber)
-            if summit then
-                hint=s.darshan and "Darshan complete • Walk around the hall to Bhim Shila" or "Enter the hall for free darshan • Return sign to the right"
+            if s.branch>0 then
+                hint=s.branch==1 and "Climb to the tea shelter • Rest for warmth" or
+                    (s.branch==2 and "Follow the flags to Bhairavnath" or
+                    (s.ridge and "Return at the sign or walk back down" or "Visit the shrine for your side stamp"))
+                if s.registered and s.warmth<20 then hint="Cold • Warm up at the shelter or shrine" end
+            elseif summit then
+                hint=s.darshan and "Right wall • Bhairavnath trail   /   Behind hall • Bhim Shila" or "Enter the hall for free darshan • Return sign to the right"
             elseif index>=140 then hint="Kedarnath ahead • Follow the lamps" end
             p:SetAttribute("Darshan",s.darshan==true)
+            p:SetAttribute("StampCount",Progress.current(s))
+            p:SetAttribute("DailyReady",s.day<math.floor(os.time()/86400))
+            for _,key in ipairs({"album","trips","branch","stone","ridge","everRepaired","everDelivered"}) do
+                p:SetAttribute(key,s[key])
+            end
 
             p:SetAttribute("Hint",hint)
             local baseIndex=math.min(N-1,math.floor(u))
             local elevation=points[baseIndex]:Lerp(points[baseIndex+1],u-baseIndex).Y
+            if s.branch>0 then elevation=points[N].Y+(ridgeY or 0) end
             p:SetAttribute("Altitude",math.floor(1982+(elevation-80)*1604/(points[N].Y-80)+.5))
             p:SetAttribute("Food",math.floor(s.food))
             p:SetAttribute("Water",math.floor(s.water))
@@ -831,7 +933,8 @@ while true do
             p:SetAttribute("Running",s.run)
             local fraction=math.clamp(-root.Position.Z/(N*36),0,1)
             p:SetAttribute("Km",s.k==#stops and 17 or math.floor(170*fraction)/10)
-            p:SetAttribute("Goal",s.k==#stops and "Kedarnath • Arrived" or names[s.k+1])
+            p:SetAttribute("RidgePercent",s.branch>0 and (s.ridge and 100 or math.min(99,Routes.percent(relative.X))) or nil)
+            p:SetAttribute("Goal",s.branch>0 and "Bhairavnath" or s.k==#stops and "Kedarnath • Arrived" or names[s.k+1])
         end
     end
 end

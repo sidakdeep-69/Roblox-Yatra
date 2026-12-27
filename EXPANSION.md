@@ -1,5 +1,5 @@
 # Expansion plan — pilgrimage, expeditions and revenue
-Updated 28 December 2026. A2.2 remains the playable build. This is the proposed expansion design; no live Robux purchases or ads are enabled.
+Updated 28 December 2026. [B and B2](B.md) are ready for Studio testing. Later expansions remain proposals. No live Robux purchases or ads are enabled.
 
 ## Core direction
 
@@ -44,8 +44,8 @@ Use small designated ad locations in non-sacred areas: bazaar wall, rest lodge n
 
 ## Revised build order
 
-1. B — persistent profile, passport, completed route flags, coins, gear ownership and future receipt ledger. Safe session loading, retry and shutdown tests. Preserve current A2.2 behavior.
-2. B2 — route registry and first optional branch (Bhairavnath and Bhim Shila). Verify branch checkpoint recovery, signs, returning to the main route and session reload.
+1. B (in playtest) — persistent profile, passport, completed route flags, coins, gear ownership and future receipt ledger. Safe session loading, retry and shutdown tests. Retain A2.3 crossings and rescue.
+2. B2 (in playtest) — route registry and first optional branch (Bhairavnath and Bhim Shila). Verify branch checkpoint recovery, signs, returning to the main route and session reload.
 3. C — advanced weather and route hazards; additional lake routes.
 4. D — co-op and transport.
 5. F1 — summit town and Kedar Dome expedition vertical slice, followed by harder Kedarnath Peak. Add climbing gear shop and test entirely free completion.

@@ -75,11 +75,27 @@ corner(note,.5,0,0,82)
 local menu=widget(gui,"Frame","Passport & pack",0,0,314,302,ink)
 menu.Visible=false
 corner(menu,.5,.5,0,0)
-local function toggle() menu.Visible=not menu.Visible end
-local title=label(menu,12,7,234,35,"DADAJI’S PASSPORT")
+local passport,shop
+local function closePassport(bag)
+    passport.Visible=false
+    menu.Visible=bag
+end
+local function toggle()
+    if passport.Visible then closePassport(false) return end
+    menu.Visible=not menu.Visible
+end
+local function openPassport()
+    if passport.Visible then closePassport(false) return end
+    menu.Visible=false
+    if shop then shop.Visible=false end
+    passport.Visible=true
+end
+local title=label(menu,12,7,234,35,"TREK KIT")
 title.TextColor3=gold
 button(menu,261,5,45,41,"Close",toggle)
-local stamps=label(menu,10,47,294,29,"")
+local stamps=button(menu,10,42,294,37,"Passport",openPassport)
+stamps.BackgroundColor3=rgb(40,75,76)
+stamps.TextColor3=gold
 local story=label(menu,12,78,290,37,"")
 local weight=label(menu,9,117,296,26,"")
 weight.TextColor3=gold
@@ -93,7 +109,7 @@ for i,key in ipairs({"Eat","Drink","Danda","Torch","Medicine","Layer"}) do
 end
 local pack=button(gui,0,0,90,46,"Bag  [B]",toggle)
 local sprint=button(gui,0,0,90,46,"Sprint",function() remote:FireServer() end)
-local shop=widget(gui,"Frame","Supplies",0,0,322,291,ink)
+shop=widget(gui,"Frame","Supplies",0,0,322,291,ink)
 shop.Visible=false
 corner(shop,.5,.5,0,0)
 local wallet=label(shop,8,7,241,35,"")
@@ -116,6 +132,7 @@ player:GetAttributeChangedSignal("coins"):Connect(balance)
 actions.OnClientEvent:Connect(function(event,data)
     if event=="Shop" then
         menu.Visible=false
+        passport.Visible=false
         balance()
         for i,row in ipairs(data) do
             offers[i].Text=row[1].." • "..row[2].." coins\n"..tips[i]..(row[4]>0 and " · "..row[4].." kg" or "")
@@ -128,6 +145,7 @@ end)
 menu:GetPropertyChangedSignal("Visible"):Connect(function()
     if menu.Visible then shop.Visible=false end
 end)
+passport=require(script.Parent:WaitForChild("Passport"))(gui,player,actions,widget,button,label,closePassport)
 local scales={}
 for _,item in ipairs({guide,stats,menu,note,shop}) do scales[item]=Instance.new("UIScale",item) end
 local function layout()
@@ -157,7 +175,8 @@ local tag=widget(marker,"TextLabel","Next stop",0,0,127,24,ink,"")
 tag.TextColor3=gold
 local function pointToStop()
     local key
-    if not get("registered") then key="Register"
+    if (get("branch") or 0)>0 then key="RidgeStamp"
+    elseif not get("registered") then key="Register"
     elseif not get("gear") and (get("Km") or 0)<.4 then key="Gear"
     elseif not get("visited") then key="Lookout"
     elseif not get("stamped") then key="Stamp"
@@ -168,11 +187,11 @@ local function pointToStop()
     for _,anchor in ipairs(tags:GetTagged("YatraStop")) do
         if key and anchor:GetAttribute("Destination")==key then
             marker.Adornee=anchor
-            tag.Text=({Dispatch="Meena • Parcel",Worker="Hari • Deliver",Medic="Dr Tara",Register="01  •  Register",Gear="02  •  Trek kit",Lookout="Read the note",Stamp="Stamp desk"})[key]
+            tag.Text=({RidgeStamp="Bhairavnath",Dispatch="Meena • Parcel",Worker="Hari • Deliver",Medic="Dr Tara",Register="01  •  Register",Gear="02  •  Trek kit",Lookout="Read the note",Stamp="Stamp desk"})[key]
             break
         end
     end
-    marker.Enabled=marker.Adornee~=nil and not menu.Visible
+    marker.Enabled=marker.Adornee~=nil and not menu.Visible and not passport.Visible and not shop.Visible
 end
 tags:GetInstanceAddedSignal("YatraStop"):Connect(pointToStop)
 tags:GetInstanceRemovedSignal("YatraStop"):Connect(pointToStop)
@@ -180,12 +199,14 @@ local function refresh()
     pointToStop()
     header.Text=(get("Altitude") or 1982).." m  •  "..(workspace:GetAttribute("Sky") or "Dawn").." • "..(get("coins") or 0).." coins"
     goal.Text=(get("Goal") or "Jungle Chatti").."   /   "..(get("Km") or 0).." of 17 km"
+    if get("RidgePercent") then goal.Text="Bhairavnath   /   "..get("RidgePercent").."%   •   Optional" end
     hint.Text=get("Hint") or ""
     if hint.Text=="" then hint.Text="Follow the trail to the next gate" end
     sprint.Text=get("Running") and "Walk" or "Sprint"
     pack.Text=input.TouchEnabled and "Bag • Pass" or "Bag  [B]"
     local f,w=get("snacks") or 0,get("bottles") or 0
-    stamps.Text=(get("registered") and "✓ Gaurikund" or "○ Gaurikund").."     "..(get("stamped") and "✓ Jungle Chatti" or "○ Jungle Chatti")
+    stamps.Text="Passport   "..(get("StampCount") or 0).."/7"..(get("DailyReady") and "   •   Gift available" or "   •   View stamps")
+    title.Text=get("SaveStatus") or "Loading passport…"
     story.Text=get("stamped") and "Dadaji shared his last paratha with a traveller here." or
         (get("visited") and "Dadaji stopped by these falls. I heard them too." or "One page left in Dadaji’s old passport.")
     weight.Text=get("gear") and ((f+w+(get("meds") or 0)).."/4 slots  •  "..(get("Weight") or 0).."/4 kg"..(get("repaired") and "  •  Seva ✓" or "")) or "Pick up your kit in Gaurikund"
@@ -198,12 +219,14 @@ local function refresh()
     buttons.Danda.Text=get("danda") and "Stow danda" or "Use danda"
     buttons.Torch.Text=get("light") and "Torch off" or "Torch on"
     note.Text=get("Notice") or ""
-    note.Visible=note.Text~="" and not menu.Visible
+    note.Visible=note.Text~="" and not menu.Visible and not passport.Visible and not shop.Visible
 end
-for _,key in ipairs({"Darshan","coins","meds","delivery","layer","Altitude","Goal","Hint","Running","Km","snacks","bottles","visited","gear","danda","stamped","registered","repaired","Weight","light","Notice"}) do
+for _,key in ipairs({"SaveStatus","StampCount","branch","RidgePercent","DailyReady","Darshan","coins","meds","delivery","layer","Altitude","Goal","Hint","Running","Km","snacks","bottles","visited","gear","danda","stamped","registered","repaired","Weight","light","Notice"}) do
     player:GetAttributeChangedSignal(key):Connect(refresh)
 end
 menu:GetPropertyChangedSignal("Visible"):Connect(refresh)
+passport:GetPropertyChangedSignal("Visible"):Connect(refresh)
+shop:GetPropertyChangedSignal("Visible"):Connect(refresh)
 local feedback=label(menu,12,78,290,37,"")
 feedback.TextColor3=gold
 local function updateFeedback()
@@ -218,12 +241,12 @@ refresh()
 local travel
 if run:IsStudio() then
     travel=storage:WaitForChild("StudioTravel")
-    local admin=widget(gui,"Frame","Studio only",0,0,304,188,ink)
+    local admin=widget(gui,"Frame","Studio only",0,0,304,234,ink)
     admin.Visible=false
     corner(admin,1,.5,-8,0)
     local open=button(gui,0,0,67,46,"Admin",function() admin.Visible=not admin.Visible end)
     corner(open,1,0,-199,66)
-    for i,key in ipairs({"Start","Falls","Next","Back","Top","Rain","Market","Cold","Rescue","Pass","Boards","Ice"}) do
+    for i,key in ipairs({"Start","Falls","Next","Back","Top","Rain","Market","Cold","Rescue","Pass","Boards","Ice","Ridge","Resume"}) do
         button(admin,3+(i-1)%3*100,3+math.floor((i-1)/3)*46,97,44,key,function()
             admin.Visible=false
             travel:FireServer(key)
@@ -235,6 +258,7 @@ input.InputBegan:Connect(function(key,used)
     local name=key.KeyCode.Name
     if name=="T" and travel then travel:FireServer("Top")
     elseif name=="LeftShift" then remote:FireServer()
+    elseif name=="P" then openPassport()
     elseif name=="B" then toggle()
     elseif name=="Q" then actions:FireServer("Danda")
     elseif name=="F" then actions:FireServer("Torch") end

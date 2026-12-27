@@ -1,4 +1,4 @@
--- Optional, session-only survival run. Nothing here grants permanent progress.
+-- Run rules. Progress selects the fields retained across sessions.
 local Trek={}
 function Trek.new()
     return {coins=250,meds=0,hp=100,warmth=100,coat=false,jacket=false,layer="none",delivery=0,k=1,energy=100,run=false,last=-1,due=os.clock()+26,
@@ -81,7 +81,7 @@ function Trek.act(s,key)
         s.k=1
         s.quest=nil
         s.registered=true
-        return "Dadaji left one page blank. Carry his passport to Jungle Chatti."
+        return "Dadaji left one page blank. Collect the stamps on your way to Kedarnath."
     end
     if key=="Rest" or key=="Aid" then
         s.energy=100
@@ -183,7 +183,7 @@ function Trek.hint(s,i,timber)
             if s.delivery==2 then return "Report to the medic at Bheembali · 5.7 km" end
             if s.delivery==3 then return "Seva complete • Follow the trail to the next gate" end
             if i<26 then return "Optional • Meet Meena at the left Jungle Chatti lodge" end
-            return "Follow the stone path to Bheembali"
+            return i<48 and "Follow the stone path to Bheembali" or "Continue through the next gate to stamp your passport"
         end
     end
     if s.k>1 and not s.registered then return "Exploring  •  Register at Gaurikund for the story" end

@@ -26,6 +26,21 @@
       },
       "Summit": {
         "$path": "src/server/Summit.luau"
+      },
+      "Progress": {
+        "$path": "src/server/Progress.luau"
+      },
+      "ProfileStore": {
+        "$path": "src/server/ProfileStore.luau"
+      },
+      "BadgeIds": {
+        "$path": "src/server/BadgeIds.luau"
+      },
+      "Sessions": {
+        "$path": "src/server/Sessions.luau"
+      },
+      "Routes": {
+        "$path": "src/server/Routes.luau"
       }
     },
     "StarterPlayer": {
@@ -39,6 +54,9 @@
         },
         "MarketLife": {
           "$path": "src/client/MarketLife.client.luau"
+        },
+        "Passport": {
+          "$path": "src/client/Passport.luau"
         }
       }
     }
