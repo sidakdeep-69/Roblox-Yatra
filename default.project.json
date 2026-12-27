@@ -41,6 +41,21 @@
       },
       "Routes": {
         "$path": "src/server/Routes.luau"
+      },
+      "Field": {
+        "$path": "src/server/Field.luau"
+      },
+      "Lakes": {
+        "$path": "src/server/Lakes.luau"
+      },
+      "Highlands": {
+        "$path": "src/server/Highlands.luau"
+      },
+      "Climate": {
+        "$path": "src/server/Climate.luau"
+      },
+      "Slides": {
+        "$path": "src/server/Slides.luau"
       }
     },
     "StarterPlayer": {
@@ -57,6 +72,12 @@
         },
         "Passport": {
           "$path": "src/client/Passport.luau"
+        },
+        "Sky": {
+          "$path": "src/client/Sky.luau"
+        },
+        "Journal": {
+          "$path": "src/client/Journal.luau"
         }
       }
     }

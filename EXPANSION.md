@@ -1,5 +1,5 @@
 # Expansion plan — pilgrimage, expeditions and revenue
-Updated 28 December 2026. [B and B2](B.md) are ready for Studio testing. Later expansions remain proposals. No live Robux purchases or ads are enabled.
+Updated 28 December 2026. [B and B2](B.md) and [Phase C](C.md) are ready for Studio testing. Later expansions remain proposals. No live Robux purchases or ads are enabled.
 
 ## Core direction
 
@@ -7,7 +7,7 @@ Keep the original free Gaurikund–Kedarnath journey, its passport, coin economy
 
 | Branch | Gameplay and reward |
 | --- | --- |
-| Gaurikund shrine and hot spring | Tutorial detour and a rest/refill point; first optional landmark stamp |
+| Gaurikund shrine and hot spring | Optional rest and refill point with journal discovery |
 | Bhairavnath Temple | Stairs and narrow ridge, optional side stamp, village panorama, free return walk |
 | Bhim Shila | Existing rear courtyard landmark; add discovery and a memory |
 | Chorabari Tal | Rocky glacial basin, weather decision and a scenic collectible |
@@ -46,7 +46,7 @@ Use small designated ad locations in non-sacred areas: bazaar wall, rest lodge n
 
 1. B (in playtest) — persistent profile, passport, completed route flags, coins, gear ownership and future receipt ledger. Safe session loading, retry and shutdown tests. Retain A2.3 crossings and rescue.
 2. B2 (in playtest) — route registry and first optional branch (Bhairavnath and Bhim Shila). Verify branch checkpoint recovery, signs, returning to the main route and session reload.
-3. C — advanced weather and route hazards; additional lake routes.
+3. C (in playtest) — weather fronts, night, trail hazards, Asha, postcards and lake routes.
 4. D — co-op and transport.
 5. F1 — summit town and Kedar Dome expedition vertical slice, followed by harder Kedarnath Peak. Add climbing gear shop and test entirely free completion.
 6. E — real Robux support products, gear, cosmetic items and optional revives using the verified persistence layer. No product IDs are invented.

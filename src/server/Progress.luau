@@ -4,23 +4,37 @@ local booleans={"registered","gear","danda","repaired","stamped","visited","ligh
     "darshan","finished","stone","ridge","everRepaired","everDelivered"}
 local limits={coins=1000000000,meds=4,bottles=4,snacks=4,k=7,delivery=3,album=7,
     trips=1000000,day=1000000,branch=3}
+-- v1 has no field journal. Keep reading it and upgrade on the next write.
+local journal={mode=2,charge=150,guide=3,cleanup=7,spring=1,photoFalls=1,photoPeak=1,
+    photoChora=1,photoVasuki=1,lake=2,lakeStage=3,hardWins=1000000,nightWins=1000000}
+local function default(k) return k=="charge" and 150 or 0 end
 function Progress.init(s)
+    for k in pairs(journal) do s[k]=s[k] or default(k) end
     for _,key in ipairs(booleans) do s[key]=s[key] or false end
     for key in pairs(limits) do s[key]=s[key] or 0 end
     s.receipts=s.receipts or {}
     return s
 end
 function Progress.encode(s)
-    local out={version=1,layer=s.layer,receipts={}}
+    local out={version=2,layer=s.layer,receipts={}}
     for _,key in ipairs(booleans) do out[key]=s[key] end
     for key in pairs(limits) do out[key]=s[key] end
+    for k in pairs(journal) do out[k]=math.ceil(s[k]) end
     for id,product in pairs(s.receipts) do out.receipts[id]=product end
     return out
 end
 function Progress.valid(d)
-    if type(d)~="table" or d.version~=1 or type(d.receipts)~="table" then return false end
+    if type(d)~="table" or (d.version~=1 and d.version~=2) or type(d.receipts)~="table" then return false end
+    if d.version==2 then
+        for k,max in pairs(journal) do
+            local n=d[k]
+            if type(n)~="number" or n%1~=0 or n<0 or n>max then return false end
+        end
+        if (d.lake==0)~=(d.lakeStage==0) then return false end
+        if d.lake>0 and (d.k~=7 or d.branch~=0) then return false end
+    end
     for key in pairs(d) do
-        if key~="version" and key~="layer" and key~="receipts" and limits[key]==nil then
+        if key~="version" and key~="layer" and key~="receipts" and limits[key]==nil and not (d.version==2 and journal[key]) then
             local known=false
             for _,name in ipairs(booleans) do if name==key then known=true break end end
             if not known then return false end
@@ -46,6 +60,7 @@ function Progress.restore(s,d)
     assert(Progress.valid(d),"Unsupported or damaged Yatra profile")
     for _,key in ipairs(booleans) do s[key]=d[key] end
     for key in pairs(limits) do s[key]=d[key] end
+    for k in pairs(journal) do s[k]=d[k] or default(k) end
     s.layer=d.layer
     s.receipts={}
     for id,product in pairs(d.receipts) do s.receipts[id]=product end
@@ -55,6 +70,8 @@ function Progress.restart(s,fresh)
     local new=Progress.restore(fresh,Progress.encode(s))
     new.k,new.branch,new.delivery=1,0,0
     new.registered,new.stamped,new.visited,new.repaired,new.darshan,new.finished=false,false,false,false,false,false
+    new.lake,new.lakeStage,new.guide,new.mode=0,0,0,0
+    new.charge=150
     return new
 end
 function Progress.current(s)
@@ -72,6 +89,7 @@ function Progress.finish(s)
     if not s.registered or not s.stamped or s.k~=7 or s.finished then return false end
     s.trips=s.trips+1
     s.finished=true
+    if s.mode==1 then s.nightWins=s.nightWins+1 elseif s.mode==2 then s.hardWins=s.hardWins+1 end
     Progress.record(s)
     return true
 end

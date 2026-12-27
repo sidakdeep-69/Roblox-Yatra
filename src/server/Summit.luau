@@ -1,3 +1,4 @@
+local Lakes=require(script.Parent:WaitForChild("Lakes"))
 local Routes=require(script.Parent:WaitForChild("Routes"))
 -- Original stylised interpretation. Local -Z runs uphill from the arrival point.
 local Summit={}
@@ -24,7 +25,8 @@ function Summit.surface(base,x,z)
     height=height+ease(ridge/70)*(21*math.abs(n(x/36,z/59,.2))+7*n(x/16,z/14,2.4))
     local exposed=ridge>24 and ridge<135 and n(x/43,z/50,1.7)>.12
     height=base.Y+Routes.carve(x-base.X,z-base.Z,height-base.Y)
-    return height,exposed and M.Rock or M.Snow
+    local h,water=Lakes.surface(base.X-x,back,height-base.Y)
+    return base.Y+h,exposed and M.Rock or M.Snow,water and base.Y+water
 end
 
 function Summit.build(map,base)
@@ -108,7 +110,7 @@ function Summit.build(map,base)
         p("Gilt edge",side*9.5,26.9,-55.41,22.46,.28,.32,gold,M.Metal,false,pitch)
         for j=0,4 do lamp(side*10,0,-6-j*8.4) end
         for j=0,7 do
-            if side<0 or j~=2 then
+            if j~=2 and not (side<0 and j==6) then
             p("Boundary stones",side*53,1.29,3-j*20,2,2.58,19.96,ash,M.Cobblestone,true)
             p("Snow cap",side*53,2.68,3-j*20,2.2,.34,20,rgb(225,235,245),M.Snow)
             end

@@ -3,8 +3,9 @@ local storage=game:GetService("ReplicatedStorage")
 local remote=storage:WaitForChild("ToggleSprint")
 local actions=storage:WaitForChild("YatraBag")
 local input=game:GetService("UserInputService")
-local run=game:GetService("RunService")
 local tween=game:GetService("TweenService")
+local run=game:GetService("RunService")
+
 local rgb,xy=Color3.fromRGB,UDim2.fromOffset
 local ink,cream,gold=rgb(17,39,43),rgb(245,237,210),rgb(249,179,73)
 local gui=Instance.new("ScreenGui")
@@ -76,15 +77,25 @@ local menu=widget(gui,"Frame","Passport & pack",0,0,314,302,ink)
 menu.Visible=false
 corner(menu,.5,.5,0,0)
 local passport,shop
+local journal,showJournal=require(script.Parent:WaitForChild("Journal"))(gui,player,widget,button,label)
+local function openJournal(id)
+    if journal.Visible and not id then journal.Visible=false return end
+    menu.Visible=false
+    passport.Visible=false
+    shop.Visible=false
+    showJournal(id)
+end
 local function closePassport(bag)
     passport.Visible=false
     menu.Visible=bag
 end
 local function toggle()
+    journal.Visible=false
     if passport.Visible then closePassport(false) return end
     menu.Visible=not menu.Visible
 end
 local function openPassport()
+    journal.Visible=false
     if passport.Visible then closePassport(false) return end
     menu.Visible=false
     if shop then shop.Visible=false end
@@ -93,9 +104,12 @@ end
 local title=label(menu,12,7,234,35,"TREK KIT")
 title.TextColor3=gold
 button(menu,261,5,45,41,"Close",toggle)
-local stamps=button(menu,10,42,294,37,"Passport",openPassport)
+local stamps=button(menu,10,42,180,37,"Passport",openPassport)
 stamps.BackgroundColor3=rgb(40,75,76)
 stamps.TextColor3=gold
+local book=button(menu,196,42,108,37,"Journal [J]",function() openJournal() end)
+book.BackgroundColor3=rgb(38,100,93)
+book.Text=input.TouchEnabled and "Journal" or "Journal [J]"
 local story=label(menu,12,78,290,37,"")
 local weight=label(menu,9,117,296,26,"")
 weight.TextColor3=gold
@@ -130,7 +144,9 @@ local function balance()
 end
 player:GetAttributeChangedSignal("coins"):Connect(balance)
 actions.OnClientEvent:Connect(function(event,data)
+    if event=="Postcard" then openJournal(data) return end
     if event=="Shop" then
+        journal.Visible=false
         menu.Visible=false
         passport.Visible=false
         balance()
@@ -180,6 +196,9 @@ local function pointToStop()
     elseif not get("gear") and (get("Km") or 0)<.4 then key="Gear"
     elseif not get("visited") then key="Lookout"
     elseif not get("stamped") then key="Stamp"
+    elseif get("guide")==1 then key="Signal"
+    elseif get("guide")==2 then key="Reunite"
+    elseif get("guide")==0 and (get("Km") or 0)>7.7 then key="Meet"
     elseif get("delivery")==0 then key="Dispatch"
     elseif get("delivery")==1 then key="Worker"
     elseif get("delivery")==2 then key="Medic" end
@@ -187,25 +206,29 @@ local function pointToStop()
     for _,anchor in ipairs(tags:GetTagged("YatraStop")) do
         if key and anchor:GetAttribute("Destination")==key then
             marker.Adornee=anchor
-            tag.Text=({RidgeStamp="Bhairavnath",Dispatch="Meena • Parcel",Worker="Hari • Deliver",Medic="Dr Tara",Register="01  •  Register",Gear="02  •  Trek kit",Lookout="Read the note",Stamp="Stamp desk"})[key]
+            tag.Text=({Meet="Asha • Help",Signal="Ring beacon bell",Reunite="Tara • Reunite",RidgeStamp="Bhairavnath",Dispatch="Meena • Parcel",Worker="Hari • Deliver",Medic="Dr Tara",Register="01  •  Register",Gear="02  •  Trek kit",Lookout="Read the note",Stamp="Stamp desk"})[key]
             break
         end
     end
-    marker.Enabled=marker.Adornee~=nil and not menu.Visible and not passport.Visible and not shop.Visible
+    marker.Enabled=marker.Adornee~=nil and not menu.Visible and not passport.Visible and not shop.Visible and not journal.Visible
 end
 tags:GetInstanceAddedSignal("YatraStop"):Connect(pointToStop)
 tags:GetInstanceRemovedSignal("YatraStop"):Connect(pointToStop)
 local function refresh()
     pointToStop()
-    header.Text=(get("Altitude") or 1982).." m  •  "..(workspace:GetAttribute("Sky") or "Dawn").." • "..(get("coins") or 0).." coins"
+    header.Text=(get("Altitude") or 1982).." m  •  "..((get("Night") and "☾ " or "")..(get("Weather") or "Dawn")).." • "..(get("coins") or 0).." coins"
     goal.Text=(get("Goal") or "Jungle Chatti").."   /   "..(get("Km") or 0).." of 17 km"
+    if get("LakePercent") then goal.Text=(get("Goal") or "Lake").."   /   "..get("LakePercent").."%   •   Optional" end
     if get("RidgePercent") then goal.Text="Bhairavnath   /   "..get("RidgePercent").."%   •   Optional" end
     hint.Text=get("Hint") or ""
+    if not get("registered") and (get("Km") or 0)<.1 then
+        hint.Text=({"Standard","Night","Hardcore"})[(get("mode") or 0)+1].." • Change mode at sign or register on the left"
+    end
     if hint.Text=="" then hint.Text="Follow the trail to the next gate" end
     sprint.Text=get("Running") and "Walk" or "Sprint"
     pack.Text=input.TouchEnabled and "Bag • Pass" or "Bag  [B]"
     local f,w=get("snacks") or 0,get("bottles") or 0
-    stamps.Text="Passport   "..(get("StampCount") or 0).."/7"..(get("DailyReady") and "   •   Gift available" or "   •   View stamps")
+    stamps.Text="Passport   "..(get("StampCount") or 0).."/7"..(get("DailyReady") and "   •   Gift" or "")
     title.Text=get("SaveStatus") or "Loading passport…"
     story.Text=get("stamped") and "Dadaji shared his last paratha with a traveller here." or
         (get("visited") and "Dadaji stopped by these falls. I heard them too." or "One page left in Dadaji’s old passport.")
@@ -217,14 +240,15 @@ local function refresh()
     buttons.Eat.Text="Paratha  ×"..f
     buttons.Drink.Text="Water  ×"..w
     buttons.Danda.Text=get("danda") and "Stow danda" or "Use danda"
-    buttons.Torch.Text=get("light") and "Torch off" or "Torch on"
+    buttons.Torch.Text=(get("light") and "Off" or "Torch").." • "..math.ceil((get("Charge") or 0)/1.5).."%"
     note.Text=get("Notice") or ""
-    note.Visible=note.Text~="" and not menu.Visible and not passport.Visible and not shop.Visible
+    note.Visible=note.Text~="" and not menu.Visible and not passport.Visible and not shop.Visible and not journal.Visible
 end
-for _,key in ipairs({"SaveStatus","StampCount","branch","RidgePercent","DailyReady","Darshan","coins","meds","delivery","layer","Altitude","Goal","Hint","Running","Km","snacks","bottles","visited","gear","danda","stamped","registered","repaired","Weight","light","Notice"}) do
+for _,key in ipairs({"mode","Weather","Night","Charge","guide","LakePercent","SaveStatus","StampCount","branch","RidgePercent","DailyReady","Darshan","coins","meds","delivery","layer","Altitude","Goal","Hint","Running","Km","snacks","bottles","visited","gear","danda","stamped","registered","repaired","Weight","light","Notice"}) do
     player:GetAttributeChangedSignal(key):Connect(refresh)
 end
 menu:GetPropertyChangedSignal("Visible"):Connect(refresh)
+journal:GetPropertyChangedSignal("Visible"):Connect(refresh)
 passport:GetPropertyChangedSignal("Visible"):Connect(refresh)
 shop:GetPropertyChangedSignal("Visible"):Connect(refresh)
 local feedback=label(menu,12,78,290,37,"")
@@ -241,13 +265,25 @@ refresh()
 local travel
 if run:IsStudio() then
     travel=storage:WaitForChild("StudioTravel")
-    local admin=widget(gui,"Frame","Studio only",0,0,304,234,ink)
+    local admin=widget(gui,"Frame","Studio only",0,0,404,280,ink)
     admin.Visible=false
     corner(admin,1,.5,-8,0)
-    local open=button(gui,0,0,67,46,"Admin",function() admin.Visible=not admin.Visible end)
+    local adminScale=Instance.new("UIScale",admin)
+    local function resizeAdmin()
+        adminScale.Scale=math.max(.15,math.min(1,(gui.AbsoluteSize.X-16)/404,(gui.AbsoluteSize.Y-8)/280))
+    end
+    gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeAdmin)
+    resizeAdmin()
+    local open=button(gui,0,0,67,46,"Admin",function()
+        journal.Visible=false
+        passport.Visible=false
+        menu.Visible=false
+        shop.Visible=false
+        admin.Visible=not admin.Visible
+    end)
     corner(open,1,0,-199,66)
-    for i,key in ipairs({"Start","Falls","Next","Back","Top","Rain","Market","Cold","Rescue","Pass","Boards","Ice","Ridge","Resume"}) do
-        button(admin,3+(i-1)%3*100,3+math.floor((i-1)/3)*46,97,44,key,function()
+    for i,key in ipairs({"Start","Falls","Next","Back","Top","Rain","Market","Cold","Rescue","Pass","Boards","Ice","Ridge","Chora","Vasuki","Asha","Night","Fog","Snow","Clear","Slide","Snowfall","Resume"}) do
+        button(admin,3+(i-1)%4*100,3+math.floor((i-1)/4)*46,97,44,key=="Snowfall" and "Avalanche" or key,function()
             admin.Visible=false
             travel:FireServer(key)
         end)
@@ -258,41 +294,10 @@ input.InputBegan:Connect(function(key,used)
     local name=key.KeyCode.Name
     if name=="T" and travel then travel:FireServer("Top")
     elseif name=="LeftShift" then remote:FireServer()
+    elseif name=="J" then openJournal()
     elseif name=="P" then openPassport()
     elseif name=="B" then toggle()
     elseif name=="Q" then actions:FireServer("Danda")
     elseif name=="F" then actions:FireServer("Torch") end
 end)
-local thunder=Instance.new("Sound",game:GetService("SoundService"))
-thunder.SoundId="rbxassetid://9120017499"
-thunder.Volume=.23
-local drops={}
-local rng=Random.new()
-for j=1,82 do
-    local p=Instance.new("Part")
-    p.Anchored=true
-    p.CanCollide=false
-    p.CanQuery=false
-    p.CanTouch=false
-    p.CastShadow=false
-    p.Size=Vector3.new(.045,1.45,.045)
-    p.Transparency=.46
-    p.Color=Color3.fromRGB(186,213,243)
-    drops[j]={p,rng:NextNumber(-24,24),rng:NextNumber(0,38),rng:NextNumber(-24,24)}
-end
-local raining=false
-local function sky()
-    raining=workspace:GetAttribute("Sky")=="Thunderstorm"
-    for _,d in ipairs(drops) do d[1].Parent=raining and workspace or nil end
-    if raining then thunder:Play() end
-end
-workspace:GetAttributeChangedSignal("Sky"):Connect(sky)
-sky()
-run.RenderStepped:Connect(function(dt)
-    if not raining or not workspace.CurrentCamera then return end
-    local pos=workspace.CurrentCamera.CFrame.Position
-    for _,d in ipairs(drops) do
-        d[3]=(d[3]-dt*61)%38
-        d[1].CFrame=CFrame.new(pos+Vector3.new(d[2]-.12*d[3],d[3]-19,d[4]))*CFrame.Angles(0,0,.12)
-    end
-end)
+require(script.Parent:WaitForChild("Sky"))(player)

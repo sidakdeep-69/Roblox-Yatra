@@ -60,6 +60,12 @@ function Village.build(ctx)
         body("Wool cap",0,5.43,0,1.6,.49,1.5,cap)
         body("Cap band",0,5.25,0,1.66,.15,1.55,brass)
     end
+    -- Reuse the market figure rig for each player's travelling companion.
+    local companion=Instance.new("Model")
+    companion.Name="YatraAsha"
+    person(C(0,0,0),rgb(175,67,39),brass,companion)
+    companion.WorldPivot=C(0,0,0)
+    companion.Parent=game:GetService("ReplicatedStorage")
     local function lodge(f,label,floors,k,kind)
         Market.dress(f,kind,k,part,sign)
         local tint,roof=walls[k],roofs[k]

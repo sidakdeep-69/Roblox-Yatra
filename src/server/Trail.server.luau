@@ -1,4 +1,7 @@
 -- Yatra | short fictional test route. Generated once per server.
+local Field=require(script.Parent:WaitForChild("Field"))
+local Climate=require(script.Parent:WaitForChild("Climate"))
+local Lakes=require(script.Parent:WaitForChild("Lakes"))
 local Progress=require(script.Parent:WaitForChild("Progress"))
 local Sessions=require(script.Parent:WaitForChild("Sessions"))
 local Routes=require(script.Parent:WaitForChild("Routes"))
@@ -295,22 +298,8 @@ for _,i in ipairs({0,24,48,72,96,120}) do
     mule(points[i]+V(i==0 and -9 or -5,0,i==0 and 2 or (i==24 and 5 or -4)),1.08,rgb(119,85,63),rgb(170,48,36))
     mule(points[i]+V(-12,0,3),-.8,rgb(147,136,120),rgb(26,105,113))
 end
-local tween=game:GetService("TweenService")
-local function weather(mode)
-    workspace:SetAttribute("Sky",mode)
-    local rain=mode=="Thunderstorm"
-    tween:Create(mist,TweenInfo.new(3),{Density=rain and .36 or .23,Haze=rain and 2.6 or 1.2}):Play()
-    tween:Create(light,TweenInfo.new(3),{Brightness=rain and 1.3 or 2.5}):Play()
-end
-weather("Clear")
-task.spawn(function()
-    while true do
-        task.wait(random:NextInteger(52,84))
-        weather("Thunderstorm")
-        task.wait(random:NextInteger(17,23))
-        weather("Clear")
-    end
-end)
+local forecast=Climate.new(os.clock(),random)
+workspace:SetAttribute("Sky","Clear")
 for k=1,#stops-1 do
     local i=stops[k]
     local a=points[i]
@@ -380,18 +369,23 @@ local kit=Instance.new("RemoteEvent")
 kit.Name="YatraBag"
 kit.Parent=game:GetService("ReplicatedStorage")
 local states={}
-print("[Yatra B] Passport and Bhairavnath ready")
+print("[Yatra C] Field journal, weather and lake trails ready")
 local function reset(p,char)
     if not char then return end
     local root=char:WaitForChild("HumanoidRootPart",10)
     local s=states[p]
     if root and s and char==p.Character then
         local spawn=points[stops[s.k]]
-        if s.branch>0 then
+        if s.lake>0 then
+            spawn=points[N]+V(Lakes.spawn(s))
+            s.traverse=nil
+        elseif s.branch>0 then
             spawn=points[N]+V(Routes.spawn(s.branch))
             s.ridgeStep=nil
         end
         s.leg=nil
+        s.gap=0
+        s.bridgeAt,s.bridgeSlip=nil,nil
         char:PivotTo(C(spawn+V(0,5,0)))
         root.AssemblyLinearVelocity=V(0,0,0)
         s.run=false
@@ -438,7 +432,7 @@ local function rescue(p,s,char)
     s.crossing=nil
     Trek.rescue(s)
     reset(p,char)
-    notice(p,"You collapsed and were rescued • Free return to "..(s.branch>0 and "Bhairavnath trail" or names[s.k]))
+    notice(p,"You collapsed and were rescued • Free return to "..(s.lake>0 and Lakes.trails[s.lake].name or s.branch>0 and "Bhairavnath trail" or names[s.k]))
 end
 local function act(p,key,anchor,radius,choice)
     local s=states[p]
@@ -449,6 +443,24 @@ local function act(p,key,anchor,radius,choice)
     if not s or not root or not hum or hum.Health<=0 or (s.nextAction or 0)>now then return end
     if anchor and not ((root.Position-anchor.Position).Magnitude<=radius) then return end
     s.nextAction=now+.36
+    if anchor then
+        local msg,dirty,event=Field.act(s,key)
+        if msg then
+            if event=="return" then
+                Lakes.clear(s)
+                reset(p,char)
+            elseif event then
+                kit:FireClient(p,"Postcard",event)
+            end
+            if dirty or key=="Charge" or key=="LakeFire" then commit(p,s) end
+            notice(p,msg)
+            return
+        end
+    end
+    if key=="Torch" and not s.light and s.charge<=0 then
+        notice(p,"Torch empty • Rest at a gate or use a campfire")
+        return
+    end
     if key=="ReturnToGate" then
         if now<(s.nextReturn or 0) then return end
         s.nextReturn=now+8
@@ -535,7 +547,7 @@ local function station(pos,key,title,action,radius)
     anchor.CanCollide=false
     anchor.CanQuery=false
     anchor.CanTouch=false
-    if key=="RidgeStamp" or key=="Dispatch" or key=="Worker" or key=="Medic" or key=="Register" or key=="Gear" or key=="Lookout" or key=="Stamp" then
+    if key=="Signal" or key=="Meet" or key=="Reunite" or key=="RidgeStamp" or key=="Dispatch" or key=="Worker" or key=="Medic" or key=="Register" or key=="Gear" or key=="Lookout" or key=="Stamp" then
         anchor:SetAttribute("Destination",key)
         game:GetService("CollectionService"):AddTag(anchor,"YatraStop")
     end
@@ -546,6 +558,11 @@ local function station(pos,key,title,action,radius)
     prompt.HoldDuration=key=="Repair" and 1.8 or .34
     prompt.RequiresLineOfSight=false
     prompt.Parent=anchor
+    local bit=({Clean1=1,Clean2=2,Clean3=4})[key]
+    if bit then
+        prompt:SetAttribute("Bit",bit)
+        game:GetService("CollectionService"):AddTag(prompt,"YatraLitter")
+    end
     local holds={}
     if key=="Repair" then
         holds=setmetatable({},{__mode="k"})
@@ -570,6 +587,9 @@ local function booth(index,side,key,title,action,tint)
     local function prop(name,x,y,z,w,h,d,col,solid)
         local p=block(name,V(w,h,d),C(base+V(x,y,z)),col,M.SmoothPlastic)
         p.CanCollide=solid==true
+        if key=="Meet" and (name=="Coat" or name=="Face" or name=="Cap" or name=="Eye") then
+            game:GetService("CollectionService"):AddTag(p,"AshaAtCounter")
+        end
         return p
     end
     prop("Field counter",0,1.4,1,3.5,2.8,1.25,wood,true)
@@ -600,6 +620,10 @@ booth(23,1,"Shop","सामान • SUPPLIES","Shop with coins",red)
 booth(32,-1,"Worker","HARI • TRAIL CREW","Deliver parcel",green)
 booth(47,-1,"Medic","TARA • CLINIC","Report / heal",red)
 booth(47,1,"Shop","सामान • SUPPLIES","Shop with coins",green)
+booth(72,1,"Meet","ASHA • HELP","Offer to guide",red)
+booth(96,1,"Reunite","TARA • RESCUE","Reunite group",green)
+booth(119,-1,"Shop","TREK KIT","Shop with coins",red)
+require(script.Parent:WaitForChild("Highlands"))(map,points,station)
 Routes.build(map,points[N],station)
 station(points[N]+V(0,6,-89),"Darshan","Kedarnath Temple","Darshan",10)
 station(points[N]+V(17,3,-129),"Boulder","Bhim Shila","Pause here",9)
@@ -650,6 +674,7 @@ local function marker(side,words,color,origin)
     t.Text=words
     return t
 end
+local slides=require(script.Parent:WaitForChild("Slides"))(points,marker,oval)
 marker(-1,"SAFE  ←",rgb(29,108,86))
 local warning=marker(1,"ROCKFALL",rgb(161,78,33))
 for i=1,7 do
@@ -711,15 +736,34 @@ if studio then
         local s=states[p]
         if not s or not p.Character or type(key)~="string" then return end
         if key=="Resume" then sessions.resume(p) return end
-        if key~="Rain" and key~="Rescue" and key~="Cold" then
+        local override=({Rain="Thunderstorm",Fog="Fog",Snow="Snow",Clear="Clear"})[key]
+        if override then Climate.force(forecast,override,os.clock()) return end
+        if key~="Rescue" and key~="Cold" then
             if s.shop then
                 s.shop=nil
                 kit:FireClient(p,"Closed")
             end
             s=sessions.preview(p)
+            Lakes.clear(s)
             s.preview=true
             s.branch=0
             s.ridgeStep=nil
+        end
+        if key=="Chora" or key=="Vasuki" then
+            s.k=7
+            reset(p,p.Character)
+            p.Character:PivotTo(C(points[N]+V(-41,5,key=="Chora" and -37 or -117)))
+            return
+        end
+        if key=="Night" or key=="Asha" or key=="Slide" or key=="Snowfall" then
+            local site=({Night=5,Asha=4,Slide=3,Snowfall=5})[key]
+            s.k,s.registered,s.stamped,s.visited,s.gear=site,true,true,true,true
+            s.charge=150
+            if key=="Asha" then s.guide=0 end
+            reset(p,p.Character)
+            local pos=slides.test(({Slide="Landslide",Snowfall="Avalanche"})[key],os.clock())
+            if pos then p.Character:PivotTo(C(pos)) end
+            return
         end
         if key=="Ridge" then
             s.k=7
@@ -756,11 +800,6 @@ if studio then
             p.Character:PivotTo(C(points[12]+V(0,5,0)))
             return
         end
-        if key=="Rain" then
-            weather("Thunderstorm")
-            task.delay(20,function() weather("Clear") end)
-            return
-        end
         local target=({Top=#stops,Start=1,Next=math.min(#stops,s.k+1),Back=math.max(1,s.k-1)})[key]
         if not target then return end
         s.k=target
@@ -772,7 +811,11 @@ if studio then
 end
 while true do
     local dt=math.min(task.wait(.1),.3)
-    animatePass(os.clock())
+    local clock=os.clock()
+    local mode,coming,seconds=Climate.tick(forecast,clock)
+    if workspace:GetAttribute("Sky")~=mode then workspace:SetAttribute("Sky",mode) end
+    slides.draw(clock)
+    animatePass(clock)
     for p,s in pairs(states) do
         local char=p.Character
         local root=char and char:FindFirstChild("HumanoidRootPart")
@@ -793,7 +836,15 @@ while true do
             end
             local relative=root.Position-points[N]
             local old=s.branch
-            local ridgeY,fell=Routes.update(s,relative.X,relative.Y,relative.Z,os.clock())
+            local oldLake,oldStage=s.lake,s.lakeStage
+            local lakeY,lost,lakePct=Lakes.update(s,-relative.X,relative.Y,-relative.Z,clock)
+            if oldLake~=s.lake or oldStage~=s.lakeStage then
+                commit(p,s)
+                if s.lakeStage==2 then notice(p,"Lake shelter • Checkpoint reached")
+                elseif s.lakeStage==3 then notice(p,"Viewpoint reached • Find the tripod") end
+            end
+            local ridgeY,fell
+            if s.lake==0 then ridgeY,fell=Routes.update(s,relative.X,relative.Y,relative.Z,clock) end
             if old~=s.branch then
                 commit(p,s)
                 if s.branch==2 then notice(p,"Halfway shelter • Checkpoint reached") end
@@ -803,11 +854,11 @@ while true do
             local u=math.clamp(-root.Position.Z/36,0,N)
             local step=math.min(N-1,math.floor(u))
             local foot=points[step]:Lerp(points[step+1],u-step)
-            if fell or (s.branch==0 and offTrail) then
+            if fell or lost or (s.branch==0 and s.lake==0 and offTrail) then
                 if s.registered then rescue(p,s,char) else reset(p,char) end
                 index=stops[s.k]
                 u=index
-            elseif s.branch==0 then
+            elseif s.branch==0 and s.lake==0 then
                 Progress.observe(s,u,root.Position.X-foot.X,root.Position.Y-foot.Y,os.clock())
                 if nextIndex and (root.Position-points[nextIndex]).Magnitude<16 and
                     (s.k>1 or not s.registered or s.stamped) and (s.preview or Progress.ready(s,os.clock())) then
@@ -822,11 +873,22 @@ while true do
                 end
             end
             local moving=(root.AssemblyLinearVelocity*V(1,0,1)).Magnitude>2
-            local rain=workspace:GetAttribute("Sky")=="Thunderstorm"
+            Field.pace(s,moving,dt)
+            p:SetAttribute("GuideGap",math.floor(s.gap))
+            local sky=Climate.localSky(mode,index)
+            local night=Climate.night(s,index)
+            local rain=sky=="Rain" or sky=="Thunderstorm"
+            p:SetAttribute("Weather",sky)
+            p:SetAttribute("Night",night)
+            p:SetAttribute("Front",Climate.localSky(coming,index))
+            p:SetAttribute("FrontIn",seconds)
             local timber=u>15.25 and u<18.75 and math.abs(root.Position.X-points[15]:Lerp(points[19],(u-15)/4).X)<5
             local slope=(rises[math.ceil(u)] or 0)>1 and root.AssemblyLinearVelocity.Z< -1
             local pace=14
-            if s.branch>0 then
+            if s.lake>0 then
+                slope=root.AssemblyLinearVelocity.X< -1
+                pace=Trek.tick(s,dt,moving,slope,rain,false,hum.Sit)
+            elseif s.branch>0 then
                 slope=root.AssemblyLinearVelocity.X>1
                 pace=Trek.tick(s,dt,moving,slope,rain,false,hum.Sit)
             elseif index==N then
@@ -842,14 +904,46 @@ while true do
                 if message then caution=message end
                 if limit then pace=math.min(pace,limit) end
             end
-            hum.WalkSpeed=pace
             local nearCamp=math.abs(index-stops[math.clamp(math.floor(index/24+.5)+1,1,#stops)])<=1
             local sheltered=hum.Sit or (nearCamp and not moving) or (index==12 and not moving)
-            local summit=index==N and s.branch==0
+            local summit=index==N and s.branch==0 and s.lake==0
             if s.branch>0 then
                 sheltered=not moving and (math.abs(relative.X-181)<11 or relative.X>319)
             end
-            local alert=caution or hazard(s,root.Position,os.clock())
+            if s.lake>0 then
+                local d=-relative.X
+                sheltered=not moving and (math.abs(d-193)<13 or d>Lakes.trails[s.lake].finish-18)
+                if s.lake==2 and d>=196 and d<=286 then
+                    if not s.bridgeAt then s.bridgeAt=clock end
+                    caution="Ice bridge • Walk or use your danda"
+                    if d>=228 and d<=257 then
+                        pace=math.min(pace,s.danda and 12 or 8)
+                        if s.run and moving and s.registered and not s.bridgeSlip and clock-s.bridgeAt>=1.25 then
+                            s.bridgeSlip=true
+                            s.run=false
+                            s.energy=math.max(0,s.energy-(s.danda and 5 or 14))
+                            notice(p,"Ice • Lost footing. Walk the bridge.")
+                        end
+                    end
+                else
+                    s.bridgeAt,s.bridgeSlip=nil,nil
+                end
+            else
+                s.bridgeAt,s.bridgeSlip=nil,nil
+            end
+            if index==84 or index==108 then
+                sheltered=not moving and (root.Position-points[index]-V(-11,0,3)).Magnitude<10
+            end
+            local warningText,hit=slides.check(s,root.Position,clock)
+            if hit then notice(p,warningText) end
+            local alert=warningText or caution or hazard(s,root.Position,clock)
+            local factor,expired=Climate.apply(s,dt,sky,night,moving,sheltered,summit)
+            if expired then
+                outfit(char,s)
+                commit(p,s)
+                notice(p,"Torch empty • Rest at a gate or campfire")
+            end
+            hum.WalkSpeed=pace*factor
             if not summit then Trek.survive(s,dt,rain,index,moving,sheltered) end
             if s.registered then
                 local height=root.Position.Y
@@ -875,13 +969,16 @@ while true do
                 p:SetAttribute(key,s[key])
             end
             local hint=alert or Trek.hint(s,index,timber)
-            if s.branch>0 then
+            if s.lake>0 then
+                hint=caution or (s.lakeStage==1 and "Follow the trail wands to the shelter" or
+                    (s.lakeStage==2 and "Rest at the fire or continue to the lake" or "Find the tripod • Free return by the sign"))
+            elseif s.branch>0 then
                 hint=s.branch==1 and "Climb to the tea shelter • Rest for warmth" or
                     (s.branch==2 and "Follow the flags to Bhairavnath" or
                     (s.ridge and "Return at the sign or walk back down" or "Visit the shrine for your side stamp"))
                 if s.registered and s.warmth<20 then hint="Cold • Warm up at the shelter or shrine" end
             elseif summit then
-                hint=s.darshan and "Right wall • Bhairavnath trail   /   Behind hall • Bhim Shila" or "Enter the hall for free darshan • Return sign to the right"
+                hint=s.darshan and "Left • Lakes    Right • Bhairavnath    Behind • Bhim Shila" or "Enter the hall for free darshan • Return sign to the right"
             elseif index>=140 then hint="Kedarnath ahead • Follow the lamps" end
             p:SetAttribute("Darshan",s.darshan==true)
             p:SetAttribute("StampCount",Progress.current(s))
@@ -890,9 +987,25 @@ while true do
                 p:SetAttribute(key,s[key])
             end
 
+            if not alert and not summit and s.lake==0 and s.branch==0 then
+                if s.gap>5 then hint="Asha is behind • Walk or pause for "..math.ceil(s.gap/9).."s"
+                elseif s.guide==1 and index>=72 then hint="Asha • Ring the orange beacon bell at 9.9 km"
+                elseif s.guide==2 and index<=99 then hint="Asha • Check in with Tara at Linchauli"
+                elseif index>=70 and index<=73 and s.guide==0 then hint="Rambara • Meet Asha at the help booth"
+                elseif night and not s.light and s.gear then hint="Night section • Torch [F] or Bag • Rest to charge" end
+            end
+            if seconds<=6 and coming~="Clear" and not alert and not summit then
+                hint=Climate.localSky(coming,index).." in "..seconds.."s • Check your layer"
+            end
             p:SetAttribute("Hint",hint)
+            for _,key in ipairs({"mode","guide","cleanup","spring","photoFalls","photoPeak","photoChora","photoVasuki","lake","lakeStage","hardWins","nightWins"}) do
+                p:SetAttribute(key,s[key])
+            end
+            p:SetAttribute("Charge",math.ceil(s.charge))
+            p:SetAttribute("LakePercent",s.lake>0 and (lakePct or 0) or nil)
             local baseIndex=math.min(N-1,math.floor(u))
             local elevation=points[baseIndex]:Lerp(points[baseIndex+1],u-baseIndex).Y
+            if s.lake>0 then elevation=points[N].Y+(lakeY or 0) end
             if s.branch>0 then elevation=points[N].Y+(ridgeY or 0) end
             p:SetAttribute("Altitude",math.floor(1982+(elevation-80)*1604/(points[N].Y-80)+.5))
             p:SetAttribute("Food",math.floor(s.food))
@@ -934,7 +1047,7 @@ while true do
             local fraction=math.clamp(-root.Position.Z/(N*36),0,1)
             p:SetAttribute("Km",s.k==#stops and 17 or math.floor(170*fraction)/10)
             p:SetAttribute("RidgePercent",s.branch>0 and (s.ridge and 100 or math.min(99,Routes.percent(relative.X))) or nil)
-            p:SetAttribute("Goal",s.branch>0 and "Bhairavnath" or s.k==#stops and "Kedarnath • Arrived" or names[s.k+1])
+            p:SetAttribute("Goal",s.lake>0 and Lakes.trails[s.lake].name or s.branch>0 and "Bhairavnath" or s.k==#stops and "Kedarnath • Arrived" or names[s.k+1])
         end
     end
 end

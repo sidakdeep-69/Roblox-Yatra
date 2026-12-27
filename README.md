@@ -1,5 +1,9 @@
 # Roblox-Yatra
 
+**Phase C · Night crossing and the glacier lakes** · [Update instructions, script locations and tests](C.md)
+
+Press J or open Bag → Journal. Pick a trek mode before registration. Meet Asha at Rambara and look for the lake signs to the left of Kedarnath. For quick Studio previews use Admin → Asha, Night, Slide, Avalanche, Chora or Vasuki. Check save compatibility before publishing.
+
 **Phase B + B2 · Passport and Bhairavnath** · [Setup, save modes, script locations, rollback and playtests](B.md)
 
 Press P or open Bag → Passport. Register in Gaurikund, collect seven stamps, and visit Bhim Shila and Bhairavnath for two optional memories. Test saves only in a separate private experience. Studio travel uses an unsaved copy. Admin → Resume restores the original run.
@@ -24,13 +28,13 @@ A free cooperative trek from Gaurikund to Kedarnath. The prototype represents 17
 1. Clone the project with `git clone https://github.com/sidakdeep-69/Roblox-Yatra.git` and enter the directory with `cd Roblox-Yatra`.
 2. On Linux x86_64, run `bash install-rojo.sh` if Rojo 7 is missing. Install the [Studio plugin](https://create.roblox.com/store/asset/13916111004).
 3. Stop any other Rojo server holding port 34872. Run `bash serve.sh` here.
-4. In Studio, save a backup of the existing Yatra place, stop Play and connect to 127.0.0.1 on port 34872. Check the 15 scripts against the [Phase B guide](B.md). A new empty place also works if you remove the template floor and spawn first.
+4. In Studio, save a backup of the existing Yatra place, stop Play and connect to 127.0.0.1 on port 34872. Check the 22 scripts against the [Phase C guide](C.md). A new empty place also works if you remove the template floor and spawn first.
 5. Save the place and press F5. The world builds during Play. Wait for the Snow basin complete message before judging distant scenery.
 
 ## Playtest
 
 - Use Shift or Sprint to toggle running. Register on the left for the optional opening story. Pick up the free pack at the next shop and stock it at the third shop on the right. The pack mules beside them are stationary.
-- A storm slows walking and sprinting by 15% without a danda and 5% with it for 17–23 seconds. Thunder references [Creator Store SFX 9120017499](https://create.roblox.com/store/asset/9120017499). If Studio denies playback, check asset access for the experience.
+- A storm slows walking and sprinting by 15% without a danda and 5% with it during rain at lower elevations. Thunder references [Creator Store SFX 9120017499](https://create.roblox.com/store/asset/9120017499). If Studio denies playback, check asset access for the experience.
 - Optional challenges restore stamina. There is no penalty for skipping them.
 - In Studio use T for Kedarnath or Admin for checkpoint travel and a rain preview. The travel remote only exists in Studio. Rain affects the test server.
 - Test a fall, the bridge, all seven checkpoint gates, temple arrival and the return prompt. Check the passport footer for the save status.
