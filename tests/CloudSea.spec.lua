@@ -50,6 +50,7 @@ dummy.GetAttribute=function(self,k) return self[k] end
 dummy.GetPivot=function() return {Position=v(0,0,0)} end
 dummy.PivotTo=function() end
 workspace.CurrentCamera={CFrame={Position=crown}}
+function warn() end
 local function immediate(f) f() end
 task={spawn=immediate,wait=function()end}
 local triangles,attempts=0,0
@@ -81,7 +82,7 @@ for _,mode in ipairs({"mobile","desktop","denied","imported"}) do
     local pack
     if mode=="imported" then
         pack={FindFirstChild=function(_,name)
-            assert(name:match("^Divide[123]$"))
+            assert(name:match("^Garhwal%d%d$"))
             return {IsA=function(_,kind) return kind=="MeshPart" end,Clone=node}
         end}
     end
@@ -94,8 +95,8 @@ for _,mode in ipairs({"mobile","desktop","denied","imported"}) do
     local baseline=parts
     tick(.2)
     assert(model and model.Parent==workspace and spans==0 and parts-baseline==1+3*(mobile and 22 or 36))
-    assert(attempts==(pack and 0 or mode=="denied" and 1 or 3) and baseline==0)
-    assert(triangles==(pack and 0 or mode=="denied" and 0 or mobile and 1680 or 6720))
+    assert(attempts==(pack and 0 or mode=="denied" and 1 or 25) and baseline==0)
+    assert(triangles==(pack and 0 or mode=="denied" and 0 or 12800))
     local n=parts
     root.Position=crown-v(0,290,0)
     tick(.2)

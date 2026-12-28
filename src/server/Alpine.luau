@@ -191,17 +191,17 @@ return function(map,base,station)
             last=stake
             if d%5==0 then flag(q+V(0,0,5),d>4160 and red or gold) end
         end
-        if d%3==0 and d<4720 then
+        if d%3==0 and ((d>430 and d<1410) or (d>2720 and d<3360) or (d>3570 and d<4050)) then
             local side=rng:NextInteger(0,1)==0 and 1 or -1
             for j=1,5 do
                 local x=d+rng:NextNumber(-8,8)
                 local z=n+side*rng:NextNumber(13,64)
                 local y,water=D.surface(x,z,h)
-                if not water and math.abs(z-select(2,D.sample(x)))>16 and x>425 then
+                if not water and math.abs(z-select(2,D.sample(x)))>27 and math.abs(D.surface(x,z+6,h)-y)>2 then
                     local size=rng:NextNumber(2.1,8)
                     local pos=base+V(-x,y-size*.15,-z)
                     local turn=R(.3,x,.31)
-                    p("Gneiss",pos,V(size*1.6,size*.67,size*1.35),M.Slate,coal,true,turn)
+                    p("Gneiss",pos,V(size*1.6,size*.67,size*1.35),M.Slate,coal,false,turn)
                     if size>6 then
                         p("Snow lip",pos+turn.UpVector*(size*.32),V(size*1.54,size*.15,size*1.29),M.Snow,rgb(232,238,240),false,turn)
                     end

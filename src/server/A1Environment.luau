@@ -44,14 +44,14 @@ function A1.new(ctx)
         t=math.clamp(t,0,1)
         return t*t*(3-2*t)
     end
-    -- A continuous watercourse. The channel crosses the trail under the
-    -- suspension bridge before disappearing into a narrowing rock cleft.
     local function stream(u)
-        if u<24 then return 105+11*math.sin(u*36/105) end
-        return (105+11*math.sin(864/105))*(1-2*smooth((u-24)/6))
+        local i=math.floor(u)
+        local x=ctx.river(u)
+        return x-points[i]:Lerp(points[i+1],u-i).X
     end
     local function waterline(u)
-        return 38+(points[24].Y-127)*math.min(u/24,1)
+        local _,y=ctx.river(u)
+        return y
     end
     local fallZ=-475
     local fallY=waterline(-fallZ/36)
@@ -63,9 +63,8 @@ function A1.new(ctx)
     local bed={{96,-12},{115,-10},{122,22},{126,14},{134,14},{142,54},
         {146,46},{154,46},{162,96},{166,90},{176,93},{188,100},{201,109},{213,113}}
     local function widthAt(x,z,u)
-        local width=22+4*math.sin(u*1.37)+4.8*n(x/36,z/46,.26)+2.4*n(x/13,z/17,.83)
-        return width+3.8*n(x/29,z/58,4.19)+10*smooth((55-math.abs(z-fallZ))/44)
-            +10*math.sin(math.pi*math.clamp((u-24)/6,0,1))^2
+        local _,_,width=ctx.river(u)
+        return width
     end
     local function channelFloor(x)
         for i=2,#bed do
@@ -76,53 +75,8 @@ function A1.new(ctx)
         end
         return fallY+113
     end
-    function first.surface(x,z,a,u,oldH,oldM)
-        if z>140 or u>=33 then return oldH,oldM,nil end
-        local dx=x-a.X
-        local d=math.abs(dx)
-        local river=stream(u)
-        local width=widthAt(x,z,u)
-        local water=waterline(u)
-        local bank=math.abs(dx-river)-width+65*smooth((u-30)/2)+64*smooth((z-35)/90)
-        local rough=n(x/47,z/73,.71)*14+n(x/14,z/17,2.3)*4.5
-        local bench=a.Y-4.6
-        local descend=math.max(0,(dx-15)/math.max(1,river-38))
-        local h
-        if dx<0 then
-            h=bench+math.max(0,-dx-15)*(.49+.23*n(x/73,z/150,1.8))
-        elseif dx<river then
-            h=bench+(water+4-bench)*math.min(1,descend)^1.12
-        else
-            h=water+5+math.max(0,bank)*.81
-        end
-        if u>22.5 then
-            -- Ease into the gorge instead of jumping to a different elevation
-            -- function on the first row of voxels under the bridge.
-            local gorge=math.min(water+math.max(0,bank)*1.12,bench+math.max(0,d-23)*.52)
-            local landing=smooth((math.abs(u-27)-1.65)/1.35)
-            gorge=gorge+(bench-gorge)*landing*smooth((43-d)/18)
-            h=h+(gorge-h)*smooth((u-22.5)/1.5)
-        end
-        h=h+rough*smooth((d-16)/24)
-        -- Anchor distant skyline to world space so it does not trace trail bends.
-        local far=math.abs(x-15)
-        local ridge=1-math.abs(n(x/184,z/209,6.1)*1.55)
-        local rib=1-math.abs(n(x/75,z/114,5.2)*1.45)
-        local spine=352+54*n(z/196,1.5,x/490)
-        local crest=math.max(0,1-math.abs(far-spine)/192)
-        local high=111+math.max(0,far-125)*(.36+.44*ridge+.18*rib)
-            +smooth(crest)*(114+65*n(z/184,x/290,3))+rough*.43
-        -- Two side valleys break the continuous cliff behind the river.
-        local fork=math.min(math.abs(z+271+(x-225)*.49),math.abs(z+721-(x-210)*.38),math.abs(z+108-(x-200)*.27))
-        local saddle=smooth((x-160)/146)*smooth((173-fork)/145)
-        local blend=smooth((d-145)/156)
-        h=h+(high-h)*blend-saddle*math.min(235,math.max(0,high-water)*.67)
-        -- Round over the gravel shelf into a submerged, uneven riverbed.
-        local shore=water-8+math.max(0,bank+4)*1.03-6*smooth(-bank/16)+rough*.11
-        h=h+(shore-h)*smooth((25-bank)/24)
-        local mat=M.Grass
-        if bank<10 then mat=M.Pebble
-        elseif d>118 or math.abs(n(x/31,z/43,.1))>.385 then mat=M.Rock end
+    function first.cascade(x,z,h,mat)
+        local rough=n(x/47,z/73,.71)*9
         local basin
         if x>103 and x<263 then
             local gully=math.abs(z-spineZ(x))
@@ -137,25 +91,7 @@ function A1.new(ctx)
                 end
             end
         end
-        if h>232+24*n(x/139,z/112,2.1) and d>155 then mat=M.Snow end
-        local fade=smooth((33-u)/2)*smooth((140-z)/107)
-        h=oldH+(h-oldH)*fade
-        if fade<.5 then mat=oldM end
-        -- Keep the whole projected width of the stairway below paving,
-        -- including diagonal segments and space for voxel interpolation.
-        if z<24 and (u<=24 or u>=30) then
-            local radius=(u<2.45 or math.abs(u-23)<.54) and 39 or (math.abs(u-12)<.42 and 25 or 17)
-            h=h+(bench-h)*smooth((radius+8-d)/8)
-            if d<radius then mat=M.Ground end
-        end
-        if u>=24 and u<=30 and d<15 and math.abs(u-27)>2.15 then
-            h=math.min(h,bench)
-        end
-        if u>=15 and u<=19 then
-            local line=points[15]:Lerp(points[19],(u-15)/4)
-            if math.abs(x-line.X)<10 then h=math.min(h,line.Y-4) end
-        end
-        return h,mat,basin or (bank<9 and h<water and water or nil)
+        return h,mat,basin
     end
 
     -- Individual stone slabs with an overlapping load-bearing foundation.

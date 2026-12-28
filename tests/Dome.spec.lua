@@ -174,20 +174,26 @@ for id=2,6 do
     assert(save(x).snacks==D.tiers[id].capacity)
     assert(not select(2,D.equip(x,id)))
 end
--- No more discontinuous skyline heights on the west side, away from rope walls.
-for n=-118,1080,8 do
+-- The survey continues past the former backdrop limits. Check both
+-- slopes, the crest and the reverse face, including the old clipped edge.
+for n=-118,2000,8 do
     local prev
     for d=4890,5620,4 do
         local h=D.surface(d,n,0)
-        assert(h<2430 and h>1580, "summit outlier "..d..","..n)
-        if prev then assert(math.abs(h-prev)<42,"skyline discontinuity") end
+        assert(h<2430 and h>0, "summit outlier "..d..","..n)
+        if prev then assert(math.abs(h-prev)<42,"skyline discontinuity "..d..","..n) end
         prev=h
     end
 end
 for d=4520,5620,8 do
-    assert(D.surface(d,1086,0)<1880 and D.surface(d,-122,0)<1880)
+    for _,n in ipairs({-122,1086,2040}) do
+        assert(math.abs(D.surface(d,n,0)-D.surface(d,n+4,0))<40)
+    end
 end
-for n=-122,1086,8 do assert(D.surface(5622,n,0)<1880) end
+local summit,axis=D.sample(4980)
+for _,side in ipairs({-1,1}) do
+    assert(D.surface(4980,axis+side*170,0)<summit-52)
+end
 print("C4 verified equips, stale passes, retained supplies and summit regression passed")
 
 -- C5.1. Test both rows of tents and the walking exits independently.

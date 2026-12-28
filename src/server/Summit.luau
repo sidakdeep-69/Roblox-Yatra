@@ -1,54 +1,7 @@
-local Dome=require(script.Parent:WaitForChild("Dome"))
-local Routes=require(script.Parent:WaitForChild("Routes"))
 -- Original stylised interpretation. Local -Z runs uphill from the arrival point.
 local Summit={}
 local V,C,R,rgb=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromRGB
 local M=Enum.Material
-local function ease(x)
-    x=math.clamp(x,0,1)
-    return x*x*(3-2*x)
-end
-
-function Summit.surface(base,x,z)
-    local side=math.abs(x-base.X)
-    local back=base.Z-z
-    -- Beyond the temple transition the survey completely owns the surface.
-    -- Relief applies the final material with a tile halo after sampling.
-    local distance=base.X-x
-    if distance>=440 then
-        local h,water=Dome.surface(distance,back,0)
-        local _,axis=Dome.sample(distance)
-        local m=Dome.ice(distance) and math.abs(axis-back)<8 and M.Ice or M.Snow
-        return base.Y+h,m,water and base.Y+water
-    end
-    local edge=math.max(side-65,back-169)
-    local ridge=math.max(0,edge)
-    local n=math.noise
-    local height=base.Y-4+ease(ridge/60)*(ridge*.65+22*n(x/52,z/75,1.2))
-    -- Interlocking saddles on the north face behind the mandir.
-    local dx=x-base.X
-    local tooth=math.max(0,1-((back-351-51*math.sin(dx/148))/236)^2)
-    local rise=131+48*math.sin(dx/87)+61*n(x/175,z/208,.61)
-    height=height+ease(ridge/103)*(tooth*rise+19*n(x/61,z/80,2)+5*n(x/26,z/42,.38))
-    local exposed=ridge>24 and ridge<135 and n(x/43,z/50,1.7)>.12
-    height=base.Y+Routes.carve(x-base.X,z-base.Z,height-base.Y)
-    local h,water=Dome.surface(base.X-x,back,height-base.Y)
-    if base.X-x>420 then
-        local y,north=Dome.sample(base.X-x)
-        local flank=math.abs(north-back)
-        local d=base.X-x
-        local belt=n(x/90,z/76,1.92)+.22*n(x/27,z/36,4.91)
-        local seam=n((x+.39*z)/173,(z-.26*x)/38,8.08)
-        local high=ease((d-2860)/1450)
-        -- Above the glacier, dark stone is confined to recessed ribs. No
-        -- repeating height bands where the route turns back on itself.
-        exposed=flank>18 and (belt+.46*seam)>.08+high*.47 and h<2190+33*seam
-        if Dome.ice(base.X-x) and flank<8 then return base.Y+h,M.Ice end
-        if water then exposed=true end
-    end
-    return base.Y+h,exposed and M.Rock or M.Snow,water and base.Y+water
-end
-
 function Summit.build(map,base)
     local site=Instance.new("Folder",map)
     site.Name="Kedarnath Court"

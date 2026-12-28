@@ -1,5 +1,8 @@
 # Phase E — Outfitters
 
+> Archived setup. For the current build, follow [Geography.md](Geography.md). Do not reuse a C-Massif bake.
+
+
 ## Try the build
 
 Stop Play, save a backup and sync the latest main with Rojo. Terrain and the C-Massif bake stay unchanged. Look for [Yatra E] in Output. Sales start disabled. The free kit and coin unlocks work without Roblox product IDs.

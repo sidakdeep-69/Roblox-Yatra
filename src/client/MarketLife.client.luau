@@ -266,11 +266,91 @@ local function canopy(mesh)
     part.Name="Himalayan cedar"
     return part,center
 end
+-- Hillside forest is streamed by trail band. No replicated tree parts,
+-- physics, per-frame movement, or per-tree mesh creation.
+local function hillside(tree,offset)
+    local groves=require(script.Parent:WaitForChild("Groves"))
+    local mobile=game:GetService("UserInputService").TouchEnabled
+    local player=game:GetService("Players").LocalPlayer
+    local pool={}
+    local function place(index,row)
+        local slot=pool[index]
+        if not slot then
+            slot={}
+            pool[index]=slot
+            if tree then
+                local crown=tree:Clone()
+                crown.CastShadow=false
+                slot.crown=crown
+            else
+                -- Native tapered sprays for devices without mesh access.
+                for j=1,4 do
+                    local p=Instance.new("WedgePart")
+                    p.Material=Enum.Material.Grass
+                    p.Anchored=true
+                    p.CanCollide=false
+                    p.CanQuery=false
+                    p.CanTouch=false
+                    p.CastShadow=false
+                    slot[j]=p
+                end
+            end
+        end
+        if slot.row==row then return end
+        slot.row=row
+        local scale=row[4]/100
+        local frame=C(row[1],row[2],-row[3])*CFrame.Angles(0,row[5]*.017453,0)
+        if tree then
+            local size=V(1.18,1,1.18)*scale
+            slot.crown.Size=tree.Size*size
+            slot.crown.CFrame=frame*C(offset*size)
+            slot.crown.Color=Color3.fromRGB(194+row[5]%45,212+row[5]%38,207+row[5]%41)
+            slot.crown.Parent=workspace
+        else
+            for j,p in ipairs(slot) do
+                local t=row[5]%16
+                p.Color=Color3.fromRGB(32+t,67+t,55+t)
+                p.Size=V(10,22,10)*scale
+                p.CFrame=frame*CFrame.Angles(0,math.pi*.5*j,0)*C(0,9*scale,-4*scale)
+                p.Parent=workspace
+            end
+        end
+    end
+    local last,detail
+    while player.Parent do
+        local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+        local band=root and math.floor(-root.Position.Z/160) or -12
+        local level=player:GetAttribute("YatraDetail") or (mobile and 1 or 2)
+        if last~=band or level~=detail then
+            last,detail=band,level
+            local cap=({145,330,530})[level] or 330
+            local count=0
+            for _,delta in ipairs({0,1,-1,2,-2,3,-3,4}) do
+                for i,row in ipairs(groves[band+delta] or {}) do
+                    if count>=cap then break end
+                    if level>1 or i%2==1 then
+                        count=count+1
+                        place(count,row)
+                        if count%28==0 then task.wait() end
+                    end
+                end
+            end
+            for i=count+1,#pool do
+                local slot=pool[i]
+                slot.row=nil
+                if slot.crown then slot.crown.Parent=nil end
+                for _,p in ipairs(slot) do p.Parent=nil end
+            end
+        end
+        task.wait(.6)
+    end
+end
 local function forest()
     local mesh=game:GetService("AssetService"):CreateEditableMesh()
     if not mesh then return end
     local ok,tree,offset=pcall(canopy,mesh)
     if not ok then mesh:Destroy() return end
+    task.spawn(hillside,tree,offset)
     local active={}
     local function hide(anchor)
         if active[anchor] then
@@ -301,8 +381,12 @@ local function forest()
     workspace.DescendantAdded:Connect(function(p)
         if active[p.Parent] and p:IsA("BasePart") then p.LocalTransparencyModifier=1 end
     end)
+    return true
 end
-task.spawn(function() pcall(forest) end)
+task.spawn(function()
+    local ok,ready=pcall(forest)
+    if not ok or not ready then hillside() end
+end)
 
 local windTime=0
 game:GetService("RunService").Heartbeat:Connect(function(dt)
