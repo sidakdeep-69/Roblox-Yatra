@@ -366,19 +366,20 @@ function A1.new(ctx)
                             local scale=rand(.52,1.55)
                             local p=V(x,h-.46,z)
                             if j==1 or (j==3 and side<0) then
-                                local tip=p+V(rand(-1,1),12*scale,rand(-1,1))
-                                trunk(p-V(0,1,0),tip,.83*scale,rgb(76,64,43))
-                                for l=1,6 do
-                                    local hue=rand(-10,11)
-                                    local angle=l*2.4+tip.Z*.21
-                                    local spread=(6-l)*.8*scale
-                                    rock("Himalayan oak",tip+V(math.sin(angle)*spread,(l-3)*1.45*scale,math.cos(angle)*spread),
-                                        V(6.4,4.8+math.sin(l),5.7)*scale,rgb(55+hue,88+hue,49+hue),M.Grass)
-                                end
+                                pine(p,scale*.71,false)
                             else
-                                for l=-1,1 do
-                                    rock("Fern bank",p+V(l*1.7,1,l*.55),V(3,rand(1.8,3.5),3.2)*scale,
-                                        rgb(57+l*9,92+l*11,45+l*6),M.Grass)
+                                for l=1,5 do
+                                    local frond=Instance.new("WedgePart")
+                                    frond.Name="Bracken"
+                                    frond.Anchored=true
+                                    frond.CanCollide=false
+                                    frond.CanTouch=false
+                                    frond.CanQuery=false
+                                    frond.Size=V(.8,.55,3.4)*scale
+                                    frond.Color=rgb(49+l*4,79+l*6,48)
+                                    frond.Material=M.Grass
+                                    frond.CFrame=C(p)*rot(0,l*2.4,0)*rot(.56+l*.08,0,0)*C(0,0,-1.48*scale)
+                                    frond.Parent=folder
                                 end
                             end
                         end
@@ -404,8 +405,20 @@ function A1.new(ctx)
                     for k=0,2 do
                         local theta=k*2.094
                         local q=base+V(math.sin(theta)*1.29,1.24,math.cos(theta)*1.29)*size
-                        rock("Rhododendron",q,V(3.74,3.71,2.77)*size,
-                            rgb(48+3*k,82+5*k,51+2*k),M.Grass)
+                        trunk(base-V(0,.5,0),q,.23*size,rgb(87,66,47))
+                        for j=1,4 do
+                            local leaf=Instance.new("WedgePart")
+                            leaf.Name="Buras leaves"
+                            leaf.Size=V(1.6,.82,2.5)*size
+                            leaf.Material=M.Grass
+                            leaf.Color=rgb(48+3*k,82+5*k,51+2*k)
+                            leaf.Anchored=true
+                            leaf.CanCollide=false
+                            leaf.CanTouch=false
+                            leaf.CanQuery=false
+                            leaf.CFrame=C(q)*rot(0,theta+j*1.57,0)*rot(.56,0,0)*C(0,0,-.75*size)
+                            leaf.Parent=folder
+                        end
                         if k<2 then
                             rock("Buras blossom",q+V(.82,1.24,0)*size,V(1.1,.82,1)*size,
                                 k==0 and rgb(163,51,54) or rgb(202,87,99),M.SmoothPlastic)

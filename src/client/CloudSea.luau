@@ -9,120 +9,88 @@ local function scenery(p)
     return p
 end
 
--- A closed annulus around the camera, behind the playable ridges. Two
--- independent profiles share one small vertex buffer and one draw object.
--- Bearings start east (the open Mandakini valley), increasing towards +Z.
-local near={118,145,194,208,186,110,64,35,60,81,63,41,30,51,114,139,
-    128,103,64,55,81,107,174,192,157,134,77,51,67,88,122,136,
-    147,135,91,60,40,54,74,109,113,101,88,52,49,54,77,101}
-local far={251,277,280,238,186,160,190,243,230,179,162,125,
-    146,153,180,218,228,190,161,133,155,190,240,220,
-    161,158,184,194,172,148,133,156,243,260,233,186,
-    169,151,191,238,256,254,204,184,171,195,188,223}
-local function crest(profile,t)
-    local f=t*#profile
-    local i=math.floor(f)
-    local function at(j) return profile[(i+j)%#profile+1] end
-    local a,b,c,d=at(-1),at(0),at(1),at(2)
-    local u=f-i
-    return b+.5*u*((c-a)+u*((2*a-5*b+4*c-d)+u*(3*(b-c)+d-a)))
-end
-local function panorama(mesh,steps)
+-- One shared, two-sided watershed. Ends taper into valley floors.
+local function watershed(mesh,steps)
+    local heights={0,.28,.47,.45,.61,.89,.94,.81,.75,.58,.56,.65,.69,.44,.29,.16,0}
+    local colors={}
+    for j,c in ipairs({{87,107,130},{124,145,165},{177,197,217},{229,239,249}}) do
+        colors[j]=mesh:AddColor(rgb(table.unpack(c)),1)
+    end
     local function face(a,b,c)
         local id=mesh:AddTriangle(a[1],b[1],c[1])
         mesh:SetFaceNormals(id,{a[2],b[2],c[2]})
         mesh:SetFaceColors(id,{a[3],b[3],c[3]})
     end
-    for band,profile in ipairs({near,far}) do
-        local back=band==2
-        local colors=back and {{166,192,213},{170,197,217},{196,217,233},{231,241,249}}
-            or {{119,150,176},{91,116,144},{136,162,188},{220,232,245}}
-        local shades={}
-        for k,col in ipairs(colors) do shades[k]=mesh:AddColor(rgb(table.unpack(col)),1) end
-        local first,prev
-        for i=0,steps do
-            local row={}
-            if i==steps then row=first else
-                local u=i/steps
-                local a=u*math.pi*2
-                local flute=math.sin(29*a+band+2*math.cos(a*5))
-                local h=crest(profile,u)+7*flute+4*math.sin(47*a)
-                local r=(back and 935 or 728)+23*math.sin(5*a+band)+14*flute
-                local shoulder=h*(.52+.15*flute)
-                local heights={-475,-18+18*flute,shoulder,h}
-                local inset=back and {92,68,31,0} or {179,109,48,0}
-                for j=1,4 do
-                    local angle=a+(4-j)*.009*math.sin(a*6)
-                    local radius=r-inset[j]
-                    local pos=V(radius*math.cos(angle),heights[j],radius*math.sin(angle))
-                    local shade=j==3 and flute<-.28 and 2 or j
-                    row[j]={mesh:AddVertex(pos),mesh:AddNormal(),shades[shade]}
-                end
+    local prev
+    for i=0,steps do
+        local u=i/steps
+        local k=math.min(16,math.floor(u*16)+1)
+        local t=u*16-k+1
+        local profile=heights[k]+(heights[k+1]-heights[k])*t*t*(3-2*t)
+        local row={}
+        for j=-5,5 do
+            local v=j/5
+            local g=math.abs(math.sin(39*u+v*1.4+math.sin(u*22)))
+            local flank=math.abs(v)^(v<0 and .82 or 1.21)
+            local h=profile*(1-flank)*(1-.14*g+.045*math.sin(94*u+v))
+            local p=V(1820*u-910,950*h-440,462*v+64*math.sin(u*11)+30*g)
+            local tone=h>.53 and 4 or h>.32 and (g>.74 and 2 or 3) or h>.14 and 2 or 1
+            row[j]={mesh:AddVertex(p),mesh:AddNormal(),colors[tone]}
+            if prev and j> -5 then
+                face(prev[j-1],prev[j],row[j])
+                face(prev[j-1],row[j],row[j-1])
             end
-            if prev then
-                for j=1,3 do
-                    face(prev[j],row[j],row[j+1])
-                    face(prev[j],row[j+1],prev[j+1])
-                end
-            else first=row end
-            prev=row
         end
+        prev=row
     end
 end
-local function horizon(mobile)
+-- Fixed world bearings. Entries hold x, z, crest Y, yaw, relief scale.
+local ranges={
+    {1120,-600,488,1.41,.81},{1250,-2050,733,-1.31,.94},
+    {1050,-3470,897,1.64,.88},{1370,-4950,1230,-1.72,1.1},
+    {2060,-2760,1030,1.8,1.28},{-1020,-1440,662,1.38,.83},
+    {-1370,-2860,950,-1.62,1.09},{-895,-3920,1140,1.42,.87},
+    {-490,-6330,1410,.16,1.1},{-1880,-6750,1750,3.04,1.27},
+    {-3310,-7020,2130,-.09,1.03},{-4750,-6800,2680,3.32,1.38},
+    {-6020,-7190,3060,.42,1.13},{-6320,-5580,2790,1.34,1.44},
+    {-6880,-4700,3110,-1.79,1.65},{-4850,-4260,2710,-.19,1.17},
+    {-3450,-3950,2230,3.01,1.47},{-2110,-4180,1550,.15,.98},
+    {-3920,-7800,2850,2.89,1.73},{-5480,-3480,2980,.41,1.6}
+}
+local function buildRanges(mobile)
     local mesh
-    local ok,result,center=pcall(function()
+    local ok,template=pcall(function()
         local service=game:GetService("AssetService")
         mesh=service:CreateEditableMesh()
         if not mesh then return end
-        panorama(mesh,mobile and 96 or 160)
+        watershed(mesh,mobile and 32 or 56)
         local offset=mesh:GetCenter()
         for _,id in ipairs(mesh:GetVertices()) do mesh:SetPosition(id,mesh:GetPosition(id)-offset) end
-        local part=scenery(service:CreateMeshPartAsync(Content.fromObject(mesh),
+        return scenery(service:CreateMeshPartAsync(Content.fromObject(mesh),
             {CollisionFidelity=Enum.CollisionFidelity.Box}))
-        part.Color=rgb(255,255,255)
-        return part,offset
     end)
-    if ok and result then
-        result.Name="Garhwal • two divides"
-        return result,center,mesh
+    if not ok or not template then
+        if mesh then mesh:Destroy() end
+        template=nil
     end
-    if mesh then mesh:Destroy() end
-    -- No retries or holes on mesh-restricted devices. Overlap broad tilted
-    -- shoulders with their bases hidden below the valley horizon.
-    local group=Instance.new("Model")
-    group.Name="Garhwal • low memory"
-    for i=0,23 do
-        local a=i*math.pi/12
-        local h=crest(far,i/24)
-        local p=scenery(Instance.new("Part"))
-        p.Shape=Enum.PartType.Ball
-        p.Color=rgb(153+18*math.sin(i),181,204)
-        p.Size=V(420,850,586)
-        p.CFrame=CFrame.Angles(0,-a,0)*C(875,h-440,0)*CFrame.Angles(.32*math.sin(i*4),0,0)
-        p.Parent=group
+    for i,r in ipairs(ranges) do
+        local p=template and template:Clone() or scenery(Instance.new("Part"))
+        if not template then p.Shape=Enum.PartType.Ball end
+        p.Name="Garhwal divide "..i
+        local height=855*r[5]
+        p.Size=V(1790+110*math.sin(i),height,960)
+        p.Color=template and (i>17 and rgb(215,231,247) or rgb(252,252,255)) or rgb(161,184,205)
+        p.CFrame=C(r[1],r[3]-height/2,r[2])*CFrame.Angles(0,r[4],template and 0 or .14*math.sin(i))
+        p.Parent=workspace
     end
-    return group,group:GetPivot().Position
+    if template then template:Destroy() end
 end
-
 return function(player)
     local run=game:GetService("RunService")
     local mobile=game:GetService("UserInputService").TouchEnabled
     local model,origin
     local layers={}
-    local skyline,offset,buffer
-    task.spawn(function()
-        skyline,offset,buffer=horizon(mobile)
-    end)
-    run.RenderStepped:Connect(function()
-        local camera=workspace.CurrentCamera
-        if not camera or not skyline then return end
-        local p=camera.CFrame.Position
-        local high=origin and math.clamp((p.Y-origin.Y+590)/490,0,1) or 0
-        local pos=p+V(0,-24-81*high,0)+offset
-        if buffer then skyline.CFrame=C(pos) else skyline:PivotTo(C(pos)) end
-        if not skyline.Parent then skyline.Parent=workspace end
-    end)
+    task.spawn(function() buildRanges(mobile) end)
     local function build()
         model=Instance.new("Model")
         model.Name="Kedar inversion"

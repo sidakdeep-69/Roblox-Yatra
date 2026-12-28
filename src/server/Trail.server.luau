@@ -147,6 +147,24 @@ local function path()
             block("Trail bed",V(17.5,7.6,(b-a).Magnitude+.5),grade*C(0,-4.24,0),stone,M.Cobblestone)
             local high=i>=106
             local scenic=(i>=53 and i<=59) or (i>=84 and i<=89) or (i>=111 and i<=116)
+            -- Sheltered rest ledges on the inside of three river overlooks.
+            if i==55 or i==86 or i==113 then
+                local frame=C(a:Lerp(b,.5))*yaw*C(-5.1,0,0)
+                local seat=Instance.new("Seat")
+                seat.Anchored=true
+                seat.Name="Valley rest"
+                seat.Material=M.WoodPlanks
+                seat.Color=wood
+                seat.Size=V(4.5,.48,2)
+                seat.CFrame=frame*C(0,1.55,0)*rot(0,-math.pi/2,0)
+                seat.Parent=map
+                for _,side in ipairs({-1,1}) do
+                    block("Bench leg",V(1.6,3,.37),frame*C(0,-.17,side*1.68),stone,M.Slate)
+                    block("Awning post",V(.28,10,.28),frame*C(-1.42,3.55,side*2.32),wood,M.Wood)
+                end
+                block("Timber backrest",V(.24,1.6,4.7),frame*C(-1.18,2.41,0),wood,M.WoodPlanks)
+                block("Canvas shade",V(5.2,.22,6.4),frame*C(0,8.32,0)*rot(0,0,-.14),rgb(156,75,48),M.Fabric).CanCollide=false
+            end
             if scenic then
                 local edge=V(36,0,b.X-a.X).Unit*7.6
                 local start,finish=a+edge,b+edge
@@ -214,7 +232,7 @@ local function path()
                         for j=-1,1 do
                             local dx=x+j*r*.73
                             local y=surface(dx,z+5)
-                            oval("Juniper",C(dx,y+.61,z+5)*rot(.3,j,.1),4.2,2.5,3.2,rgb(58,88+j*8,59),M.Grass)
+                            if j==0 and math.abs(dx-a.X)>28 then cedar(V(dx,y-.55,z+5),rand(.22,.43)) end
                         end
                     end
                 end
@@ -310,17 +328,17 @@ spawnPad.Duration=0
 local again=Instance.new("ProximityPrompt",finish)
 again.ActionText="Trek again"
 again.HoldDuration=1
-if workspace:GetAttribute("YatraManualTerrain")~=true and workspace:GetAttribute("YatraBaked")~="C5.5" then
+if workspace:GetAttribute("YatraManualTerrain")~=true and workspace:GetAttribute("YatraBaked")~="C5.6" then
     task.spawn(function()
         local ok,reason=pcall(valley)
         if not ok then
             status.failed=true
-            warn("[Yatra C5.5] Terrain generation failed",reason)
+            warn("[Yatra C5.6] Terrain generation failed",reason)
         end
     end)
 else
     status.built=6000
-    print("[Yatra C5.5] Prebuilt terrain. Voxel generation skipped.")
+    print("[Yatra C5.6] Prebuilt terrain. Voxel generation skipped.")
 end
 task.defer(opening.scenery,surface)
 local kit=Instance.new("RemoteEvent")
@@ -328,12 +346,14 @@ kit.Name="YatraBag"
 kit.Parent=game:GetService("ReplicatedStorage")
 local commerce=require(script.Parent:WaitForChild("Commerce")).new(kit)
 local states={}
-print("[Yatra C5.5] Gaurikund and expedition systems ready")
+print("[Yatra C5.6] Gaurikund and expedition systems ready")
 local function reset(p,char)
     if not char then return end
     local root=char:WaitForChild("HumanoidRootPart",10)
     local s=states[p]
     if root and s and char==p.Character then
+        s.fall,s.footing=nil,nil
+        p:SetAttribute("RecoveryState",nil)
         s.support=nil
         s.tether=nil
         s.windReady=nil
@@ -411,7 +431,7 @@ local sessions=Sessions.start(states,reset)
 again.Triggered:Connect(function(p)
     local s=states[p]
     local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-    if root and s and s.k==#stops and (root.Position-finish.Position).Magnitude<12 then
+    if root and s and not s.fall and s.k==#stops and (root.Position-finish.Position).Magnitude<12 then
         sessions.restart(p)
         p:SetAttribute("Notice","")
         reset(p,p.Character)
@@ -419,7 +439,7 @@ again.Triggered:Connect(function(p)
 end)
 remote.OnServerEvent:Connect(function(p)
     local s=states[p]
-    if s and os.clock()-s.last>.15 then
+    if s and not s.fall and os.clock()-s.last>.15 then
         s.last=os.clock()
         if s.rope then
             if s.rope.paused and s.energy<12 then return end
@@ -448,13 +468,109 @@ local function rescue(p,s,char)
     reset(p,char)
     notice(p,"You collapsed and were rescued • Free return to "..(s.lake>0 and "Kedar Dome" or s.branch>0 and "Bhairavnath trail" or names[s.k]))
 end
+-- Keep only grounded route samples. Never take a position or stage from the client.
+local function remember(s,root,hum,relative,u,foot,clock)
+    if not s.registered or s.rope or s.hp<15 or hum.FloorMaterial==M.Air
+        or hum.FloorMaterial==M.Water or math.abs(root.AssemblyLinearVelocity.Y)>6
+        or clock<(s.sampleAfter or 0) then return end
+    s.sampleAfter=clock+.45
+    local pos=root.Position
+    if s.lake>0 then
+        local d=-relative.X
+        local h,n=Dome.sample(d)
+        if math.abs(relative.Y-h)>7 or math.abs(relative.Z+n)>6 or Dome.ice(d)
+            or math.abs(d-1536)<36 or math.abs(d-3496)<24 or math.abs(d-4106)<24 then return end
+    elseif s.branch>0 then
+        local h,z=Routes.sample(relative.X)
+        if math.abs(relative.Y-h)>7 or math.abs(relative.Z-z)>6 then return end
+    elseif math.abs(pos.X-foot.X)>6 or math.abs(pos.Y-foot.Y)>7
+        or u<(s.k-1)*24 or u>s.k*24 or (u>15 and u<19) or (u>24 and u<30) then return end
+    s.footing={pos=pos,k=s.k,stage=s.lakeStage,branch=s.branch,down=s.down,time=clock}
+end
+local function supportAt(char,pos)
+    local params=RaycastParams.new()
+    params.FilterType=Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances={char}
+    params.RespectCanCollide=true
+    return workspace:Raycast(pos+V(0,1,0),V(0,-14,0),params)
+end
+local function collapse(p,s,char,root)
+    if s.fall then return end
+    local f=s.footing
+    if f and (f.k~=s.k or f.stage~=s.lakeStage or f.branch~=s.branch or f.down~=s.down
+        or os.clock()-f.time>35 or (root.Position-f.pos).Magnitude>120) then f=nil end
+    local humanoid=char:FindFirstChildOfClass("Humanoid")
+    if humanoid then humanoid.Sit=false end
+    local hit=f and supportAt(char,f.pos)
+    local safe=hit and hit.Normal.Y>.64 and hit.Material~=M.Water and hit.Position+V(0,4,0)
+    if safe and not studio and (safe-root.Position).Magnitude<5 then safe=nil end
+    local fall={safe=safe,char=char,token=game:GetService("HttpService"):GenerateGUID(false)}
+    s.fall,s.footing,s.run,s.tether=fall,nil,false,nil
+    Climb.release(s,root)
+    root.Anchored=true
+    root.AssemblyLinearVelocity=V(0,0,0)
+    local ground=supportAt(char,root.Position)
+    local drop=ground and math.clamp(ground.Distance-3,0,9) or 9
+    local target=(root.CFrame-V(0,drop,0))*rot(-.75,0,.48)
+    game:GetService("TweenService"):Create(root,TweenInfo.new(.68,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{CFrame=target}):Play()
+    task.delay(.75,function()
+        if states[p]~=s or s.fall~=fall or p.Character~=char then return end
+        fall.ready=true
+        p:SetAttribute("RecoveryState",safe and "Choice" or "Camp")
+    end)
+end
+local function recover(p,s,key)
+    local f=s.fall
+    local function valid() return states[p]==s and s.fall==f and f.char==p.Character and p.Parent end
+    if not f.ready or f.busy or not valid() then return end
+    local char=f.char
+    local root=char:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    if key=="FreeCamp" then
+        s.fall=nil
+        root.Anchored=false
+        p:SetAttribute("RecoveryState",nil)
+        rescue(p,s,char)
+    elseif key=="UseRecovery" and f.safe and os.clock()>=(f.after or 0) then
+        f.after=os.clock()+2
+        local balance=studio and 1 or p:GetAttribute("RecoveryCredits")
+        if not balance then return end
+        if balance==0 then
+            if not studio and not s.preview then commerce.promptRecovery(p,valid) end
+            return
+        end
+        if s.preview and not studio then return end
+        f.busy=true
+        p:SetAttribute("RecoveryState","Using")
+        local ok=studio or commerce.spendRecovery(p,f.token)
+        if not valid() or not root.Parent then
+            if ok and not studio then commerce.restoreRecovery(p.UserId,f.token) end
+            return
+        end
+        if not ok then
+            f.busy=false
+            p:SetAttribute("RecoveryState","Choice")
+            notice(p,"Recovery unavailable. Try again or return free.")
+            return
+        end
+        s.fall=nil
+        Trek.rescue(s)
+        if s.lake>0 then Dome.refill(s) end
+        char:PivotTo(C(f.safe))
+        root.AssemblyLinearVelocity=V(0,0,0)
+        root.AssemblyAngularVelocity=V(0,0,0)
+        root.Anchored=false
+        p:SetAttribute("RecoveryState",nil)
+        notice(p,"Back on safe ground")
+    end
+end
 local function act(p,key,anchor,radius,choice)
     local s=states[p]
     local char=p.Character
     local root=char and char:FindFirstChild("HumanoidRootPart")
     local hum=char and char:FindFirstChildOfClass("Humanoid")
     local now=os.clock()
-    if not s or s.loadingDome or not root or not hum or hum.Health<=0 or (s.nextAction or 0)>now then return end
+    if not s or s.fall or s.loadingDome or not root or not hum or hum.Health<=0 or (s.nextAction or 0)>now then return end
     if anchor and not ((root.Position-anchor.Position).Magnitude<=radius) then return end
     s.nextAction=now+.36
     if s.rope and key~="ReturnToGate" then return end
@@ -621,6 +737,8 @@ local function act(p,key,anchor,radius,choice)
 end
 local actions={BuySupport=true,BuyPass=true,ChooseSuit=true,ReturnToGate=true,Daily=true,Medicine=true,Layer=true,Buy=true,Eat=true,Drink=true,Danda=true,Torch=true}
 kit.OnServerEvent:Connect(function(p,key,choice)
+    local current=states[p]
+    if current and current.fall then recover(p,current,key) return end
     if key=="ConfirmPage" then
         local s=states[p]
         local page=s and s.page
@@ -824,7 +942,7 @@ if studio then
         if not s or not p.Character or type(key)~="string" then return end
         local root=p.Character:FindFirstChild("HumanoidRootPart")
         if not root then return end
-        if s.loadingDome then return end
+        if s.loadingDome or s.fall then return end
         if key=="Resume" then
             Climb.release(s,root)
             sessions.resume(p)
@@ -888,7 +1006,7 @@ if studio then
             p.Character:PivotTo(C(pass+V(0,5,32)))
             return
         end
-        if key=="Rescue" then rescue(p,s,p.Character) return end
+        if key=="Rescue" then collapse(p,s,p.Character,root) return end
         if key=="Cold" then s.hp=55 s.warmth=5 return end
         if key=="Market" then
             s.k,s.registered,s.visited,s.stamped,s.finished=1,false,false,false,false
@@ -933,7 +1051,7 @@ while true do
         local char=p.Character
         local root=char and char:FindFirstChild("HumanoidRootPart")
         local hum=char and char:FindFirstChildOfClass("Humanoid")
-        if root and hum and hum.Health>0 and not s.loadingDome then
+        if root and hum and hum.Health>0 and not s.loadingDome and not s.fall then
 
             if s.passStyle and Dome.syncPass(s,commerce.owns(p,s,s.passStyle)) then
                 outfit(char,s)
@@ -993,7 +1111,7 @@ while true do
             local step=math.min(N-1,math.floor(u))
             local foot=points[step]:Lerp(points[step+1],u-step)
             if fell or lost or (s.branch==0 and s.lake==0 and offTrail) then
-                if s.registered then rescue(p,s,char) else reset(p,char) end
+                if s.registered then collapse(p,s,char,root) else reset(p,char) end
                 index=stops[s.k]
                 u=index
             elseif s.branch==0 and s.lake==0 then
@@ -1013,6 +1131,7 @@ while true do
             local moving=(root.AssemblyLinearVelocity*V(1,0,1)).Magnitude>2
             Field.pace(s,moving,dt)
             p:SetAttribute("GuideGap",math.floor(s.gap))
+            if not s.fall then
             local sky=Climate.localSky(mode,index)
             local night=Climate.night(s,index)
             local rain=sky=="Rain" or sky=="Thunderstorm"
@@ -1123,7 +1242,8 @@ while true do
                         notice(p,"Hard landing • Rest at camp or use medicine")
                     end
                 end
-                if s.hp<=0 then rescue(p,s,char) end
+                if s.hp<=0 then collapse(p,s,char,root) end
+                if not s.fall then remember(s,root,hum,relative,u,foot,clock) end
             end
             p:SetAttribute("Health",math.ceil(s.hp))
             p:SetAttribute("Warmth",math.floor(s.warmth))
@@ -1224,6 +1344,7 @@ while true do
             p:SetAttribute("Km",arrived and 17 or math.floor(170*fraction)/10)
             p:SetAttribute("RidgePercent",s.branch>0 and (s.ridge and 100 or math.min(99,Routes.percent(relative.X))) or nil)
             p:SetAttribute("Goal",s.lake>0 and "Kedar Dome" or s.branch>0 and "Bhairavnath" or arrived and "Kedarnath • Arrived" or names[math.min(#names,math.floor(index/24)+2)])
+            end
         end
     end
 end

@@ -497,3 +497,66 @@ input.InputBegan:Connect(function(key,used)
     elseif name=="F" then actions:FireServer("Torch") end
 end)
 require(script.Parent:WaitForChild("Sky"))(player)
+
+-- The native purchase dialog only opens after an explicit click.
+do
+    local overlay=Instance.new("ScreenGui")
+    overlay.Name="YatraRescue"
+    overlay.DisplayOrder=40
+    overlay.ResetOnSpawn=false
+    overlay.Enabled=false
+    overlay.Parent=gui.Parent
+    local shade=Instance.new("TextButton",overlay)
+    shade.Size=UDim2.fromScale(1,1)
+    shade.Text=""
+    shade.BackgroundColor3=rgb(10,24,33)
+    shade.BackgroundTransparency=.45
+    shade.AutoButtonColor=false
+    local panel=widget(overlay,"Frame","Mountain rescue",0,0,310,228,ink)
+    corner(panel,.5,.5,0,0)
+    local caption=label(panel,12,9,286,31,"MOUNTAIN RESCUE")
+    caption.TextColor3=gold
+    local explanation=label(panel,14,42,282,48,"")
+    local free=button(panel,14,97,282,51,"Last camp  •  FREE",function() actions:FireServer("FreeCamp") end)
+    free.BackgroundColor3=rgb(38,112,92)
+    local paid
+    local price,id,available
+    paid=button(panel,14,158,282,51,"",function()
+        if available then actions:FireServer("UseRecovery") end
+    end)
+    paid.BackgroundColor3=rgb(48,72,83)
+    local function refreshRescue()
+        local state=get("RecoveryState")
+        overlay.Enabled=state~=nil
+        if not state then return end
+        local count=get("RecoveryCredits") or 0
+        local preview=run:IsStudio()
+        free.Visible=state~="Using"
+        available=state=="Choice" and (preview or count>0 or price==16)
+        paid.Visible=available
+        explanation.Text=state=="Using" and "Checking your recovery credit…"
+            or state=="Camp" and "You collapsed and were rescued. No safe foothold nearby."
+            or available and "You were rescued. Return free or use one credit for your last safe footing."
+            or "You were rescued. Your last camp is free."
+        paid.Text=preview and "Last footing  •  Studio test (free)"
+            or count>0 and "Last footing  •  Use 1 credit ("..count.." left)"
+            or "Buy 1 recovery credit  •  16 Robux"
+        local product=get("RecoveryProduct")
+        if not preview and product and id~=product then
+            id,price=product,nil
+            task.spawn(function()
+                local ok,info=pcall(function()
+                    return game:GetService("MarketplaceService"):GetProductInfoAsync(product,Enum.InfoType.Product)
+                end)
+                if id==product and ok and info and info.IsForSale then
+                    price=info.PriceInRobux
+                    refreshRescue()
+                end
+            end)
+        end
+    end
+    for _,key in ipairs({"RecoveryState","RecoveryCredits","RecoveryProduct"}) do
+        player:GetAttributeChangedSignal(key):Connect(refreshRescue)
+    end
+    refreshRescue()
+end

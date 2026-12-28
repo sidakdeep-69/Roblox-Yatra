@@ -82,6 +82,28 @@ local src=read("src/server/Trail.server.luau")
 local loop=assert(src:find("while true do\n    local dt",1,true))
 src=src:sub(1,loop-1):gsub("task%.spawn%(function%(%)%s+local ok,reason=pcall%(valley%).-\n    end%)","valley()")
 local checks=[==[
+do
+ local character={}
+ local player={Character=character,Parent=true,SetAttribute=function(self,k,v) self[k]=v end}
+ local root={Parent=character,Anchored=true,PivotTo=function()end}
+ function character:FindFirstChild() return root end
+ function character:PivotTo(cf) self.destination=cf end
+ local state={fall={ready=true,char=character,safe=V(0,100,0)},lake=0}
+ states[player]=state
+ recover(player,state,"NotAnAction")
+ assert(root.Anchored and state.fall)
+ notice=function() end
+ recover(player,state,"UseRecovery")
+ assert(character.destination and not state.fall and not root.Anchored and state.hp==100)
+ local free=false
+ rescue=function() free=true end
+ state.fall={ready=true,char=character}
+ recover(player,state,"UseRecovery")
+ assert(state.fall and not free)
+ recover(player,state,"FreeCamp")
+ assert(free and not state.fall)
+ states[player]=nil
+end
 for i=1,8 do assert(status.landings[i]) end
 assert(status.summitReady and status.built>=5600)
 assert(tiles==2869 and #rises==144 and #bends==145)

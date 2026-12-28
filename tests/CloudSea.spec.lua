@@ -18,6 +18,8 @@ local dummy={}
 local function node() return setmetatable({},{__index=dummy,__mul=function(a,b) return a end}) end
 dummy.new=node dummy.lookAt=node dummy.fromMatrix=node dummy.Angles=node dummy.GetService=node dummy.fromObject=node
 dummy.CreateMeshPartAsync=node
+dummy.Clone=node
+dummy.Destroy=node
 game=node() CFrame=dummy Vector3={new=v} Color3={fromRGB=v} Content=dummy
 Enum=setmetatable({},{__index=function(_,k)return {} end})
 local parts
@@ -81,12 +83,12 @@ for _,mode in ipairs({"mobile","desktop","denied"}) do
     parts,spans=0,0
     local f=dofile("src/client/CloudSea.luau")
     f(player)
-    render()
+    assert(not render,"skyline must never track camera zoom")
     local baseline=parts
     tick(.2)
     assert(model and model.Parent==workspace and spans==0 and parts-baseline==1+3*(mobile and 22 or 36))
-    assert(attempts==1 and baseline==(mode=="denied" and 25 or 0))
-    assert(triangles==(mode=="denied" and 0 or mobile and 1152 or 1920))
+    assert(attempts==1 and baseline==(mode=="denied" and 20 or 0))
+    assert(triangles==(mode=="denied" and 0 or mobile and 640 or 1120))
     local n=parts
     root.Position=crown-v(0,290,0)
     tick(.2)
