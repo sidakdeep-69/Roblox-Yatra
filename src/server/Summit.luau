@@ -12,6 +12,15 @@ end
 function Summit.surface(base,x,z)
     local side=math.abs(x-base.X)
     local back=base.Z-z
+    -- Beyond the temple transition the survey completely owns the surface.
+    -- Relief applies the final material with a tile halo after sampling.
+    local distance=base.X-x
+    if distance>=440 then
+        local h,water=Dome.surface(distance,back,0)
+        local _,axis=Dome.sample(distance)
+        local m=Dome.ice(distance) and math.abs(axis-back)<8 and M.Ice or M.Snow
+        return base.Y+h,m,water and base.Y+water
+    end
     local edge=math.max(side-65,back-169)
     local ridge=math.max(0,edge)
     local n=math.noise

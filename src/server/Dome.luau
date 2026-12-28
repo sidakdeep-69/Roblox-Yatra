@@ -60,29 +60,42 @@ end
 local function bump(t)
     return math.max(0,1-t*t)^2
 end
+-- Elevation control points in the local survey frame. Cubic transitions
+-- keep the broad top of the west massif distinct from the fractured south spur.
+local westProfile={{-180,1860},{22,2040},{122,2138},{260,2114},{385,1935},
+    {516,2030},{651,2225},{715,2238},{884,2084},{1100,1880}}
+local spurProfile={{3830,1720},{4220,1950},{4425,2090},{4615,2120},
+    {4800,1990},{4900,2050},{5130,2110},{5480,1830},{5700,1720}}
+local function profile(keys,x)
+    for i=2,#keys do
+        local a,b=keys[i-1],keys[i]
+        if x<=b[1] then return a[2]+(b[2]-a[2])*smooth((x-a[1])/(b[1]-a[1])) end
+    end
+    return keys[#keys][2]
+end
 local function range(d,n)
-    -- Two overlapping, asymmetric snowfields separated by a glacial saddle.
-    local noise=math.noise
-    local u=n-468
-    local warp=noise(d/198,n/245,.77)
-    local fold=noise((n+d*.32)/117,d/177,3.14)
-    local west=5390+47*math.sin(u/173)+31*warp
-    local relief=19*warp+11*fold+5*noise(d/42,n/58,4.87)
-    local skyline=2028+217*bump((u-159)/244)+120*bump((u+322)/225)-75*bump((u+96)/144)
-    local run=d-west
-    local chutes=math.abs(noise((n+.43*run)/86,run/242,.51))
-    local cornice=math.abs(noise((n-.28*run)/36,run/115,4.27))
-    relief=relief+27-61*chutes-19*cornice+6*noise(d/25,n/19,2.5)
-    local across=run
-    local cut=math.sqrt(across*across+450)-21
-    local saddle=104*bump((u-12)/110)+83*bump((u+180)/102)
-    local wall=skyline-saddle+32*noise(d/75,n/90,1)-cut*(across<0 and 1.16 or .94)
-    local along=d-4940
-    local flank=math.sqrt((math.abs(u)-448-36*math.sin(along/156)-28*warp)^2+460)-21
-    local rim=2070+140*bump((along+(u>0 and 173 or 92))/226)
-        +104*bump((along-306)/167)-flank*.98
-    -- Smooth union rounds intersections without summing peak heights.
-    return math.max(wall,rim,1804)+math.max(0,62-math.abs(wall-rim))^2/248+relief
+    local warp=math.noise(d/197,n/272,.73)
+    local run=d-5370-52*math.sin(n/148)-22*warp
+    local channel=n+.38*run+19*warp
+    local gullies=math.abs(math.noise(channel/79,run/269,.8))
+    local wall=profile(westProfile,n)-(.95+.21*math.tanh(run/-63))*(math.sqrt(run*run+784)-28)
+    local shoulder=n>460 and n-878 or 40-n
+    local side=shoulder+55*math.sin(d/174)+32*warp
+    local rim=profile(spurProfile,d+(n>460 and 0 or 205))-math.sqrt(side*side+525)*.87
+    local floor=1784+27*warp
+    return math.max(wall,rim,floor)+math.max(0,70-math.abs(wall-rim))^2/280
+        +19*warp-44*gullies+10*math.noise(d/37,n/72,1.9)
+end
+function D.cover(d,n,axis,h,east,north,original,water)
+    local m=Enum.Material
+    if water or math.abs(n-axis)<16 or d<460 then return original end
+    local grade=math.sqrt(east*east+north*north)
+    local exposure=math.clamp(-east*.12+north*.07,-.18,.18)
+    local line=.81+math.clamp((h-450)/1350,0,1)*.36+exposure
+    if grade>line then return grade>1.42 and m.Rock or m.Slate end
+    if d>1110 and d<1820 and n>axis+42 and grade>.36 then return m.Glacier end
+    if h<386 and grade>.24 then return m.Pebble end
+    return m.Snow
 end
 function D.surface(d,n,original)
     if d<55 then return original end
@@ -108,7 +121,16 @@ function D.surface(d,n,original)
     local crest=690+113*math.sin(d/388)+57*noise(d/255,n/362,.74)
     local spur=bench+170+132*noise(d/375,n/381,5.7)-math.abs(n-crest)*.77
     local eastern=bench+35+125*noise(d/302,n/362,1.2)-math.abs(n+32-75*math.sin(d/409))*.91
-    local distant=math.max(bowl,spur,eastern)+rough
+    -- Scoured trough below the hanging ice, then moraine and tributary saddles.
+    local cross=n-512-68*math.sin(d/205)
+    local ice=bump((d-1500)/550)
+    local trough=ice*(68*bump(cross/155)-103*bump((cross-192)/108))
+    local divide=57*bump((d-2950)/515)-67*bump((d-3690)/308)
+    local distant=math.max(bowl,spur+divide,eastern)-trough+rough
+    if d>4250 then
+        local lip=bump((side-17)/17)*4-24*smooth((-side-17)/36)
+        spine=spine+lip*smooth((d-4250)/395)
+    end
     if d>3950 then
         local t=smooth((d-3950)/530)
         distant=distant+(range(d,n)-distant)*t
@@ -174,6 +196,10 @@ function D.surface(d,n,original)
     if d>=1516 and d<=1556 then
         local f=math.min(1,(d-1516)/7,(1556-d)/7)
         h=h-68*f*smooth((92-edge)/30)
+    end
+    if d>1170 and d<1810 and edge>24 then
+        local cut=math.abs(d-1332-.48*(n-490)+5*math.sin(n/24))
+        h=h-39*bump(cut/15)*smooth((edge-24)/26)*bump((n-525)/258)
     end
     return h
 end

@@ -82,157 +82,9 @@ local function oval(name,cf,x,y,z,col,mat)
     p.CanCollide=false
     return p
 end
--- Uneven cadence with level landings at camps, a traverse and a ravine.
-local bends={0,0,0,4,19,46,77,94,89,65,35,15,10,8,-13,-45,-79,-96,-90,-63,-27,4,25,33,33,33,33,33,33,33,33,30,14,-17,-41,-52,-53,-50,-26,6,44,76,83,70,42,11,-6,-8,-8}
-local rises={0,0,2,4,8,9,4,0,2,6,8,0,0,4,8,9,5,0,3,7,8,5,0,0,0,0,0,0,0,0,3,7,9,7,2,0,0,5,7,8,4,0,2,7,9,6,0,0}
-for i=49,N do
-    local t=i-48
-    bends[i+1]=-8+math.sin(t*.26)*64*math.sin(t*.11)^2
-    rises[i]=(i%24<3 or i%24>21) and 0 or (3+math.floor(5*math.sin(i*.24)^2))
-    if i%24<3 or i%24>21 then bends[i+1]=-8 else bends[i+1]=-8+(bends[i+1]+8)*math.min(1,(i%24-2)/5,(22-i%24)/5) end
-end
-local y=80
-for i=0,N do
-    y=y+(rises[i] or 0)
-    points[i]=V(bends[i+1],y,-36*i)
-end
-workspace:SetAttribute("DomeCrown",points[N]+V(-4980,2190,-468))
-local opening=require(script.Parent:WaitForChild("A1Environment")).new({
-    points=points, terrain=terrain, map=map
-})
 local Summit=require(script.Parent:WaitForChild("Summit"))
-local function surface(x,z)
-    if z>12 and z<169 and math.abs(x)<76 then
-        local t=math.clamp(math.max((math.abs(x)-48)/28,(z-138)/31),0,1)
-        return points[0].Y-4+t*18,M.Ground
-    end
-    if x< -448 and z< -5040 then return Summit.surface(points[N],x,z) end
-    local u=math.clamp(-z/36,0,N)
-    local i=math.min(N-1,math.floor(u))
-    local a=points[i]:Lerp(points[i+1],u-i)
-    local dx=x-a.X
-    local d=math.max(math.abs(dx),-z-N*36,z)
-    local n=math.noise
-    local rough=n(x/55,z/55,.76)*18+n(x/18,z/18,1.7)*6
-    if u>=N-.55 then return Summit.surface(points[N],x,z) end
-    local slope=math.max(0,d-24)
-    local cut=math.clamp((3-math.abs(u-27))*.8,0,1)
-    local base=a.Y-1.8+math.clamp(slope/34,0,1)*rough
-    base=base+math.min(slope,94)*(dx<0 and .71 or -.67)
-    base=base-cut*118*math.clamp((185-d)/115,0,1)
-    local t=math.max(0,d-90)
-    -- Broad rock ribs stay in world space. The old relief multiplied
-    -- short-wave noise by distance, growing into spikes at the map edge.
-    local flank=math.abs(x-12)-92
-    local warp=n(x/205,z/227,.52)
-    local ledge=math.abs(n((x+z*.38)/114,z/230,2.67))
-    local rise=math.max(0,flank+58*warp)
-    local lift=math.min(1,t/84)*(rise*.97+62*warp-53*ledge+rough)
-    local vista=math.max(0,1-math.abs(u-56)/17,1-math.abs(u-88)/16,1-math.abs(u-116)/11)
-    local pass=math.max(0,1-math.abs(u-69)/12,1-math.abs(u-103)/15)
-    local openingFactor=math.clamp((d-50)/95,0,1)*(dx>0 and vista or math.max(.28*vista,.83*pass))
-    local h=base+lift*(1-.94*openingFactor)-openingFactor*(42+rough)
-    local folds=math.abs(n((x+z*.35)/68,z/146,3.5))
-    h=h+math.clamp((d-130)/145,0,1)*(47*n(x/120,z/218,3.69)-31*folds)
-    local water
-    -- The high river crosses broad windows in the east wall. Keep its banks
-    -- well away from camping shelves and switchbacks. Both ends taper to rock.
-    if u>35 and u<121 and dx>53 then
-        local endFade=math.clamp(math.min((u-35)/5,(121-u)/6),0,1)
-        local center=148+22*math.sin(u*.32)+17*n(1,z/168,1.64)
-        local dist=math.abs(x-center)
-        local width=(13+4*math.sin(u*.71)+7*vista)*endFade
-        local level=points[35].Y-80+(points[121].Y-points[35].Y-23)*(u-35)/86
-        local weight=math.clamp((width+66-dist)/63,0,1)*endFade*math.clamp((dx-53)/31,0,1)
-        weight=weight*weight*(3-2*weight)
-        local gravel=level+math.max(-12,(dist-width)*.84)+rough*.19
-        h=h+(gravel-h)*weight
-        if h<level and dist<width+6 then water=level end
-    end
-    local line=98+34*n(x/80,z/70,.8)+rough
-    local m=M.Grass
-    if d<14 then m=M.Ground elseif d>87 or cut>.2 then m=M.Rock end
-    if water then m=M.Pebble
-    elseif h-a.Y>line-math.max(0,u-92)*2.25 or (u>113 and d>18 and h-a.Y>10+rough-(u-113)*2) then m=M.Snow
-    elseif u>83 and d>28 and n(x/63,z/104,.68)>.18 then m=M.Slate end
-    if u>N-3 then
-        local top,topMat=Summit.surface(points[N],x,z)
-        local blend=math.clamp((u-N+3)/2.45,0,1)
-        h=h+(top-h)*blend
-        if blend>.4 then m=topMat end
-    end
-    if u<=33 then return opening.surface(x,z,a,u,h,m) end
-    -- Leave room for the voxel surface between grid samples and support
-    -- the full flagstone width, including the outside of bends.
-    local clearance=1-math.clamp((d-13)/9,0,1)
-    h=math.min(h,a.Y-1.8-2.8*clearance+math.max(0,d-22))
-    if math.abs(u-47.5)<1.25 or math.abs(u-119.5)<1.25 then
-        local center=points[u<80 and 48 or 120]
-        local margin=math.max(math.abs(x-center.X)-35,math.abs(z-center.Z-18)-32)
-        h=h+(math.min(h,center.Y-4)-h)*(1-math.clamp(margin/11,0,1))
-    end
-    return h,m,water
-end
--- Build a surface shell in aligned 64-stud tiles. No external assets.
-local function tile(x0,z0)
-    local heights,skin,water={},{},{}
-    local lo,hi=1e5,-1e5
-    for i=1,16 do
-        heights[i],skin[i],water[i]={},{},{}
-        for k=1,16 do
-            local h,m,w=surface(x0+i*4-2,z0+k*4-2)
-            heights[i][k],skin[i][k],water[i][k]=h,m,w
-            lo,hi=math.min(lo,h),math.max(hi,w or h)
-        end
-    end
-    lo=math.floor(lo/4)*4-32
-    hi=math.ceil(hi/4)*4+4
-    local mat,occ={},{}
-    for i=1,16 do
-        mat[i],occ[i]={},{}
-        for j=1,(hi-lo)/4 do
-            local mm,oo={},{}
-            mat[i][j],occ[i][j]=mm,oo
-            for k=1,16 do
-                local depth=heights[i][k]-lo-(j-1)*4
-                local level=water[i][k]
-                oo[k]=math.clamp(depth*.25,0,1)
-                mm[k]=depth<=0 and M.Air or (depth>24 and skin[i][k]~=M.Snow and M.Rock or skin[i][k])
-                if level and depth<=0 and level>lo+(j-1)*4 then
-                    mm[k]=M.Water
-                    oo[k]=math.clamp((level-lo-(j-1)*4)/4,0,1)
-                end
-            end
-        end
-    end
-    terrain:WriteVoxels(Region3.new(V(x0,lo,z0),V(x0+64,hi,z0+64)),4,mat,occ)
-end
-local built=0
-local function valley()
-    local count=0
-    for ring=0,6 do
-        for z=-82-ring,ring do
-            for x=-ring-1,ring do
-                if x==-ring-1 or x==ring or z==-82-ring or z==ring then
-                    tile(64*x,64*z)
-                    count=count+1
-                    if count%5==0 then task.wait() end
-                end
-            end
-        end
-    end
-    print("[Yatra] Snow basin complete",count)
-    built=430
-    for x=-8,-88,-1 do
-        for z=-98,-80 do
-            tile(x*64,z*64)
-            count=count+1
-            if count%4==0 then task.wait() end
-        end
-        built=-64*x-16
-    end
-    print("[Yatra C5.4] Kedar Dome ready",count)
-end
+local opening,surface,valley,status,rises,bends=require(script.Parent:WaitForChild("Relief"))(map,terrain,N,points)
+workspace:SetAttribute("DomeCrown",points[N]+V(-4980,2190,-468))
 local function cedar(pos,scale)
     local f=C(pos)*rot(0,rand(0,6),rand(-.055,.055))
     local trunk=block("Deodar",V(24,1.35,1.35)*scale,f*C(0,11*scale,0)*rot(0,0,math.pi/2),rgb(79,57,43),M.Wood)
@@ -244,18 +96,23 @@ local function cedar(pos,scale)
     carrier.CanQuery=false
     carrier:SetAttribute("PineScale",scale*.81)
     local tint=rand(-9,10)
-    for level=0,5 do
+    local spread=rand(.64,1.21)
+    carrier:SetAttribute("Spread",spread)
+    carrier:SetAttribute("Needles",rgb(218+tint*3,235+tint,223-tint*2))
+    for level=0,5,2 do
         local length=(9-level*1.32)*scale
-        local count=level<4 and 6 or 4
+        local count=3
         for j=1,count do
-            local r=length*rand(.72,1.13)
+            local r=length*spread*rand(.72,1.13)
             local branch=Instance.new("WedgePart")
             branch.Name="Fir spray"
             branch.Anchored=true
             branch.CanCollide=false
+            branch.CanQuery=false
+            branch.CanTouch=false
             branch.Material=M.Grass
             branch.Color=rgb(23+level*3+tint,60+level*6+tint,46+level*5+tint)
-            branch.Size=V(r*.8,scale*3.7,r)
+            branch.Size=V(r*.8,scale*7.3,r)
             branch.CFrame=f*rot(0,j*6.283/count+level*1.7+rand(-.12,.12),0)
                 *C(0,(6+level*3.4+rand(-.52,.52))*scale,-r*.42)*rot(-.22,0,rand(-.16,.16))
             branch.Parent=carrier
@@ -332,7 +189,22 @@ local function path()
                     local q=a:Lerp(b,rand(.12,.88))
                     local x,z=q.X+s*rand(29,65),q.Z
                     local ground=surface(x,z)
-                    if (i+s)%3~=0 and (i<77 or (i<98 and i%3==0)) then cedar(V(x,ground-1,z),rand(.76,1.55)) end
+                    -- Moist hollows hold families of mixed-age trees separated by open scree.
+                    local density=.36+.36*math.sin(i*.51+s*2)+.16*math.sin(i*1.24)
+                    if i<101 and rand(0,1)<density*math.clamp((101-i)/27,0,1) then
+                        local aspect=rand(.7,1.32)
+                        for j=0,rng:NextInteger(2,5) do
+                            local angle=2.4*j+i
+                            local tx=x+s*(12+math.cos(angle)*j*6)
+                            local tz=z+math.sin(angle)*j*6
+                            local h,m,w=surface(tx,tz)
+                            local k=math.clamp(math.floor(-tz/36+.5),0,N)
+                            if not w and m~=M.Snow and math.abs(tx-points[k].X)>25
+                                and math.abs(surface(tx+4,tz)-h)<5 then
+                                cedar(V(tx,h-1.5,tz),aspect*(j==0 and 1.38 or rand(.44,1.08)))
+                            end
+                        end
+                    end
                     local r=rand(3,9)
                     local f=C(x,ground-.39,z)*rot(.19,i,.25)
                     block("Striated slab",V(r*1.92,r*.78,r*1.21),f,stone,M.Slate)
@@ -438,10 +310,10 @@ spawnPad.Duration=0
 local again=Instance.new("ProximityPrompt",finish)
 again.ActionText="Trek again"
 again.HoldDuration=1
-if workspace:GetAttribute("YatraManualTerrain")~=true then
+if workspace:GetAttribute("YatraManualTerrain")~=true and workspace:GetAttribute("YatraBaked")~="C5.5" then
     task.spawn(valley)
 else
-    built=6000
+    status.built=6000
     print("[Yatra] Manual terrain mode. Voxel generation skipped.")
 end
 task.defer(opening.scenery,surface)
@@ -450,7 +322,7 @@ kit.Name="YatraBag"
 kit.Parent=game:GetService("ReplicatedStorage")
 local commerce=require(script.Parent:WaitForChild("Commerce")).new(kit)
 local states={}
-print("[Yatra C5.4] Gaurikund and expedition systems ready")
+print("[Yatra C5.5] Gaurikund and expedition systems ready")
 local function reset(p,char)
     if not char then return end
     local root=char:WaitForChild("HumanoidRootPart",10)
@@ -460,7 +332,7 @@ local function reset(p,char)
         s.tether=nil
         s.windReady=nil
         s.page=nil
-        if s.loadingDome then s.loadingDome=nil root.Anchored=false end
+        if s.loadingDome then s.loadingDome=nil root.Anchored=false p:SetAttribute("MountainLoading",false) end
         Climb.release(s,root)
         if s.desk then s.desk=nil kit:FireClient(p,"KitResult","",true) end
         local spawn=points[stops[s.k]]
@@ -469,24 +341,6 @@ local function reset(p,char)
             spawn=points[N]+V(Dome.spawn(s))
             s.nextMark,s.passed=nil,nil
             Dome.refill(s)
-            -- Wait off the simulation loop. Stage/character checks cancel a stale
-            -- callback if the player respawns, leaves or changes Studio preview.
-            local required=s.lakeStage==8 and 5600 or Dome.camps[s.lakeStage]+30
-            if built<required then
-                local pending={}
-                s.loadingDome=pending
-                root.Anchored=true
-                p:SetAttribute("Hint","Preparing mountain terrain…")
-                task.spawn(function()
-                    while built<required and s.loadingDome==pending and p.Parent and char==p.Character and states[p]==s do task.wait(.2) end
-                    if s.loadingDome~=pending then return end
-                    s.loadingDome=nil
-                    if not p.Parent or char~=p.Character or states[p]~=s then return end
-                    root.Anchored=false
-                    reset(p,char)
-                end)
-                return
-            end
         elseif s.branch>0 then
             spawn=points[N]+V(Routes.spawn(s.branch))
             s.ridgeStep=nil
@@ -494,6 +348,40 @@ local function reset(p,char)
         s.leg=nil
         s.gap=0
         s.bridgeAt,s.bridgeSlip=nil,nil
+        if s.lake>0 then
+            local stage=s.lakeStage
+            local required=Dome.camps[stage]+40
+            local function ready() return status.built>=required or (stage==8 and status.summitReady) end
+            if not ready() or workspace.StreamingEnabled then
+                local pending={}
+                s.loadingDome=pending
+                root.Anchored=true
+                p:SetAttribute("MountainLoading",true)
+                local function current()
+                    return s.loadingDome==pending and p.Parent and p.Character==char and states[p]==s
+                end
+                task.spawn(function()
+                    while current() and not ready() do task.wait(.1) end
+                    if not current() then return end
+                    if workspace.StreamingEnabled then
+                        pcall(function() p:RequestStreamAroundAsync(spawn,3) end)
+                    end
+                    if not current() then return end
+                    s.loadingDome=nil
+                    p:SetAttribute("MountainLoading",false)
+                    if not root.Parent then return end
+                    char:PivotTo(C(spawn+V(0,5,0)))
+                    root.AssemblyLinearVelocity=V(0,0,0)
+                    root.Anchored=false
+                    s.run=false
+                    s.energy=100
+                    outfit(char,s)
+                end)
+                if s.shop then kit:FireClient(p,"Closed") end
+                s.shop,s.peak=nil,nil
+                return
+            end
+        end
         char:PivotTo(C(spawn+V(0,5,0)))
         root.AssemblyLinearVelocity=V(0,0,0)
         s.run=false

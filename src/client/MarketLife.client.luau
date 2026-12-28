@@ -282,8 +282,10 @@ local function forest()
         if not scale then return end
         if not active[anchor] then
             local clone=tree:Clone()
-            clone.Size=tree.Size*scale
-            clone.CFrame=anchor.CFrame*C(offset*scale)
+            local spread=anchor:GetAttribute("Spread") or 1
+            clone.Color=anchor:GetAttribute("Needles") or tree.Color
+            clone.Size=tree.Size*scale*V(spread,1,spread)
+            clone.CFrame=anchor.CFrame*C(offset*scale*V(spread,1,spread))
             clone.Parent=workspace
             active[anchor]=clone
         end
