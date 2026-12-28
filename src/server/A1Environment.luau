@@ -215,13 +215,16 @@ function A1.new(ctx)
     local function pine(p,s,detail)
         local f=C(p)*rot(0,rand(0,6.28),rand(-.038,.038))
         local bark=rgb(87,66,47)
+        local carrier=part("Deodar canopy",V(.2,.2,.2),f,bark,M.Wood,false)
+        carrier.Transparency=1
+        carrier:SetAttribute("PineScale",s)
         local function at(x,y,z) return (f*C(x*s,y*s,z*s)).Position end
         trunk(at(0,-1,0),at(.14,14,0),1.20*s,bark)
         trunk(at(.14,14,0),at(.10,28,0),.62*s,bark)
         local hue=rand(-7,8)
         for level=0,6 do
             local reach=(8.7-level*1.13)*s
-            local count=detail and (level<4 and 5 or 3) or (level<4 and 3 or 2)
+            local count=detail and (level<4 and 4 or 3) or (level<4 and 3 or 2)
             local y=(6.6+level*3.05+rand(-.52,.52))*s
             for j=1,count do
                 local phi=j*6.283/count+level*2.399+rand(-.22,.22)
@@ -240,15 +243,18 @@ function A1.new(ctx)
                 needle.Color=rgb(32+level*3+hue,63+level*4+hue,48+level*3+hue)
                 needle.Size=V(branchLen*rand(.7,.99), (3.5-level*.14)*s,branchLen)
                 needle.CFrame=a*C(0,y+.4*s,-branchLen*.47)*rot(rand(-.21,.02),0,rand(-.23,.23))
-                needle.Parent=folder
+                needle.Parent=carrier
                 if detail and level<4 and j%2==0 then
                     local tuft=part("Needle cluster",V(branchLen*.47,1.5*s,branchLen*.53),a*C(0,y-.48*s,-branchLen*.67)*rot(-.32,.36,.23),rgb(27+hue,57+hue,42+hue),M.Grass,false)
                     tuft.Shape=Enum.PartType.Ball
+                    tuft.Parent=carrier
                 end
             end
         end
         local crown=part("Leader",V(2.9*s,5.8*s,2.9*s),f*C(0,27.2*s,0),rgb(54+hue,93+hue,65+hue),M.Grass,false)
         crown.Shape=Enum.PartType.Ball
+        crown.Parent=carrier
+        game:GetService("CollectionService"):AddTag(carrier,"YatraCedar")
     end
     local function sign(cf,words,w,h)
         local panel=part("Painted timber sign",V(w,h,.26),cf,rgb(46,81,77),M.Wood,false)
@@ -310,7 +316,7 @@ function A1.new(ctx)
         sound.SoundId="rbxassetid://"..id
         sound.Volume=volume
         sound.Looped=true
-        sound.RollOffMinDistance=12
+        sound.RollOffMinDistance=range*.17
         sound.RollOffMaxDistance=range
         sound:Play()
     end
@@ -362,10 +368,10 @@ function A1.new(ctx)
                                 trunk(p-V(0,1,0),tip,.83*scale,rgb(76,64,43))
                                 for l=1,6 do
                                     local hue=rand(-10,11)
-                                    local angle=l*2.4
+                                    local angle=l*2.4+tip.Z*.21
                                     local spread=(6-l)*.8*scale
                                     rock("Himalayan oak",tip+V(math.sin(angle)*spread,(l-3)*1.45*scale,math.cos(angle)*spread),
-                                        V(6,7,6)*scale,rgb(55+hue,88+hue,49+hue),M.Grass)
+                                        V(6.4,4.8+math.sin(l),5.7)*scale,rgb(55+hue,88+hue,49+hue),M.Grass)
                                 end
                             else
                                 for l=-1,1 do
@@ -556,7 +562,7 @@ function A1.new(ctx)
             end
             plume(lip,w*.82,1.3,12,1,V(-28,-2*(lip.Y-pool.Y),0))
             local spray=plume(pool,w,8.8,18,1.6,V(-4,-6,0))
-            if i==3 then soundAt(spray,9116496231,.41,195) end
+            if i==3 then soundAt(spray,9116496231,.32,210) end
             for _,side in ipairs({-1,1}) do
                 for j=1,5 do
                     local p=pool:Lerp(lip,j/6)+V(5,0,side*(w*.74+rand(2,6)))
@@ -570,13 +576,13 @@ function A1.new(ctx)
             local a=V(109,fallY+.54,fallZ+rand(-10,9))
             ribbon(pivot,a,a+V(-rand(8,16),-.36,rand(0,12)),rand(2,5),.18,.08,rgb(212,238,236),0,rand(.6,1.3))
         end
-        for i=2,20,6 do
+        for i=2,23,5 do
             local a=points[i]
-            local x,z=a.X+104,a.Z
+            local x,z=a.X+stream(i),a.Z
             local h,_,w=surface(x,z)
             local emitter=part("Mandakini sound",V(1,1,1),C(x,w or h,z),rgb(255,255,255),M.SmoothPlastic,false)
             emitter.Transparency=1
-            soundAt(emitter,9116496231,.15,175)
+            if w then soundAt(emitter,9116496231,.12,160) end
         end
         -- Rest shelter, decorative seating, route sign and prayer flags.
         local a=points[12]

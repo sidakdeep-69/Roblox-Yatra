@@ -125,3 +125,193 @@ end)
 
 require(script.Parent:WaitForChild("CloudSea"))(game:GetService("Players").LocalPlayer)
 require(game:GetService("ReplicatedStorage"):WaitForChild("Figures")).render()
+
+-- One shared canopy per client. Keep the server foliage visible if creation fails.
+local V,C=Vector3.new,CFrame.new
+-- Baked cedar start
+local sprayVertices={
+    V(0.0000,0.0000,-0.0000),
+    V(0.1700,-0.0405,-0.4500),
+    V(0.0000,-0.0900,-1.0000),
+    V(-0.1700,-0.0405,-0.4500),
+    V(0.0000,0.1595,-0.4500),
+    V(0.0000,-0.1445,-0.4500),
+    V(0.0000,0.0000,-0.1400),
+    V(-0.0823,-0.0810,-0.3737),
+    V(-0.3600,-0.1800,-0.4600),
+    V(-0.2417,-0.0810,-0.1943),
+    V(-0.1620,0.0240,-0.2840),
+    V(-0.1620,-0.1356,-0.2840),
+    V(0.0000,0.0000,-0.3500),
+    V(-0.0492,-0.0652,-0.5765),
+    V(-0.3030,-0.1450,-0.6700),
+    V(-0.2235,-0.0652,-0.4115),
+    V(-0.1363,0.0398,-0.4940),
+    V(-0.1363,-0.1198,-0.4940),
+    V(0.0000,0.0000,-0.5600),
+    V(-0.0156,-0.0495,-0.7771),
+    V(-0.2460,-0.1100,-0.8800),
+    V(-0.2058,-0.0495,-0.6309),
+    V(-0.1107,0.0555,-0.7040),
+    V(-0.1107,-0.1041,-0.7040),
+    V(0.0000,0.0000,-0.1400),
+    V(0.2417,-0.0810,-0.1943),
+    V(0.3600,-0.1800,-0.4600),
+    V(0.0823,-0.0810,-0.3737),
+    V(0.1620,0.0240,-0.2840),
+    V(0.1620,-0.1356,-0.2840),
+    V(0.0000,0.0000,-0.3500),
+    V(0.2235,-0.0652,-0.4115),
+    V(0.3030,-0.1450,-0.6700),
+    V(0.0492,-0.0652,-0.5765),
+    V(0.1363,0.0398,-0.4940),
+    V(0.1363,-0.1198,-0.4940),
+    V(0.0000,0.0000,-0.5600),
+    V(0.2058,-0.0495,-0.6309),
+    V(0.2460,-0.1100,-0.8800),
+    V(0.0156,-0.0495,-0.7771),
+    V(0.1107,0.0555,-0.7040),
+    V(0.1107,-0.1041,-0.7040),
+}
+local sprayFaces={
+    {4,1,5},
+    {1,4,6},
+    {1,2,5},
+    {2,1,6},
+    {2,3,5},
+    {3,2,6},
+    {3,4,5},
+    {4,3,6},
+    {10,7,11},
+    {7,10,12},
+    {7,8,11},
+    {8,7,12},
+    {8,9,11},
+    {9,8,12},
+    {9,10,11},
+    {10,9,12},
+    {16,13,17},
+    {13,16,18},
+    {13,14,17},
+    {14,13,18},
+    {14,15,17},
+    {15,14,18},
+    {15,16,17},
+    {16,15,18},
+    {22,19,23},
+    {19,22,24},
+    {19,20,23},
+    {20,19,24},
+    {20,21,23},
+    {21,20,24},
+    {21,22,23},
+    {22,21,24},
+    {28,25,29},
+    {25,28,30},
+    {25,26,29},
+    {26,25,30},
+    {26,27,29},
+    {27,26,30},
+    {27,28,29},
+    {28,27,30},
+    {34,31,35},
+    {31,34,36},
+    {31,32,35},
+    {32,31,36},
+    {32,33,35},
+    {33,32,36},
+    {33,34,35},
+    {34,33,36},
+    {40,37,41},
+    {37,40,42},
+    {37,38,41},
+    {38,37,42},
+    {38,39,41},
+    {39,38,42},
+    {39,40,41},
+    {40,39,42},
+}
+-- Baked cedar end
+local function canopy(mesh)
+    local id={}
+    local mobile=game:GetService("UserInputService").TouchEnabled
+    for tier=0,8 do
+        local color=mesh:AddColor(Color3.fromRGB(26+tier*3,61+tier*4,48+tier*3),1)
+        local count=(mobile and 5 or 7)-math.floor(tier/2)
+        for k=1,count do
+            local a=tier*2.4+k*6.283/count
+            local length=(9.3-tier*.91)*(1+.13*math.sin(a*13))
+            local frame=C(0,6+tier*2.61+.43*math.sin(k*7),0)*CFrame.Angles(0,a,.09*math.cos(a))
+            for i=1,(mobile and 18 or #sprayVertices) do
+                local v=sprayVertices[i]
+                id[i]=mesh:AddVertex(frame*V(v.X*length,v.Y*(length+3),v.Z*length))
+            end
+            for index=1,(mobile and 24 or #sprayFaces) do
+                local face=sprayFaces[index]
+                local f=mesh:AddTriangle(id[face[1]],id[face[2]],id[face[3]])
+                mesh:SetFaceColors(f,{color,color,color})
+            end
+        end
+    end
+    local center=mesh:GetCenter()
+    for _,i in ipairs(mesh:GetVertices()) do mesh:SetPosition(i,mesh:GetPosition(i)-center) end
+    local part=game:GetService("AssetService"):CreateMeshPartAsync(Content.fromObject(mesh),
+        {CollisionFidelity=Enum.CollisionFidelity.Box})
+    part.Anchored=true
+    part.CanCollide=false
+    part.CanQuery=false
+    part.CanTouch=false
+    part.Name="Himalayan cedar"
+    return part,center
+end
+local function forest()
+    local mesh=game:GetService("AssetService"):CreateEditableMesh()
+    if not mesh then return end
+    local ok,tree,offset=pcall(canopy,mesh)
+    if not ok then mesh:Destroy() return end
+    local active={}
+    local function hide(anchor)
+        if active[anchor] then
+            active[anchor]:Destroy()
+            active[anchor]=nil
+        end
+    end
+    local function update(anchor)
+        if not anchor:IsDescendantOf(workspace) then return end
+        local scale=anchor:GetAttribute("PineScale")
+        if not scale then return end
+        if not active[anchor] then
+            local clone=tree:Clone()
+            clone.Size=tree.Size*scale
+            clone.CFrame=anchor.CFrame*C(offset*scale)
+            clone.Parent=workspace
+            active[anchor]=clone
+        end
+        for _,piece in ipairs(anchor:GetChildren()) do
+            if piece:IsA("BasePart") then piece.LocalTransparencyModifier=1 end
+        end
+    end
+    tags:GetInstanceRemovedSignal("YatraCedar"):Connect(hide)
+    tags:GetInstanceAddedSignal("YatraCedar"):Connect(update)
+    for _,anchor in ipairs(tags:GetTagged("YatraCedar")) do update(anchor) end
+    workspace.DescendantAdded:Connect(function(p)
+        if active[p.Parent] and p:IsA("BasePart") then p.LocalTransparencyModifier=1 end
+    end)
+end
+task.spawn(function() pcall(forest) end)
+
+local windTime=0
+game:GetService("RunService").Heartbeat:Connect(function(dt)
+    windTime=windTime+dt
+    if windTime<.09 or not workspace.CurrentCamera then return end
+    windTime=0
+    for _,p in ipairs(tags:GetTagged("YatraPennant")) do
+        if (workspace.CurrentCamera.CFrame.Position-p.Position).Magnitude<130 then
+            local base=p:GetAttribute("Pole")
+            if base then
+                local t=time()*5+base.Z
+                p.CFrame=C(base)*CFrame.Angles(0,.23*math.sin(t),-.14+.08*math.cos(2*t))*C(1.31,0,0)
+            end
+        end
+    end
+end)

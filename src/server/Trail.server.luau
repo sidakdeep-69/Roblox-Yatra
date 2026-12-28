@@ -237,6 +237,12 @@ local function cedar(pos,scale)
     local f=C(pos)*rot(0,rand(0,6),rand(-.055,.055))
     local trunk=block("Deodar",V(24,1.35,1.35)*scale,f*C(0,11*scale,0)*rot(0,0,math.pi/2),rgb(79,57,43),M.Wood)
     trunk.Shape=Enum.PartType.Cylinder
+    local carrier=block("Cedar canopy",V(.2,.2,.2),f,rgb(55,90,58))
+    carrier.Transparency=1
+    carrier.CanCollide=false
+    carrier.CanTouch=false
+    carrier.CanQuery=false
+    carrier:SetAttribute("PineScale",scale*.81)
     local tint=rand(-9,10)
     for level=0,5 do
         local length=(9-level*1.32)*scale
@@ -252,9 +258,10 @@ local function cedar(pos,scale)
             branch.Size=V(r*.8,scale*3.7,r)
             branch.CFrame=f*rot(0,j*6.283/count+level*1.7+rand(-.12,.12),0)
                 *C(0,(6+level*3.4+rand(-.52,.52))*scale,-r*.42)*rot(-.22,0,rand(-.16,.16))
-            branch.Parent=map
+            branch.Parent=carrier
         end
     end
+    game:GetService("CollectionService"):AddTag(carrier,"YatraCedar")
 end
 local function path()
     for i=1,N do

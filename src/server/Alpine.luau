@@ -29,7 +29,9 @@ return function(map,base,station)
     end
     local function flag(a,tint)
         p("Bamboo wand",a+V(0,1,0),V(.19,8,.19),M.Wood,coal)
-        p("Wind marker",a+V(1.31,4.3,0),V(2.62,1.17,.09),M.Fabric,tint,false,R(0,.18,-.16))
+        local flagPart=p("Wind marker",a+V(1.31,4.3,0),V(2.62,1.17,.09),M.Fabric,tint,false,R(0,.18,-.16))
+        flagPart:SetAttribute("Pole",a+V(0,4.3,0))
+        game:GetService("CollectionService"):AddTag(flagPart,"YatraPennant")
     end
     local function tent(a,tint)
         local rise,run=5.5,4.75
@@ -41,6 +43,14 @@ return function(map,base,station)
             for _,x in ipairs({-6,6}) do
                 line(a+V(x,5.5,0),a+V(x,0,side*4.75),.21,coal)
             end
+        end
+        for side=-1,1,2 do
+            local foot=a+V(0,.14,side*4.75)
+            line(foot-V(6,0,0),foot+V(6,0,0),.25,coal)
+            for _,x in ipairs({-3.6,3.6}) do
+                line(a+V(x,5.55,0),foot+V(x,0,0),.105,steel)
+            end
+            line(a+V(6,3.15,0),a+V(6,.12,side*1.48),.14,coal)
         end
         p("Inner tent",a+V(0,1.6,0),V(11.8,3.2,3.7),M.Fabric,coal)
         p("Vent",a+V(5.94,1.46,0),V(.12,2.88,2.45),M.Fabric,rgb(255,201,103))
@@ -185,12 +195,22 @@ return function(map,base,station)
         p("Spare cylinder",bivvy+V(j,1.53,4),V(3,.93,.93),M.Metal,steel,false,R(0,0,1.57)).Shape=Enum.PartType.Cylinder
     end
     station(bivvy+V(2,2,4),"DomeRest","Windbreak • Free","Rest and refill",8)
+    -- Broken bands of moraine mark the shallow side of the lake.
+    for i=1,64 do
+        local theta=i*2.4
+        local d,n=2270+240*math.cos(theta),409+158*math.sin(theta)
+        local y,water=D.surface(d,n,0)
+        if not water and y>818 and y<832 and n>266 and math.abs(n-select(2,D.sample(d)))>32 then
+            p("Lakeshore shale",base+V(-d,y-.8,-n),V(6+i%9,3+i%4,4+i%7),
+                M.Slate,rgb(85,102,118),false,R(.13,theta,.16)).Shape=Enum.PartType.Ball
+        end
+    end
     for i=1,36 do
         local theta=i*2.4
         local d,n=2270+202*math.cos(theta),409+126*math.sin(theta)
         local _,w=D.surface(d,n,0)
         if w then
-            p("Drift ice",base+V(-d,w,-n),V(6+i%13,2+i%4,4+i%9),M.Ice,rgb(174,214,231),false,R(.15,theta,.08)).Shape=Enum.PartType.Ball
+            p("Drift ice",base+V(-d,w,-n),V(5+i%13,1+i%2,3+i%9),M.Ice,rgb(174,214,231),false,R(.15,theta,.08)).Shape=Enum.PartType.Ball
         end
     end
 end
