@@ -28,6 +28,7 @@ return function(char,s)
         return part
     end
     local mountain=s.lake==1
+    local polar=mountain and (s.lakeStage or 1)>=4
     local suit=({rgb(245,179,28),rgb(191,43,35),rgb(31,35,44),rgb(46,146,96),rgb(51,113,204),rgb(225,235,241)})[s.style or s.suit or 1]
     local ochre=(mountain or (s.style or 1)>1) and suit or rgb(221,128,43)
     local dark=rgb(33,62,65)
@@ -47,6 +48,14 @@ return function(char,s)
     if mountain then
         local steel=rgb(158,176,188)
         local strap=rgb(33,39,46)
+        -- Coil and hardware sit behind the pouch, clear of the shoulder joints.
+        local rope=rgb(238,116,48)
+        for j=0,9 do
+            local angle=j*math.pi/5
+            attach(torso,pack*C(.38*math.cos(angle),.19+.46*math.sin(angle),.76)*R(0,0,angle),
+                V(.14,.33,.12),rope)
+        end
+        attach(torso,C(0,-torso.Size.Y*.39,-torso.Size.Z*.5-.27),V(.37,.24,.11),steel,M.Metal)
         for j=0,3 do
             attach(torso,C(0,torso.Size.Y*(j/4-.375),0),V(torso.Size.X+.32,torso.Size.Y*.29,torso.Size.Z+.35),suit)
         end
@@ -61,19 +70,50 @@ return function(char,s)
                     attach(arm,C(0,j*arm.Size.Y*.31,0),V(arm.Size.X+.26,arm.Size.Y*.34,arm.Size.Z+.26),suit)
                 end
             end
+            local glove=char:FindFirstChild(side.."Hand") or arm
+            if glove then
+                local r6=glove==arm
+                attach(glove,C(0,r6 and -.38*glove.Size.Y or 0,0),
+                    V(glove.Size.X+.16,r6 and .57 or glove.Size.Y+.15,glove.Size.Z+.18),strap)
+            end
+            local thigh=char:FindFirstChild(side.."UpperLeg") or char:FindFirstChild(side.." Leg")
+            if thigh then
+                attach(thigh,C(0,0,0),thigh.Size+V(.16,.04,.14),polar and suit or dark)
+                attach(thigh,C(0,.12*thigh.Size.Y,0),V(thigh.Size.X+.21,.14,thigh.Size.Z+.23),strap)
+            end
+            for _,joint in ipairs({"LowerArm","LowerLeg"}) do
+                local limb=char:FindFirstChild(side..joint)
+                if limb then attach(limb,C(),limb.Size+V(.15,.04,.15),joint=="LowerArm" and suit or dark) end
+            end
+            local clip=pack*C(sign*.99,-.44,.32)*R(0,0,sign*.31)
+            for _,k in ipairs({-1,1}) do
+                attach(torso,clip*C(k*.11,0,0),V(.06,.35,.06),steel,M.Metal)
+                attach(torso,clip*C(0,k*.17,0),V(.26,.06,.06),rope,M.Metal)
+            end
             if boot then
+                attach(boot,C(0,-boot.Size.Y*.5+.26,-.06),V(boot.Size.X+.15,.51,boot.Size.Z+.29),strap)
                 attach(boot,C(0,-boot.Size.Y*.5,0),V(boot.Size.X+.12,.16,boot.Size.Z+.24),steel,M.Metal)
                 for j=-1,1 do
                     attach(boot,C(.32*j*boot.Size.X,-boot.Size.Y*.5,-boot.Size.Z*.47),V(.12,.24,.38),strap,M.Metal)
                 end
             end
             attach(torso,C(sign*torso.Size.X*.32,0,-torso.Size.Z*.5-.18)*R(0,0,sign*.19),V(.21,torso.Size.Y,.13),strap)
-            attach(torso,pack*C(sign*.64,0,.7)*R(0,0,1.57),V(2,.51,.51),steel,M.Metal).Shape=Enum.PartType.Cylinder
+            if polar then
+                attach(torso,pack*C(sign*.66,0,.71)*R(0,0,1.57),V(2,.51,.51),steel,M.Metal).Shape=Enum.PartType.Cylinder
+                attach(torso,pack*C(sign*.66,.94,.71),V(.32,.3,.31),rope,M.Metal)
+            end
         end
         local head=char:FindFirstChild("Head")
         if head then
-            attach(head,C(0,.39,0),V(1.65,.93,1.65),suit).Shape=Enum.PartType.Ball
-            attach(head,C(0,.29,-.77),V(.5,.3,.21),steel,M.Metal)
+            local w,h,z=head.Size.X,head.Size.Y,head.Size.Z
+            attach(head,C(0,.08,.13),V(w+.47,h+.65,z+.57),suit).Shape=Enum.PartType.Ball
+            attach(head,C(0,-h*.16,-.13),V(w*.96,h*.87,z+.27),strap).Shape=Enum.PartType.Ball
+            attach(head,C(0,h*.13,-z*.5-.23),V(w*.87,h*.42,.26),strap)
+            for _,sign in ipairs({-1,1}) do
+                attach(head,C(sign*w*.192,h*.13,-z*.5-.38)*R(0,-sign*.09,0),
+                    V(w*.38,h*.31,.12),rgb(64,146,181),M.Metal)
+            end
+            if polar then attach(head,C(0,-.28,-z*.5-.31),V(.45,.4,.32),steel,M.Metal) end
         end
         if hand then
             local grip=C(0,hand.Name=="Right Arm" and -hand.Size.Y*.38 or 0,-hand.Size.Z*.22)*R(-.19,0,0)

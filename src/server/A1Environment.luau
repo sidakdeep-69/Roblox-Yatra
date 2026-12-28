@@ -222,6 +222,8 @@ function A1.new(ctx)
         trunk(at(0,-1,0),at(.14,14,0),1.20*s,bark)
         trunk(at(.14,14,0),at(.10,28,0),.62*s,bark)
         local hue=rand(-7,8)
+        carrier:SetAttribute("Spread",.91+.19*math.sin(p.Z*.41))
+        carrier:SetAttribute("Needles",rgb(229+hue*3,243+hue,222-hue*2))
         for level=0,6 do
             local reach=(8.7-level*1.13)*s
             local count=detail and (level<4 and 4 or 3) or (level<4 and 3 or 2)

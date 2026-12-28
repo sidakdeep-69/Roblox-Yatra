@@ -239,12 +239,14 @@ local function canopy(mesh)
         local color=mesh:AddColor(Color3.fromRGB(26+tier*3,61+tier*4,48+tier*3),1)
         local count=(mobile and 5 or 7)-math.floor(tier/2)
         for k=1,count do
-            local a=tier*2.4+k*6.283/count
-            local length=(9.3-tier*.91)*(1+.13*math.sin(a*13))
-            local frame=C(0,6+tier*2.61+.43*math.sin(k*7),0)*CFrame.Angles(0,a,.09*math.cos(a))
+            local a=tier*2.4+k*6.283/count+.17*math.sin(k*19+tier)
+            -- Sweeping lower boughs and upturned leaders share a single template.
+            local length=(9.8-tier*.96)*(1+.19*math.sin(a*13))
+            local pitch=(tier-4)*.078+.11*math.sin(a*7)
+            local frame=C(0,6+tier*2.61+.43*math.sin(k*7),0)*CFrame.Angles(0,a,0)*CFrame.Angles(pitch,0,.18*math.cos(a))
             for i=1,(mobile and 18 or #sprayVertices) do
                 local v=sprayVertices[i]
-                id[i]=mesh:AddVertex(frame*V(v.X*length,v.Y*(length+3),v.Z*length))
+                id[i]=mesh:AddVertex(frame*V(v.X*length*1.13,v.Y*(length+3)+v.Z*v.Z*length*.16,v.Z*length))
             end
             for index=1,(mobile and 24 or #sprayFaces) do
                 local face=sprayFaces[index]
@@ -282,8 +284,10 @@ local function forest()
         if not scale then return end
         if not active[anchor] then
             local clone=tree:Clone()
-            clone.Size=tree.Size*scale
-            clone.CFrame=anchor.CFrame*C(offset*scale)
+            local spread=anchor:GetAttribute("Spread") or 1
+            clone.Color=anchor:GetAttribute("Needles") or tree.Color
+            clone.Size=tree.Size*scale*V(spread,1,spread)
+            clone.CFrame=anchor.CFrame*C(offset*scale*V(spread,1,spread))
             clone.Parent=workspace
             active[anchor]=clone
         end

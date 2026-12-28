@@ -1,0 +1,13 @@
+-- Studio Command Bar, Edit mode only. Run on a fresh Save As copy.
+assert(game:GetService("RunService"):IsStudio() and not game:GetService("RunService"):IsRunning(),"Stop Play first")
+assert(not workspace:GetAttribute("YatraManualTerrain") and not workspace:GetAttribute("YatraBaked"),"Use an unbaked copy")
+local temporary=Instance.new("Folder")
+local ok,reason=pcall(function()
+    local _,_,build,status=require(game.ServerScriptService.Relief)(temporary,workspace.Terrain,144,{})
+    build()
+    assert(status.built>=5600 and status.summitReady)
+end)
+temporary:Destroy()
+assert(ok,tostring(reason))
+workspace:SetAttribute("YatraBaked","C5.5")
+print("C5.5 bake complete. Save this copy and press Play.")
