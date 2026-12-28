@@ -64,7 +64,7 @@ function A1.new(ctx)
         {146,46},{154,46},{162,96},{166,90},{176,93},{188,100},{201,109},{213,113}}
     local function widthAt(x,z,u)
         local width=22+4*math.sin(u*1.37)+4.8*n(x/36,z/46,.26)+2.4*n(x/13,z/17,.83)
-        return width+10*smooth((55-math.abs(z-fallZ))/44)
+        return width+3.8*n(x/29,z/58,4.19)+10*smooth((55-math.abs(z-fallZ))/44)
             +10*math.sin(math.pi*math.clamp((u-24)/6,0,1))^2
     end
     local function channelFloor(x)
@@ -113,10 +113,10 @@ function A1.new(ctx)
         local high=111+math.max(0,far-125)*(.36+.44*ridge+.18*rib)
             +smooth(crest)*(114+65*n(z/184,x/290,3))+rough*.43
         -- Two side valleys break the continuous cliff behind the river.
-        local fork=math.min(math.abs(z+271+(x-225)*.49),math.abs(z+721-(x-210)*.38))
-        local saddle=smooth((x-160)/146)*smooth((155-fork)/137)
+        local fork=math.min(math.abs(z+271+(x-225)*.49),math.abs(z+721-(x-210)*.38),math.abs(z+108-(x-200)*.27))
+        local saddle=smooth((x-160)/146)*smooth((173-fork)/145)
         local blend=smooth((d-145)/156)
-        h=h+(high-h)*blend-saddle*math.min(126,math.max(0,h-water)*.56)
+        h=h+(high-h)*blend-saddle*math.min(235,math.max(0,high-water)*.67)
         -- Round over the gravel shelf into a submerged, uneven riverbed.
         local shore=water-8+math.max(0,bank+4)*1.03-6*smooth(-bank/16)+rough*.11
         h=h+(shore-h)*smooth((25-bank)/24)
@@ -161,6 +161,7 @@ function A1.new(ctx)
     -- Individual stone slabs with an overlapping load-bearing foundation.
     -- A continuous handrail follows the drop-off, except at rest landings.
     function first.trail(i,a,b,rise)
+        if i<=2 then return end -- The bazaar owns the first 72 studs.
         local axis=V(b.X-a.X,0,b.Z-a.Z)
         local length=axis.Magnitude
         local yaw=CFrame.lookAt(Vector3.zero,axis)
@@ -170,7 +171,7 @@ function A1.new(ctx)
         for j=1,steps do
             local p=a:Lerp(b,(j-.5)/steps)
             local f=C(p)*yaw
-            local depth=length/steps+(rise==0 and 0 or .35)
+            local depth=length/steps
             local overlap=(i<=2 or rise==0) and 0 or ((j==1 or j==steps) and 5 or 0)
             part("Trail foundation",V(15.4,6.1,depth+overlap),f*C(0,-3.19,0),stone,M.Cobblestone,true)
             local cut=rand(-1.6,1.6)
@@ -179,8 +180,8 @@ function A1.new(ctx)
                 local w=left and 7.6+cut or 7.6-cut
                 local x=left and (-7.62+w/2) or (7.62-w/2)
                 local tone=rng:NextInteger(102,139)
-                part("Split slate paver",V(w-.10,.28,depth-.07+overlap*.55),
-                    f*C(x,-.09+.018*(i%2),0),rgb(tone+8,tone+5,tone),M.Slate,true)
+                part("Split slate paver",V(w-.10,.28,depth-.08),
+                    f*C(x,-.08+.065*(i%2),0),rgb(tone+8,tone+5,tone),M.Slate,true)
             end
             if i>2 and i<23 and i~=12 and i~=13 then
                 part("Uphill dry stone base",V(1.5,2.3,depth+.2),f*C(-7.8,-.10,0),rgb(102,108,105),M.Cobblestone,true)
@@ -200,7 +201,7 @@ function A1.new(ctx)
                     end
                     return (C(p)*yaw*C(8.1,y,0)).Position
                 end
-                for j=0,3 do
+                for j=0,2 do
                     local f=C(edge(a,1.83):Lerp(edge(b,1.83),j/3))
                     part("Rail post",V(.32,3.2,.32),f,iron,M.Metal,true)
                     part("Rail footing",V(.70,.35,.70),C(edge(a,.50):Lerp(edge(b,.50),j/3)),stone,M.Cobblestone,true)
@@ -315,8 +316,8 @@ function A1.new(ctx)
     end
     function first.scenery(surface)
         if workspace:GetAttribute("YatraManualTerrain")~=true then
-        terrain.WaterColor=rgb(66,126,131)
-        terrain.WaterTransparency=.4
+        terrain.WaterColor=rgb(43,107,119)
+        terrain.WaterTransparency=.33
         terrain.WaterReflectance=.12
         terrain.WaterWaveSize=.17
         terrain.WaterWaveSpeed=12
@@ -525,24 +526,29 @@ function A1.new(ctx)
         end
         local function point(x,y,z) return V(x,fallY+y,spineZ(x)+z) end
         local tiers={
-            {point(165,96.6,0),point(149,53.8,0),11},
-            {point(145,54.6,0),point(130,21.9,0),15},
-            {point(125,22.6,0),point(109,-.65,0),18}
+            {point(163,98,0),point(142,53,1),11},
+            {point(143,56,1),point(122,21,-1),15},
+            {point(123,24,-1),point(105,-.65,0),18}
         }
         local prior=point(183,99,1)
         for i,tier in ipairs(tiers) do
             local lip,pool,w=table.unpack(tier)
+            if i==1 then
             ribbon(pivot,prior,lip,w*.85,w,.18,rgb(94,157,162),0)
             ribbon(pivot,prior+V(0,.34,0),lip+V(0,.34,0),w*.98,w,.12,rgb(188,221,220),0,1.25)
+            end
+            -- Foam overlaps the next lip, avoiding daylight between tiers.
+            ribbon(pivot,lip+V(.6,.6,0),pool-V(.4,0,0),w*.84,w*1.32,.38,rgb(155,208,215),7,1.7)
+            plume(pool+V(-1,2,0),w*1.3,5,12,1.8,V(-7,-6,0))
             -- Off-centre divides change the width, throw and landing of each jet.
             for lane=-2,2 do
                 local offset=(lane+rand(-.14,.14))*w/5
                 local split=(i==2 and lane>0) and 2.5 or 0
                 local line=lip+V(rand(-.7,.3),rand(-.2,.4),offset)
                 local endP=pool+V(rand(-1.1,1),0,offset*1.22+split+rand(-1,1))
-                local arc=rand(6.4,8.2)
+                local arc=rand(7.5,11.5)
                 local width=w*rand(.2,.28)
-                ribbon(pivot,line,endP,width,width*1.44,rand(.16,.33),
+                ribbon(pivot,line,endP,width,width*1.44,rand(.4,.58),
                     lane%2==0 and rgb(121,180,185) or rgb(167,209,215),arc)
                 local shift=V(-.5,.2,rand(-1,1))
                 ribbon(pivot,line+shift,endP+shift,width*.86,width*1.86,.09,
@@ -559,7 +565,6 @@ function A1.new(ctx)
                     if j%2==1 then flake.Shape=Enum.PartType.Ball end
                 end
             end
-            prior=pool+V(0,1.1,0)
         end
         for j=1,8 do
             local a=V(109,fallY+.54,fallZ+rand(-10,9))

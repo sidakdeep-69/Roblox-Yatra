@@ -70,7 +70,7 @@ function Village.build(ctx)
         Market.dress(f,kind,k,part,sign)
         local tint,roof=walls[k],roofs[k]
         local function b(...) return box(f,...) end
-        b("Terraced foundation",0,-5,0,26,10,18,slate,M.Cobblestone,true)
+        b("Terraced foundation",0,-5.28,0,26,10,18,slate,M.Cobblestone,true)
         b("Plank floor",0,.05,0,26,.18,18,timber,M.WoodPlanks,true)
         b("Chimney",7,9*floors+2,4,2,7,2,slate,M.Brick)
         b("Flue cap",7,9*floors+5.6,4,2.55,.38,2.55,timber,M.Metal)
@@ -127,11 +127,11 @@ function Village.build(ctx)
         end
     end
     -- Cover the seams between shop aprons, including the back of spawn.
-    box(C(points[0]),"Bazaar paving",0,-3.22,-36,71,5.82,102,slate,M.Cobblestone,true)
+    box(C(points[0]),"Bazaar paving",0,-3,-36,71,6,102,slate,M.Cobblestone,true)
     box(C(points[23]),"Forest plaza",0,-3.05,-15,68,5.82,62,slate,M.Cobblestone,true)
     for _,side in ipairs({-1,1}) do
         for k=0,8 do
-            box(C(points[0]),"Stone drain",side*8.4,.004,10-k*10,1.26,.14,9.84,roofs[3],M.Slate)
+            box(C(points[0]),"Stone drain",side*8.4,.045,10-k*10,1.26,.14,9.84,roofs[3],M.Slate)
         end
     end
     local shops={
@@ -144,7 +144,8 @@ function Village.build(ctx)
         local a=points[math.floor((j-1)/2)]
         local f=C(a+V(side*26,0,0))*R(0,side*math.pi/2,0)
         lodge(f,table.unpack(row))
-        box(f,"Apron",0,-1,-14.1,25,2,9.8,slate,M.Slate,true)
+        -- One continuous market floor. Only the recessed doorway has a sill.
+        box(f,"Door sill",0,.085,-9.38,5.6,.17,.72,timber,M.WoodPlanks,true)
     end
     -- Wires between real fascia anchors and a string of warm bulbs.
     for row=0,2 do

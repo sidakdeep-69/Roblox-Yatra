@@ -129,8 +129,11 @@ local function surface(x,z)
     local rise=math.max(0,flank+58*warp)
     local lift=math.min(1,t/84)*(rise*.97+62*warp-53*ledge+rough)
     local vista=math.max(0,1-math.abs(u-56)/17,1-math.abs(u-88)/16,1-math.abs(u-116)/11)
-    local openingFactor=vista*math.clamp((d-50)/95,0,1)*(dx>0 and 1 or .28)
-    local h=base+lift*(1-.93*openingFactor)-openingFactor*(32+rough)
+    local pass=math.max(0,1-math.abs(u-69)/12,1-math.abs(u-103)/15)
+    local openingFactor=math.clamp((d-50)/95,0,1)*(dx>0 and vista or math.max(.28*vista,.83*pass))
+    local h=base+lift*(1-.94*openingFactor)-openingFactor*(42+rough)
+    local folds=math.abs(n((x+z*.35)/68,z/146,3.5))
+    h=h+math.clamp((d-130)/145,0,1)*(47*n(x/120,z/218,3.69)-31*folds)
     local water
     -- The high river crosses broad windows in the east wall. Keep its banks
     -- well away from camping shelves and switchbacks. Both ends taper to rock.
@@ -228,7 +231,7 @@ local function valley()
         end
         built=-64*x-16
     end
-    print("[Yatra C5.1] Kedar Dome ready",count)
+    print("[Yatra C5.4] Kedar Dome ready",count)
 end
 local function cedar(pos,scale)
     local f=C(pos)*rot(0,rand(0,6),rand(-.055,.055))
@@ -299,9 +302,14 @@ local function path()
                 local width=rand(13,15)
                 local depth=len/steps+((j==1 or j==steps) and 2.3 or 0)
                 if rises[i]==0 then depth=len/steps end
+                if i==N then
+                    local trim=math.clamp(points[N].Z+14-p.Z+depth*.5,0,depth)
+                    depth=depth-trim
+                    f=f*C(0,0,trim*.5)
+                end
                 local snow=high and i%24>2 and i%24<22 and (i+j)%7~=0
-                block("Flagstone",V(width,7,depth),f*C(0,-3.5-(i%2)*.025,0),
-                    snow and rgb(tone+71,tone+79,tone+84) or rgb(tone+9,tone+4,tone-4),snow and M.Snow or M.Slate)
+                if depth>0 then block("Flagstone",V(width,7,depth),f*C(0,-3.5+(i%2)*.075,0),
+                    snow and rgb(tone+71,tone+79,tone+84) or rgb(tone+9,tone+4,tone-4),snow and M.Snow or M.Slate) end
                 if not scenic and i<=N-3 and i%12~=0 and i%12~=1 then
                     local wall=i%7<4 and i<110
                     local s=wall and -1 or 1
@@ -337,7 +345,7 @@ local function path()
 end
 path()
 for _,i in ipairs({47,48,119,120}) do
-    block("Village terrace",V(33,8,36),C(points[i]-V(0,4.34,0)),stone,M.Cobblestone)
+    block("Village terrace",V(33,8,35.98),C(points[i]-V(0,4.34,0)),stone,M.Cobblestone)
     for _,s in ipairs({-1,1}) do
         house(points[i]+V(s*24,0,0),s,s==1 and rgb(37,91,95) or rgb(142,57,41))
     end
@@ -435,7 +443,7 @@ kit.Name="YatraBag"
 kit.Parent=game:GetService("ReplicatedStorage")
 local commerce=require(script.Parent:WaitForChild("Commerce")).new(kit)
 local states={}
-print("[Yatra C5.1] Gaurikund and expedition systems ready")
+print("[Yatra C5.4] Gaurikund and expedition systems ready")
 local function reset(p,char)
     if not char then return end
     local root=char:WaitForChild("HumanoidRootPart",10)
