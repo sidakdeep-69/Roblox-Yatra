@@ -52,6 +52,7 @@ function D.exposure(d,clock)
     if d<280 or d>4920 or math.abs(d-1535)<76 or math.abs(d-4400)<25 then return end
     for _,camp in ipairs(D.camps) do if math.abs(d-camp)<34 then return end end
     for _,wall in ipairs(D.walls) do if d>wall[1]-30 and d<wall[2]+30 then return end end
+    for _,v in ipairs(D.faults) do if math.abs(d-v[1])<v[2]+36 then return end end
     local t=clock%39
     if t>=30 and t<36 then return "warn",math.ceil(36-t) end
     if t>=36 then return "gust",math.floor(clock/39)%2==0 and 1 or -1 end
@@ -61,31 +62,17 @@ end
 local function bump(t)
     return math.max(0,1-t*t)^2
 end
--- Elevation control points in the local survey frame. Cubic transitions
--- keep the broad top of the west massif distinct from the fractured south spur.
-local westProfile={{-180,1860},{22,2040},{122,2138},{260,2114},{385,1935},
-    {516,2030},{651,2225},{715,2238},{884,2084},{1100,1880}}
-local spurProfile={{3830,1720},{4220,1950},{4425,2090},{4615,2120},
-    {4800,1990},{4900,2050},{5130,2110},{5480,1830},{5700,1720}}
-local function profile(keys,x)
-    for i=2,#keys do
-        local a,b=keys[i-1],keys[i]
-        if x<=b[1] then return a[2]+(b[2]-a[2])*smooth((x-a[1])/(b[1]-a[1])) end
+-- Snow bridges retain firm central lanes. Coordinates are measured along the route.
+D.faults={{1220,11,13},{1370,10,10},{1762,13,9},{3270,15,9},{4660,14,8}}
+function D.warning(d,side)
+    for _,v in ipairs(D.faults) do
+        if math.abs(d-v[1])<v[2]+32 then
+            if math.abs(side)>v[3]-2 then return "Thin lip • Return to the red line",4 end
+            if d>4500 then return "Overhanging snow • Stay between the poles",5 end
+            if d>3000 then return "Bergschrund • Cross on the snow saddle",5 end
+            return "Icefall • Follow the poles through the cracks",6
+        end
     end
-    return keys[#keys][2]
-end
-local function range(d,n)
-    local warp=math.noise(d/197,n/272,.73)
-    local run=d-5370-52*math.sin(n/148)-22*warp
-    local channel=n+.38*run+19*warp
-    local gullies=math.abs(math.noise(channel/79,run/269,.8))
-    local wall=profile(westProfile,n)-(.95+.21*math.tanh(run/-63))*(math.sqrt(run*run+784)-28)
-    local shoulder=n>460 and n-878 or 40-n
-    local side=shoulder+55*math.sin(d/174)+32*warp
-    local rim=profile(spurProfile,d+(n>460 and 0 or 205))-math.sqrt(side*side+525)*.87
-    local floor=1784+27*warp
-    return math.max(wall,rim,floor)+math.max(0,70-math.abs(wall-rim))^2/280
-        +19*warp-44*gullies+10*math.noise(d/37,n/72,1.9)
 end
 function D.cover(d,n,axis,h,east,north,original,water)
     local m=Enum.Material
@@ -106,66 +93,36 @@ function D.surface(d,n,original)
     local edge=math.abs(side)
     local rough=noise(d/71,n/86,7)*14+noise(d/29,n/33,3)*4
     local upper=smooth((d-3870)/440)
-    local width=15+4*noise(d/113,1.4,3)-upper*8
-    local away=math.max(0,edge-width)
-    local crown=math.min(1,edge/15)*noise(d/28,n/42,5)*1.6
-    local trail=y+crown
-    local fall=math.max(0,d-5010)
-    -- Rock shoulders shed snow into gullies. Widen the foot of each wall
-    -- into a cirque instead of extruding its full height across the map.
-    local spine=trail-(away*(.69+.19*upper)+fall*1.06)*smooth((away+fall)/56)
-        +smooth(away/39)*rough
-    local blend=smooth((edge-23)/157)
-    local left=side>0 and 1 or -1
-    local bench=.5*(select(1,D.sample(d-115))+D.sample(d+115))
-    local bowl=bench-91+noise(d/263,n/246,1.66)*49
-    local crest=690+113*math.sin(d/388)+57*noise(d/255,n/362,.74)
-    local spur=bench+170+132*noise(d/375,n/381,5.7)-math.abs(n-crest)*.77
-    local eastern=bench+35+125*noise(d/302,n/362,1.2)-math.abs(n+32-75*math.sin(d/409))*.91
-    -- Scoured trough below the hanging ice, then moraine and tributary saddles.
-    local cross=n-512-68*math.sin(d/205)
-    local ice=bump((d-1500)/550)
-    local trough=ice*(68*bump(cross/155)-103*bump((cross-192)/108))
-    local divide=57*bump((d-2950)/515)-67*bump((d-3690)/308)
-    local distant=math.max(bowl,spur+divide,eastern)-trough+rough
-    if d>4250 then
-        local lip=bump((side-17)/17)*4-24*smooth((-side-17)/36)
-        spine=spine+lip*smooth((d-4250)/395)
-    end
-    if d>3950 then
-        local t=smooth((d-3950)/530)
-        distant=distant+(range(d,n)-distant)*t
-    end
-    local gap=math.max(edge,fall)
-    local saddle=spine-62*upper*smooth((gap-46)/116)
-    local route=saddle+(distant-saddle)*smooth((gap-111)/180)
-    if d<4310 then
-        local ordinary=trail+rough*smooth(away/51)+away*smooth(away/65)*(left>0 and .37 or -.68)
-        ordinary=ordinary+(distant-ordinary)*blend
-        route=ordinary+(route-ordinary)*upper
-    end
-    -- Anchor relief to the world, fading to the original footway and lake.
-    local mask=smooth((edge-22)/131)*smooth((d-450)/285)
-        *(1-smooth((d-5390)/190))*(1-smooth((math.abs(n-475)-478)/110))
-    local lakeGuard=1-smooth((d-1810)/160)*smooth((2730-d)/175)
-    local glacial=bump((d-1500)/487)
-    local sr=survey(d,n)
-    local rib=math.sin((d+.61*n+sr*.65)/31)
-    local hanging=glacial*(175*bump((n-770-32*rib)/169)
-        -114*bump((n-307)/122)+62*bump((n-100)/153))
-    local relief=math.clamp(sr,-65,78)*(1.98-.99*upper)
-    route=route+mask*lakeGuard*(relief+hanging)
-    -- Break the hanging lip along the ice flow. Three tributary fissures
-    -- terminate outside the protected trail and resume below the snow bridge.
-    if d>955 and d<2030 then
-        local ribs=d+.36*n+10*math.sin(n/42)+sr*.45
-        local fracture=math.abs(math.sin(ribs/17))^.42
-        local facet=math.abs(math.sin((n-.13*d)/28+.51*math.sin(d/41)))
-        local iceFace=glacial*smooth((side-24)/55)
-        route=route+iceFace*(43*fracture-38*facet+18*math.sin(ribs/44))
-        for _,fault in ipairs({1260,1731,1858}) do
-            local slit=d-fault-.26*(n-475)-6*math.sin(n/31)
-            route=route-55*bump(slit/13)*smooth((edge-19)/30)*bump((n-522)/264)
+    -- Register the surveyed slopes to the trail. Beyond the shoulder the
+    -- height field follows the sampled basin, independent of trail bends.
+    local reach=math.max(edge,d-5010)
+    local shoulder=smooth((reach-9)/69)
+    local crest=smooth((d-4110)/380)
+    local a=survey(d,n)
+    local b=survey(d+44,n-48)
+    local erosion=math.abs(a-b)
+    local bench=.5*(select(1,D.sample(d-98))+D.sample(d+98))
+    local stone=bench+2.65*a-.91*erosion+rough
+    local valley=stone+math.clamp((n-470)*.31,-118,136)
+    local high=1935+3.42*a-1.2*erosion+rough
+    high=math.clamp(high,1660,2310)
+    local ravine=math.abs(math.sin((d+.42*n+1.2*a)/49+.54*math.sin(n/58)+.64*math.sin(d/83)))
+    high=high+(12-42*ravine)*smooth((high-1660)/110)
+    local basin=valley+(high-valley)*crest
+    local ridge=y+rough*shoulder*.42-shoulder*math.min(285,reach*(.44+.62*upper))
+    local route=ridge+(basin-ridge)*smooth((reach-38)/178)
+    route=route+crest*shoulder*(18-37*ravine)*smooth((route-1660)/100)
+    local glacial=bump((d-1490)/498)
+    local fluting=math.sin((d+.63*n+a*.6)/28)
+    route=route+glacial*shoulder*(142*bump((n-763-23*fluting)/142)
+        -95*bump((n-302)/130)+22*fluting+19*math.abs(math.sin((n-d*.32)/21)))
+    for _,v in ipairs(D.faults) do
+        local offset=d-v[1]
+        if math.abs(offset)<130 then
+            local bend=math.clamp(side*.23,-62,62)+5*math.sin(side/19)
+            local slit=math.abs(offset-bend)
+            local lip=smooth((edge-v[3])/9)*smooth((182-edge)/82)
+            route=route-lip*(v[1]>3000 and 89 or 61)*smooth((v[2]+9-slit)/12)
         end
     end
     if d<110 then route=route-4*(1-smooth((d-75)/35)) end

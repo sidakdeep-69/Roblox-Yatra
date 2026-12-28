@@ -41,24 +41,14 @@ local function surface(x,z)
     base=base+math.min(slope,94)*(dx<0 and .71 or -.67)
     base=base-cut*118*math.clamp((185-d)/115,0,1)
     local t=math.max(0,d-90)
-    -- Broad rock ribs stay in world space. The old relief multiplied
-    -- short-wave noise by distance, growing into spikes at the map edge.
-    local flank=math.abs(x-12)-92
-    local warp=n(x/205,z/227,.52)
-    local ledge=math.abs(n((x+z*.38)/114,z/230,2.67))
-    local rise=math.max(0,flank+58*warp)
-    local lift=math.min(1,t/84)*(rise*.97+62*warp-53*ledge+rough)
+    local h=base
     local vista=math.max(0,1-math.abs(u-56)/17,1-math.abs(u-88)/16,1-math.abs(u-116)/11)
-    local pass=math.max(0,1-math.abs(u-69)/12,1-math.abs(u-103)/15)
-    local openingFactor=math.clamp((d-50)/95,0,1)*(dx>0 and vista or math.max(.28*vista,.83*pass))
-    local h=base+lift*(1-.94*openingFactor)-openingFactor*(42+rough)
-    local shelf=math.clamp((d-178)/205,0,1)*math.clamp((u-28)/10,0,1)
-    local divide=64*math.sin(z/348)+37*math.sin(z/169+.72)
-    h=h+shelf*(divide+34*warp-28*ledge)
-    local folds=math.abs(n((x+z*.35)/68,z/146,3.5))
-    h=h+math.clamp((d-130)/145,0,1)*(47*n(x/120,z/218,3.69)-31*folds)
-    local outside=math.clamp((d-98)/206,0,1)*math.clamp((u-32)/9,0,1)
-    if outside>0 then h=h+outside*outside*(3-2*outside)*Dome.survey(-z,x+412)*1.48 end
+    if t>0 then
+        local survey=Dome.survey(-z,x+412)
+        local high=math.max(0,t*(dx>0 and 1-.81*vista or .94)+survey*2.25+rough)
+        local weight=math.min(1,t/119)
+        h=h+high*weight*weight*(3-2*weight)
+    end
     local water
     -- The high river crosses broad windows in the east wall. Keep its banks
     -- well away from camping shelves and switchbacks. Both ends taper to rock.
@@ -183,7 +173,7 @@ local function valley()
             end
             status.summitReady=true
             status.landings[8]=true
-            print("[Yatra C7] Summit landing ready (s)",os.clock()-startTime)
+            print("[Yatra C-Massif] Summit landing ready (s)",os.clock()-startTime)
             for stage=1,7 do
                 local d=Dome.camps[stage]
                 local _,n=Dome.sample(d)
@@ -204,7 +194,7 @@ local function valley()
         status.built=-64*x-16
     end
     materials,occupancy={},{}
-    print("[Yatra C7] Kedar Dome ready",count,"seconds",os.clock()-startTime)
+    print("[Yatra C-Massif] Kedar Dome ready",count,"seconds",os.clock()-startTime)
 end
 return opening,surface,valley,status,rises,bends
 end
