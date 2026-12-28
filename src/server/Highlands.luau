@@ -133,6 +133,16 @@ return function(map,points,station)
         part("Shaded interior",q+V(0,4,5),V(18,6,.25),iron,M.Wood)
         part("Tin roof",q+V(0,8,2),V(23,.45,16),tint,M.Metal,true,R(.1,0,0))
         part("Counter",q+V(0,1.6,7),V(17,3.2,1.6),oak,M.Wood,true)
+        -- Dry stone footings, fluted roof seams and stacked fuel at the high bazaar.
+        for side=-1,1,2 do
+            part("Corner quoin",q+V(side*10,.86,5),V(1.4,2.8,1),slate,M.Cobblestone)
+            for tier=1,3 do
+                part("Split cedar",q+V(side*9,.38+tier*.61,6.3),V(2.55,.59,.68),oak,M.Wood,false,R(0,.1*tier,0)).Shape=Enum.PartType.Cylinder
+            end
+        end
+        for seam=-3,3 do
+            part("Standing seam",q+V(seam*3,8.25,2),V(.1,.17,16.1),iron,M.Metal,false,R(.1,0,0))
+        end
         for j=-5,5 do
             part("Scalloped valance",q+V(2*j,6.85,10),V(2,1.2,.28),j%2==0 and tint or snow,M.Fabric)
             if math.abs(j)>1 then

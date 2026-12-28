@@ -1,5 +1,6 @@
 -- Westward distance, local height, north offset. This is a fictional map.
-local D={}
+local survey=script and require(script.Parent:WaitForChild("Garhwal")) or dofile("src/server/Garhwal.luau")
+local D={survey=survey}
 D.nodes={
  {43,0,37},{110,0,37},{310,84,156},{480,130,310},{640,218,207},
  {870,327,389},{892,327,389},{1110,420,585},{1320,489,390},
@@ -143,6 +144,30 @@ function D.surface(d,n,original)
         ordinary=ordinary+(distant-ordinary)*blend
         route=ordinary+(route-ordinary)*upper
     end
+    -- Anchor relief to the world, fading to the original footway and lake.
+    local mask=smooth((edge-22)/131)*smooth((d-450)/285)
+        *(1-smooth((d-5390)/190))*(1-smooth((math.abs(n-475)-478)/110))
+    local lakeGuard=1-smooth((d-1810)/160)*smooth((2730-d)/175)
+    local glacial=bump((d-1500)/487)
+    local sr=survey(d,n)
+    local rib=math.sin((d+.61*n+sr*.65)/31)
+    local hanging=glacial*(175*bump((n-770-32*rib)/169)
+        -114*bump((n-307)/122)+62*bump((n-100)/153))
+    local relief=math.clamp(sr,-65,78)*(1.98-.99*upper)
+    route=route+mask*lakeGuard*(relief+hanging)
+    -- Break the hanging lip along the ice flow. Three tributary fissures
+    -- terminate outside the protected trail and resume below the snow bridge.
+    if d>955 and d<2030 then
+        local ribs=d+.36*n+10*math.sin(n/42)+sr*.45
+        local fracture=math.abs(math.sin(ribs/17))^.42
+        local facet=math.abs(math.sin((n-.13*d)/28+.51*math.sin(d/41)))
+        local iceFace=glacial*smooth((side-24)/55)
+        route=route+iceFace*(43*fracture-38*facet+18*math.sin(ribs/44))
+        for _,fault in ipairs({1260,1731,1858}) do
+            local slit=d-fault-.26*(n-475)-6*math.sin(n/31)
+            route=route-55*bump(slit/13)*smooth((edge-19)/30)*bump((n-522)/264)
+        end
+    end
     if d<110 then route=route-4*(1-smooth((d-75)/35)) end
     local t=smooth((d-60)/19)
     if d<425 then
@@ -195,7 +220,7 @@ function D.surface(d,n,original)
     end
     if d>=1516 and d<=1556 then
         local f=math.min(1,(d-1516)/7,(1556-d)/7)
-        h=h-68*f*smooth((92-edge)/30)
+        h=h-(78+12*math.sin(n/19))*f*smooth((127-edge)/48)
     end
     if d>1170 and d<1810 and edge>24 then
         local cut=math.abs(d-1332-.48*(n-490)+5*math.sin(n/24))

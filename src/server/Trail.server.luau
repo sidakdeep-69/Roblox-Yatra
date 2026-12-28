@@ -1,3 +1,7 @@
+if workspace:GetAttribute("YatraBaked") and workspace:GetAttribute("YatraBaked")~="C7" then
+    warn("[Yatra C7] Older terrain bake detected. Use the unbaked backup for C7.")
+    return
+end
 -- Yatra | short fictional test route. Generated once per server.
 local Climb=require(script.Parent:WaitForChild("Climb"))
 local Field=require(script.Parent:WaitForChild("Field"))
@@ -328,17 +332,17 @@ spawnPad.Duration=0
 local again=Instance.new("ProximityPrompt",finish)
 again.ActionText="Trek again"
 again.HoldDuration=1
-if workspace:GetAttribute("YatraManualTerrain")~=true and workspace:GetAttribute("YatraBaked")~="C5.6" then
+if workspace:GetAttribute("YatraManualTerrain")~=true and workspace:GetAttribute("YatraBaked")~="C7" then
     task.spawn(function()
         local ok,reason=pcall(valley)
         if not ok then
             status.failed=true
-            warn("[Yatra C5.6] Terrain generation failed",reason)
+            warn("[Yatra C7] Terrain generation failed",reason)
         end
     end)
 else
     status.built=6000
-    print("[Yatra C5.6] Prebuilt terrain. Voxel generation skipped.")
+    print("[Yatra C7] Prebuilt terrain. Voxel generation skipped.")
 end
 task.defer(opening.scenery,surface)
 local kit=Instance.new("RemoteEvent")
@@ -346,7 +350,7 @@ kit.Name="YatraBag"
 kit.Parent=game:GetService("ReplicatedStorage")
 local commerce=require(script.Parent:WaitForChild("Commerce")).new(kit)
 local states={}
-print("[Yatra C5.6] Gaurikund and expedition systems ready")
+print("[Yatra C7] Gaurikund and expedition systems ready")
 local function reset(p,char)
     if not char then return end
     local root=char:WaitForChild("HumanoidRootPart",10)

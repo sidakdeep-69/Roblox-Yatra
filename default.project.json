@@ -24,6 +24,7 @@
       "Outfit": {
         "$path": "src/server/Outfit.luau"
       },
+      "Garhwal": {"$path": "src/server/Garhwal.luau"},
       "Relief": {
         "$path": "src/server/Relief.luau"
       },

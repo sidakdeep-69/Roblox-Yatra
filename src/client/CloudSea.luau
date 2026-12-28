@@ -11,7 +11,7 @@ end
 
 -- One shared, two-sided watershed. Ends taper into valley floors.
 local function watershed(mesh,steps)
-    local heights={0,.28,.47,.45,.61,.89,.94,.81,.75,.58,.56,.65,.69,.44,.29,.16,0}
+    local heights={0.000,0.594,0.849,0.997,0.897,0.885,0.687,0.624,0.552,0.642,0.745,0.580,0.640,0.708,0.682,0.560,0.000}
     local colors={}
     for j,c in ipairs({{87,107,130},{124,145,165},{177,197,217},{229,239,249}}) do
         colors[j]=mesh:AddColor(rgb(table.unpack(c)),1)
@@ -58,8 +58,15 @@ local ranges={
     {-3920,-7800,2850,2.89,1.73},{-5480,-3480,2980,.41,1.6}
 }
 local function buildRanges(mobile)
+    local source=game:GetService("ReplicatedStorage"):FindFirstChild("C7Divides")
+    local baked={}
+    for i=1,3 do
+        local asset=source and source:FindFirstChild("Divide"..i,true)
+        if asset and asset:IsA("MeshPart") then baked[i]=asset end
+    end
     local mesh
     local ok,template=pcall(function()
+        if baked[1] and baked[2] and baked[3] then return end
         local service=game:GetService("AssetService")
         mesh=service:CreateEditableMesh()
         if not mesh then return end
@@ -74,13 +81,18 @@ local function buildRanges(mobile)
         template=nil
     end
     for i,r in ipairs(ranges) do
-        local p=template and template:Clone() or scenery(Instance.new("Part"))
-        if not template then p.Shape=Enum.PartType.Ball end
+        local variant=baked[(i-1)%3+1] or template
+        local p=scenery(variant and variant:Clone() or Instance.new("Part"))
+        if not variant then p.Shape=Enum.PartType.Ball end
+        if variant and variant~=template then
+            p.Material=Enum.Material.Snow
+            p.Reflectance=0
+        end
         p.Name="Garhwal divide "..i
         local height=855*r[5]
         p.Size=V(1790+110*math.sin(i),height,960)
-        p.Color=template and (i>17 and rgb(215,231,247) or rgb(252,252,255)) or rgb(161,184,205)
-        p.CFrame=C(r[1],r[3]-height/2,r[2])*CFrame.Angles(0,r[4],template and 0 or .14*math.sin(i))
+        p.Color=variant and (i>17 and rgb(215,231,247) or rgb(252,252,255)) or rgb(161,184,205)
+        p.CFrame=C(r[1],r[3]-height/2,r[2])*CFrame.Angles(0,r[4],variant and 0 or .14*math.sin(i))
         p.Parent=workspace
     end
     if template then template:Destroy() end
