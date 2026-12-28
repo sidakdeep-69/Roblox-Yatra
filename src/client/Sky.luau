@@ -25,8 +25,10 @@ return function(player)
         drops[j]={p,rng:NextNumber(-23,23),rng:NextNumber(0,38),rng:NextNumber(-23,23),rng:NextNumber(.7,1.25)}
     end
     local snow,active,wind,last
+    local limit,high=0,false
     local atmosphere
     local function refresh()
+        high=(player:GetAttribute("Altitude") or 0)>=5050
         local sky=player:GetAttribute("Weather") or "Clear"
         local night=player:GetAttribute("Night")==true
         local row=palette[sky] or palette.Clear
@@ -43,10 +45,10 @@ return function(player)
             if mist then mist.Parent=lighting end
         end
         if mist then
-            tween:Create(mist,TweenInfo.new(2.7),{Density=row[1],Haze=row[2],
-                Color=night and rgb(156,181,222) or rgb(204,221,232)}):Play()
+            tween:Create(mist,TweenInfo.new(2.7),{Density=row[1]-(high and .054 or 0),Haze=row[2]*(high and .77 or 1),
+                Color=night and rgb(156,181,222) or (high and rgb(178,205,230) or rgb(204,221,232))}):Play()
         end
-        lighting.ClockTime=night and 21.3 or 7.4
+        tween:Create(lighting,TweenInfo.new(5),{ClockTime=night and 21.3 or (high and 8.7 or 7.4)}):Play()
         tween:Create(lighting,TweenInfo.new(1.4),{Brightness=night and .9 or row[3],
             Ambient=night and rgb(53,62,90) or rgb(98,101,118),
             OutdoorAmbient=night and rgb(66,79,110) or rgb(133,151,164)}):Play()
@@ -55,17 +57,22 @@ return function(player)
         wind=sky=="Blizzard" and .81 or (snow and .26 or .12)
         if sky=="Thunderstorm" and last~=sky then thunder:Play() end
         last=sky
-        for _,d in ipairs(drops) do
+        limit=math.min(count,({23,45,86})[player:GetAttribute("YatraDetail")] or 45)
+        for i,d in ipairs(drops) do
             local p=d[1]
             p.Size=snow and Vector3.new(.14,.14,.14)*d[5] or Vector3.new(.045,1.45,.045)
             p.Transparency=snow and .14 or .46
             p.Color=snow and rgb(248,252,255) or rgb(186,213,243)
             p.Shape=snow and Enum.PartType.Ball or Enum.PartType.Block
-            p.Parent=active and workspace or nil
+            p.Parent=active and i<=limit and workspace or nil
         end
     end
     player:GetAttributeChangedSignal("Weather"):Connect(refresh)
     player:GetAttributeChangedSignal("Night"):Connect(refresh)
+    player:GetAttributeChangedSignal("YatraDetail"):Connect(refresh)
+    player:GetAttributeChangedSignal("Altitude"):Connect(function()
+        if high~=((player:GetAttribute("Altitude") or 0)>=5050) then refresh() end
+    end)
     refresh()
     -- A short visual lanyard follows the nearest streamed guide line.
     local tether,hook,belt
@@ -104,7 +111,8 @@ return function(player)
         if not active or not workspace.CurrentCamera then return end
         elapsed=elapsed+dt
         local pos=workspace.CurrentCamera.CFrame.Position
-        for _,d in ipairs(drops) do
+        for i=1,limit do
+            local d=drops[i]
             d[3]=(d[3]-dt*(snow and 12 or 61)*d[5])%38
             local x=d[2]-wind*(d[3]-19)+(snow and math.sin(elapsed+d[4]) or 0)
             d[1].CFrame=CFrame.new(pos+Vector3.new(x,d[3]-19,d[4]))*CFrame.Angles(0,0,wind)

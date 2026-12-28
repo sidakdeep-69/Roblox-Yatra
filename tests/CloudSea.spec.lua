@@ -31,7 +31,7 @@ function vec:Lerp(b,t) return self+(b-self)*t end
 local tick
 local crown=v(-4988,2700,-5652)
 local root={Position=crown}
-local player={Character={FindFirstChild=function()return root end},GetAttribute=function() return 1 end}
+local player={Character={FindFirstChild=function()return root end},GetAttribute=function(_,key) if key=="lake" then return 1 end end}
 local signal={Connect=function(self,cb) tick=cb end}
 workspace={GetAttribute=function()return crown end}
 game={GetService=function(_,k)return {Heartbeat=signal,TouchEnabled=k=="UserInputService"} end}
@@ -42,6 +42,12 @@ Random={new=function() return {NextNumber=function(_,a,b) return a and (a+b)/2 o
 math.noise=function(x,y,z)return math.sin(x+y+z)*.47 end
 local model
 local spans=0
+local render
+dummy.SetAttribute=function(self,k,v) self[k]=v end
+dummy.GetAttribute=function(self,k) return self[k] end
+dummy.GetPivot=function() return {Position=v(0,0,0)} end
+dummy.PivotTo=function() end
+workspace.CurrentCamera={CFrame={Position=crown}}
 local function immediate(f) f() end
 task={spawn=immediate,wait=function()end}
 local triangles,attempts=0,0
@@ -49,10 +55,11 @@ local function create()
     attempts=attempts+1
     local vertices={}
     return {
-        AddColor=node,SetFaceColors=node,GetCenter=function() return v(0,0,0) end,
+        AddNormal=node,SetFaceNormals=node,AddColor=node,SetFaceColors=node,GetCenter=function() return v(0,0,0) end,
         AddVertex=function(_,p) vertices[#vertices+1]=p return #vertices end,
         AddTriangle=function(_,a,b,c)
-            assert((vertices[b]-vertices[a]):Cross(vertices[c]-vertices[a]).Y>0)
+            local normal=(vertices[b]-vertices[a]):Cross(vertices[c]-vertices[a])
+            assert(normal.Magnitude>.1)
             triangles=triangles+1
             return triangles
         end,
@@ -69,15 +76,17 @@ end
 for _,mode in ipairs({"mobile","desktop","denied"}) do
     local mobile=mode=="mobile"
     triangles,attempts=0,0
-    game.GetService=function()return {Heartbeat=signal,TouchEnabled=mobile,CreateEditableMesh=mode=="denied" and function() attempts=attempts+1 return nil end or create,CreateMeshPartAsync=node} end
+    game.GetService=function()return {RenderStepped={Connect=function(_,f) render=f end},Heartbeat=signal,TouchEnabled=mobile,CreateEditableMesh=mode=="denied" and function() attempts=attempts+1 return nil end or create,CreateMeshPartAsync=node} end
     model=nil
     parts,spans=0,0
     local f=dofile("src/client/CloudSea.luau")
     f(player)
+    render()
+    local baseline=parts
     tick(.2)
-    assert(model and model.Parent==workspace and spans==0 and parts==1+3*(mobile and 38 or 68))
-    assert(attempts==(mode=="denied" and 1 or mobile and 4 or 6))
-    assert(triangles==(mode=="denied" and 0 or mobile and 3072 or 8640))
+    assert(model and model.Parent==workspace and spans==0 and parts-baseline==1+3*(mobile and 22 or 36))
+    assert(attempts==1 and baseline==(mode=="denied" and 25 or 0))
+    assert(triangles==(mode=="denied" and 0 or mobile and 1152 or 1920))
     local n=parts
     root.Position=crown-v(0,290,0)
     tick(.2)

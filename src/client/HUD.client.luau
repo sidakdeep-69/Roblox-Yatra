@@ -74,9 +74,38 @@ goal.TextColor3=gold
 local hint=label(guide,8,27,270,33,"")
 local note=widget(gui,"TextLabel","Note",0,0,350,55,ink,"")
 corner(note,.5,0,0,82)
-local menu=widget(gui,"Frame","Passport & pack",0,0,314,302,ink)
+local menu=widget(gui,"Frame","Passport & pack",0,0,314,352,ink)
 menu.Visible=false
 corner(menu,.5,.5,0,0)
+local detail=input.TouchEnabled and 1 or 2
+local quality
+local function setDetail(v)
+    detail=v
+    player:SetAttribute("YatraDetail",v)
+    quality.Text="Scenery  •  "..({"Low","Medium","High"})[v].."   ›"
+end
+quality=button(menu,10,299,293,44,"Scenery",function() setDetail(detail%3+1) end)
+quality.TextColor3=gold
+quality.BackgroundColor3=rgb(38,84,87)
+setDetail(detail)
+local loading=widget(gui,"TextLabel","Acclimating",0,0,275,52,ink,"Preparing the mountain…")
+corner(loading,.5,.5,0,0)
+loading.ZIndex=30
+local function progress() loading.Visible=get("MountainLoading")==true end
+player:GetAttributeChangedSignal("MountainLoading"):Connect(progress)
+progress()
+if run:IsStudio() then
+    local clock,frames,worst=0,0,0
+    run.RenderStepped:Connect(function(dt)
+        clock,frames,worst=clock+dt,frames+1,math.max(dt,worst)
+        if clock>=15 then
+            local ok,mb=pcall(function() return game:GetService("Stats"):GetTotalMemoryUsageMb() end)
+            print("[Yatra C5.5] FPS / worst frame ms / client MB / detail",
+                math.floor(frames/clock),math.floor(worst*1000),ok and math.floor(mb) or "?",detail)
+            clock,frames,worst=0,0,0
+        end
+    end)
+end
 local passport,kits
 local journal,showJournal=require(script.Parent:WaitForChild("Journal"))(gui,player,widget,button,label)
 local function openJournal(id)
@@ -336,7 +365,7 @@ local function layout()
     scales[stats].Scale=small and .68 or 1
     scales[guide].Scale=small and .82 or 1
     scales[note].Scale=math.min(1,math.max(.68,gui.AbsoluteSize.X/380))
-    scales[menu].Scale=math.clamp(math.min((gui.AbsoluteSize.Y-8)/302,(gui.AbsoluteSize.X-10)/322),.6,1)
+    scales[menu].Scale=math.clamp(math.min((gui.AbsoluteSize.Y-8)/352,(gui.AbsoluteSize.X-10)/322),.6,1)
     scales[kits].Scale=math.max(.1,math.min(1.1,(gui.AbsoluteSize.Y-10)/360,(gui.AbsoluteSize.X-14)/460))
     corner(stats,0,1,8,touch and (small and -128 or -176) or -12)
     corner(sprint,1,0,-9,small and 66 or 78)

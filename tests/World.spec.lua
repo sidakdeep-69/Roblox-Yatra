@@ -43,9 +43,14 @@ for _,k in ipairs({'Instance','CFrame','Color3','UDim2','Vector3','Vector2','wor
 Enum=setmetatable({},{__index=function(_,k)return setmetatable({},{__index=function(_,s)return s end}) end})
 math.noise=function(x,z,w)return math.sin(x+z+w)*.55 end
 math.clamp=function(a,b,c)return math.min(c,math.max(a,b))end
-local tiles=0
+local tiles,visited=0,{}
+Region3={new=function(a,b) return {min=a,max=b} end}
 function obj:WriteVoxels(r,res,m,o)
  assert(#m==16 and #m[1][1]==16 and #m[1]>0)
+ local key=r.min.X..","..r.min.Z
+ assert(not visited[key],"duplicate tile "..key)
+ assert(#m[1]==(r.max.Y-r.min.Y)/4 and #o[16]==#m[1])
+ visited[key]=true
  tiles=tiles+1
 end
 task={defer=function(f,a)f(a)end,wait=function()return .1 end,spawn=function(f)if tiles==0 then coroutine.resume(coroutine.create(function()end))end end}
@@ -75,8 +80,9 @@ for _,name in ipairs({'CommerceConfig','Commerce','SupportBoxes','Figures','Prog
 end
 local src=read("src/server/Trail.server.luau")
 local loop=assert(src:find("while true do\n    local dt",1,true))
-src=src:sub(1,loop-1):gsub("task%.spawn%(valley%)","valley()")
+src=src:sub(1,loop-1):gsub("task%.spawn%(function%(%)%s+local ok,reason=pcall%(valley%).-\n    end%)","valley()")
 local checks=[==[
+for i=1,8 do assert(status.landings[i]) end
 assert(status.summitReady and status.built>=5600)
 assert(tiles==2869 and #rises==144 and #bends==145)
 assert(opening.teaCounter and shops[opening.teaPrompt]==opening.teaCounter)

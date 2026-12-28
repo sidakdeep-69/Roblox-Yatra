@@ -68,6 +68,14 @@ return function(map,base,station)
             for j=1,3 do
                 p("Oxygen",q+V(4,1.58,5+j),V(3.25,.95,.95),M.Metal,j==1 and red or steel,false,R(0,0,1.57)).Shape=Enum.PartType.Cylinder
             end
+            if i>=3 then
+                local cache=q+V(-10,1.03,-3)
+                p("Supply trunk",cache,V(4,2.1,2.5),M.Metal,coal)
+                for _,side in ipairs({-1,1}) do
+                    p("Webbing",cache+V(side*1.22,0,0),V(.22,2.2,2.62),M.Fabric,gold)
+                end
+                p("Folded bivvy",cache+V(0,1.65,0),V(3.72,1.14,1.14),M.Fabric,red).Shape=Enum.PartType.Cylinder
+            end
             station(q+V(2,3,5),"DomeRest",D.names[i],"Refill • Free",8)
             station(q+V(-6,3,-5),"Outfitters","Expedition supplies","Choose kit",7)
             if i==4 then
@@ -95,6 +103,19 @@ return function(map,base,station)
             for _,side in ipairs({-1,1}) do
                 line(pole-V(0,2,0),top+V(3.5,.12,side*4),.06,steel)
             end
+            -- Snow streams off the leeward lip, below group photo height.
+            local lip=p("Spindrift",q+V(-4,.5,9),V(15,.3,2),M.Snow,steel)
+            lip.Transparency=1
+            local spray=Instance.new("ParticleEmitter")
+            spray.Texture="rbxasset://textures/particles/smoke_main.dds"
+            spray.Rate=7
+            spray.Lifetime=NumberRange.new(.9,1.6)
+            spray.Speed=NumberRange.new(9,15)
+            spray.EmissionDirection=Enum.NormalId.Back
+            spray.Acceleration=V(-4,1,10)
+            spray.Size=NumberSequence.new(1.6,5)
+            spray.Transparency=NumberSequence.new(.74,1)
+            spray.Parent=lip
             station(q+V(1,3,-3),"DomeTop","Kedar Dome • 6,831 m","Stamp & descend",10)
         end
     end
@@ -124,6 +145,9 @@ return function(map,base,station)
         for j=0,8 do
             local q=bottom:Lerp(top,j/8)
             line(q+V(5,1,0),q-V(3,0,0),.24,steel,M.Metal)
+            local eye=q+V(5,1,0)
+            line(eye-V(0,0,.45),eye+V(0,0,.45),.16,gold,M.Metal)
+            line(eye,eye+V(0,.5,-.45),.13,red)
         end
         station(start+V(0,3,0),"Up"..i,"Fixed rope • "..i,"Clip in to ascend",8)
         station(stop+V(0,3,0),"Down"..i,"Fixed rope • "..i,"Clip in to rappel",8)

@@ -211,3 +211,18 @@ for i,d in ipairs(D.camps) do
     end
 end
 print("C5.1 camp footprints and route exits passed")
+Enum={Material={Snow="snow",Slate="slate",Rock="rock",Glacier="glacier",Pebble="pebble"}}
+assert(D.cover(1340,540,425,550,.52,0,"ice")=="glacier")
+assert(D.cover(1340,430,425,550,2,0,"ice")=="ice")
+assert(D.cover(4300,610,425,1940,2,0,"snow")=="rock")
+assert(D.cover(4300,610,425,1940,.15,.24,"rock")=="snow")
+assert(D.cover(2260,455,225,812,1.6,0,"lake",819)=="lake")
+local function load(stage,running)
+    local s=fresh()
+    s.lake,s.lakeStage,s.gear,s.registered,s.run=1,stage,true,true,running
+    s.energy=80
+    T.tick(s,1,true,true,false,false,false)
+    return s.energy
+end
+assert(load(5,true)<load(2,true) and load(5,false)>80)
+print("C5.5 slope, protected trail, ice, lake, pack and walking checks passed")

@@ -299,9 +299,10 @@ function D.expose(s,dt,alt,weather,rest)
         s.warmth=math.min(100,s.warmth+dt*9)
     else
         local cold=(.235+math.max(0,alt-4200)/8800+(storm and .37 or 0))*tier.cold
-        s.warmth=math.max(0,s.warmth-dt*cold)
+        local highKit=(s.lakeStage or 0)>=4
+        s.warmth=math.max(0,s.warmth-dt*cold*(highKit and .91 or 1))
         if alt>=4400 then
-            s.oxygen=math.max(0,s.oxygen-dt*(.21+(alt-4400)/8900)*tier.air*effort)
+            s.oxygen=math.max(0,s.oxygen-dt*(.21+(alt-4400)/8900)*tier.air*effort*(highKit and .94 or 1))
         end
     end
     if s.oxygen<16 then s.ill=math.min(20,(s.ill or 0)+dt) else s.ill=0 end

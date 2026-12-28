@@ -97,6 +97,9 @@ local function surface(x,z)
     return h,m,water
 end
 -- Build a surface shell in aligned 64-stud tiles. No external assets.
+-- WriteVoxels consumes the arrays synchronously. Reuse rows across the
+-- next tile instead of allocating two new arrays per x/y slice.
+local materials,occupancy={},{}
 local function tile(x0,z0)
     local heights,skin,water={},{},{}
     local lo,hi=1e5,-1e5
@@ -127,11 +130,13 @@ local function tile(x0,z0)
     end
     lo=math.floor(lo/4)*4-32
     hi=math.ceil(hi/4)*4+4
-    local mat,occ={},{}
+    local mat,occ=materials,occupancy
     for i=1,16 do
-        mat[i],occ[i]={},{}
-        for j=1,(hi-lo)/4 do
-            local mm,oo={},{}
+        mat[i],occ[i]=mat[i] or {},occ[i] or {}
+        local size=(hi-lo)/4
+        for j=#mat[i],size+1,-1 do mat[i][j],occ[i][j]=nil,nil end
+        for j=1,size do
+            local mm,oo=mat[i][j] or {},occ[i][j] or {}
             mat[i][j],occ[i][j]=mm,oo
             for k=1,16 do
                 local depth=heights[i][k]-lo-(j-1)*4
@@ -147,11 +152,15 @@ local function tile(x0,z0)
     end
     terrain:WriteVoxels(Region3.new(V(x0,lo,z0),V(x0+64,hi,z0+64)),4,mat,occ)
 end
-local status={built=0}
+local status={built=0,landings={}}
 local function valley()
     local startTime=os.clock()
     local count,deadline=0,os.clock()+.008
+    local written={}
     local function write(x,z)
+        local key=x*256+z
+        if written[key] then return end
+        written[key]=true
         tile(x*64,z*64)
         count=count+1
         if os.clock()>=deadline then
@@ -171,17 +180,28 @@ local function valley()
                 for z=-92,-86 do write(x,z) end
             end
             status.summitReady=true
+            status.landings[8]=true
             print("[Yatra C5.5] Summit landing ready (s)",os.clock()-startTime)
+            for stage=1,7 do
+                local d=Dome.camps[stage]
+                local _,n=Dome.sample(d)
+                local x,z=math.floor((points[N].X-d)/64),math.floor((points[N].Z-n)/64)
+                for i=x-2,x+2 do
+                    for j=z-2,z+2 do write(i,j) end
+                end
+                status.landings[stage]=true
+            end
         end
     end
     print("[Yatra] Snow basin complete (s)",os.clock()-startTime)
     status.built=430
     for x=-8,-88,-1 do
         for z=-98,-80 do
-            if x> -74 or x< -82 or z< -92 or z> -86 then write(x,z) end
+            write(x,z)
         end
         status.built=-64*x-16
     end
+    materials,occupancy={},{}
     print("[Yatra C5.5] Kedar Dome ready",count,"seconds",os.clock()-startTime)
 end
 return opening,surface,valley,status,rises,bends

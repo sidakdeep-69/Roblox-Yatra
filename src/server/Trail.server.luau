@@ -311,10 +311,16 @@ local again=Instance.new("ProximityPrompt",finish)
 again.ActionText="Trek again"
 again.HoldDuration=1
 if workspace:GetAttribute("YatraManualTerrain")~=true and workspace:GetAttribute("YatraBaked")~="C5.5" then
-    task.spawn(valley)
+    task.spawn(function()
+        local ok,reason=pcall(valley)
+        if not ok then
+            status.failed=true
+            warn("[Yatra C5.5] Terrain generation failed",reason)
+        end
+    end)
 else
     status.built=6000
-    print("[Yatra] Manual terrain mode. Voxel generation skipped.")
+    print("[Yatra C5.5] Prebuilt terrain. Voxel generation skipped.")
 end
 task.defer(opening.scenery,surface)
 local kit=Instance.new("RemoteEvent")
@@ -351,7 +357,7 @@ local function reset(p,char)
         if s.lake>0 then
             local stage=s.lakeStage
             local required=Dome.camps[stage]+40
-            local function ready() return status.built>=required or (stage==8 and status.summitReady) end
+            local function ready() return status.built>=required or status.landings[stage] end
             if not ready() or workspace.StreamingEnabled then
                 local pending={}
                 s.loadingDome=pending
@@ -361,7 +367,16 @@ local function reset(p,char)
                     return s.loadingDome==pending and p.Parent and p.Character==char and states[p]==s
                 end
                 task.spawn(function()
-                    while current() and not ready() do task.wait(.1) end
+                    while current() and not ready() and not status.failed do task.wait(.1) end
+                    if current() and not ready() then
+                        s.loadingDome=nil
+                        root.Anchored=false
+                        p:SetAttribute("MountainLoading",false)
+                        Dome.clear(s)
+                        reset(p,char)
+                        p:SetAttribute("Notice","Terrain unavailable • Returned to the trail")
+                        return
+                    end
                     if not current() then return end
                     if workspace.StreamingEnabled then
                         pcall(function() p:RequestStreamAroundAsync(spawn,3) end)
@@ -954,7 +969,7 @@ while true do
                 lakeY,lost,lakePct=Dome.update(s,-relative.X,relative.Y,-relative.Z,clock)
             end
             if oldLake~=s.lake or oldStage~=s.lakeStage then
-                if oldLake~=s.lake then
+                if oldLake~=s.lake or ((oldStage or 0)>=4)~=((s.lakeStage or 0)>=4) then
                     if s.lake>0 then s.gear=true end
                     outfit(char,s)
                 end

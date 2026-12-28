@@ -6,6 +6,11 @@ function Trek.new()
         danda=false,repaired=false,stamped=false,visited=false,light=false}
 end
 function Trek.capacity(s) return 3+(s.suit or 1) end
+local function carried(s)
+    -- Worn hardware affects sprint effort but uses no provision slots.
+    local rig=s.lake==1 and ((s.lakeStage or 1)>=4 and 2 or 1) or 0
+    return rig+Trek.weight(s)
+end
 function Trek.weight(s)
     return (s.gear and 1 or 0)+s.snacks*.5+s.bottles+s.meds*.25
 end
@@ -160,7 +165,7 @@ function Trek.tick(s,dt,moving,climbing,wet,timber,sitting)
         s.energy=math.clamp(s.energy+dt*((s.run and moving) and -12 or 8),0,100)
     elseif moving then
         local effort=(s.run and 8 or 0)+(climbing and 3.8 or .42)+(wet and .54 or 0)
-        effort=effort*(1+.11*Trek.weight(s))*(s.danda and .74 or 1)
+        effort=effort*(1+.11*carried(s))*(s.danda and .74 or 1)
         s.water=math.max(0,s.water-dt*(s.run and 1.1 or .53))
         s.food=math.max(0,s.food-dt*(s.run and .82 or .41))
         if s.food<25 or s.water<25 then effort=effort*1.35 end
