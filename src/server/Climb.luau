@@ -29,14 +29,15 @@ function Climb.step(s,root,base,dt)
     if r.paused then
         s.energy=math.min(100,s.energy+dt*6)
     else
-        local pace=(r.down and 6.2 or 4.4)*D.tiers[s.suit].speed
+        local pace=(r.down and 6.2 or 4.4)*D.tiers[s.style or s.suit].speed
         r.t=math.clamp(r.t+(r.down and -1 or 1)*pace*dt/(top-bottom),0,1)
         s.energy=math.max(0,s.energy-dt*(r.down and 3 or 4.4))
         if s.energy<1 then r.paused=true end
     end
     -- Stay in front of the ice, then move over the lip.
-    local d=wall[1]-6+(wall[2]-wall[1])*r.t
-    local y=bottom+3.3+(top-bottom)*r.t
+    local lip=math.clamp((r.t-.95)/.05,0,1)
+    local d=wall[1]-6+(wall[2]-wall[1])*r.t+12*lip
+    local y=bottom+3.3+(top-bottom)*math.min(1,r.t/.95)
     local done=(r.down and r.t==0) or (not r.down and r.t==1)
     if done then
         d=r.down and wall[1]-6 or wall[2]+6

@@ -153,8 +153,8 @@ function A1.new(ctx)
         for j=1,steps do
             local p=a:Lerp(b,(j-.5)/steps)
             local f=C(p)*yaw
-            local depth=length/steps+.35
-            local overlap=(j==1 or j==steps) and 5 or 0
+            local depth=length/steps+(i<=2 and 0 or .35)
+            local overlap=i<=2 and 0 or ((j==1 or j==steps) and 5 or 0)
             part("Trail foundation",V(15.4,6.1,depth+overlap),f*C(0,-3.19,0),stone,M.Cobblestone,true)
             local cut=rand(-1.6,1.6)
             for k=1,2 do

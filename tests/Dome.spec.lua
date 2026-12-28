@@ -29,7 +29,7 @@ for id=1,2 do
 end
 local s=fresh()
 s.coins=1100
-assert(not select(2,D.equip(s,4)))
+assert(not select(2,D.equip(s,7)))
 D.equip(s,3)
 assert(s.suit==3 and s.coins==0 and s.charge==300)
 s.snacks=6
@@ -137,4 +137,23 @@ local function roundtrip(tier)
     assert(save(state).summits==1)
     print("Round trip passed",tier,"pauses",pauses,"model seconds",math.floor(t))
 end
-for id=1,3 do roundtrip(id) end
+for id=1,6 do roundtrip(id) end
+for id=4,6 do
+    local x=fresh()
+    x.coins=D.tiers[id].cost
+    assert(select(2,D.equip(x,id)))
+    x=save(x)
+    assert(x.style==id and x.coins==0 and x.charge==D.tiers[id].charge)
+    assert(select(2,D.equip(x,id)))
+    local invalid=P.encode(x)
+    invalid["owns"..D.tiers[id].name]=0
+    assert(not P.valid(invalid))
+end
+local legacy=P.encode(s)
+legacy.style,legacy.ownsBlue,legacy.ownsWhite,legacy.ownsGreen=nil,nil,nil,nil
+assert(P.restore(fresh(),legacy).style==s.suit)
+assert(D.ice(1690) and D.ice(3180) and D.ice(4550) and not D.ice(2260))
+assert(D.exposure(3200,31)=="warn" and D.exposure(3200,36)=="gust")
+for _,camp in ipairs(D.camps) do assert(not D.exposure(camp,37)) end
+assert(not D.exposure(3490,38) and not D.exposure(1540,37))
+print("C3 kit persistence, forged ownership, legacy profiles, ice and gust windows passed")

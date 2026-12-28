@@ -77,14 +77,13 @@ corner(note,.5,0,0,82)
 local menu=widget(gui,"Frame","Passport & pack",0,0,314,302,ink)
 menu.Visible=false
 corner(menu,.5,.5,0,0)
-local passport,shop,kits
+local passport,kits
 local journal,showJournal=require(script.Parent:WaitForChild("Journal"))(gui,player,widget,button,label)
 local function openJournal(id)
     kits.Visible=false
     if journal.Visible and not id then journal.Visible=false return end
     menu.Visible=false
     passport.Visible=false
-    shop.Visible=false
     showJournal(id)
 end
 local function closePassport(bag)
@@ -102,7 +101,6 @@ local function openPassport()
     journal.Visible=false
     if passport.Visible then closePassport(false) return end
     menu.Visible=false
-    if shop then shop.Visible=false end
     passport.Visible=true
 end
 local title=label(menu,12,7,234,35,"TREK KIT")
@@ -127,85 +125,151 @@ for i,key in ipairs({"Eat","Drink","Danda","Torch","Medicine","Layer"}) do
 end
 local pack=button(gui,0,0,90,46,"Bag  [B]",toggle)
 local sprint=button(gui,0,0,90,46,"Sprint",function() remote:FireServer() end)
-shop=widget(gui,"Frame","Supplies",0,0,322,291,ink)
-shop.Visible=false
-corner(shop,.5,.5,0,0)
-local wallet=label(shop,8,7,241,35,"")
-wallet.TextColor3=gold
-local status=label(shop,10,237,302,46,"")
-button(shop,255,5,60,40,"Close",function() shop.Visible=false end)
-local offers={}
 local tips={"Food +48","Water +55","Health +45","Rain protection","Cold protection","Eat now"}
-for i=1,6 do
-    local b=button(shop,9+(i-1)%2*155,49+math.floor((i-1)/2)*62,149,56,"Buy",function()
-        actions:FireServer("Buy",i)
-    end)
-    b.BackgroundColor3=rgb(40,75,76)
-    offers[i]=b
-end
-local function balance()
-    wallet.Text="TRAIL SUPPLIES   /   "..(get("coins") or 0).." coins"
-end
-player:GetAttributeChangedSignal("coins"):Connect(balance)
-kits=widget(gui,"Frame","Kedar Dome outfitter",0,0,362,318,ink)
+kits=widget(gui,"Frame","Field counter",0,0,460,360,ink)
 corner(kits,.5,.5,0,0)
 kits.Visible=false
-local heading=label(kits,12,5,259,39,"")
+local heading=label(kits,14,5,360,32,"")
 heading.TextColor3=gold
-button(kits,286,5,69,39,"Close",function() kits.Visible=false end)
-local kitRows={}
-local colors={rgb(243,185,55),rgb(175,57,43),rgb(32,34,43)}
-local kitTip=label(kits,10,261,342,47,"")
-for i=1,3 do
-    local b=button(kits,10,49+(i-1)*70,342,63,"",function()
-        actions:FireServer("ChooseSuit",i)
+button(kits,382,4,70,36,"Close",function() kits.Visible=false end)
+local search=widget(kits,"TextBox","Search",12,42,436,34,rgb(42,68,69),"")
+search.PlaceholderText="Search kits or supplies"
+search.PlaceholderColor3=cream
+search.ClearTextOnFocus=false
+local tip=label(kits,14,287,289,62,"")
+local preview=widget(kits,"ViewportFrame","Pack preview",9,283,67,72)
+preview.Visible=false
+local lens=Instance.new("Camera",preview)
+lens.CFrame=CFrame.lookAt(Vector3.new(3,2,6),Vector3.zero)
+lens.FieldOfView=35
+preview.CurrentCamera=lens
+local function piece(x,y,z,w,h,d,tint)
+    local part=Instance.new("Part")
+    part.Anchored=true
+    part.Size=Vector3.new(w,h,d)
+    part.CFrame=CFrame.new(x,y,z)
+    part.Color=tint
+    part.Parent=preview
+    return part
+end
+local body=piece(0,0,0,1.9,2.55,1.28,gold)
+local pocket=piece(0,-.32,.75,1.48,1.28,.4,gold)
+piece(0,1.28,0,2.25,.54,1.41,cream)
+for _,side in ipairs({-1,1}) do
+    piece(.62*side,0,.96,.13,2.63,.12,ink)
+    piece(1.08*side,-.32,0,.31,1.68,.73,cream)
+end
+local function showPack(color)
+    preview.Visible=color~=nil
+    tip.Position=xy(color and 78 or 14,287)
+    tip.Size=xy(color and 222 or 289,62)
+    if color then body.Color=color pocket.Color=color end
+end
+local details=label(kits,30,70,400,186,"")
+local selected,entries,kind
+local confirm=button(kits,308,296,140,51,"Select",function()
+    if not selected then return end
+    actions:FireServer(kind,selected)
+    if kind=="ConfirmPage" then kits.Visible=false end
+end)
+confirm.BackgroundColor3=gold
+confirm.TextColor3=ink
+local names={"Basic","Expedition","Summit","Explorer","Alpine","Glacier"}
+local colors={rgb(246,182,49),rgb(214,65,58),rgb(24,28,35),rgb(66,167,116),rgb(65,136,212),rgb(228,235,236)}
+local cards={}
+local function paint()
+    showPack(nil)
+    selected=nil
+    confirm.Visible=false
+    tip.Text="Choose an item to inspect it."
+    for _,card in ipairs(cards) do card.Visible=false end
+    local count=0
+    for _,row in ipairs(entries or {}) do
+        if string.find(string.lower(row.text),string.lower(search.Text),1,true) then
+            count=count+1
+            local b=cards[count]
+            b.Visible=true
+            b.Text=row.text
+            b:SetAttribute("Entry",row.index)
+            b.Stripe.BackgroundColor3=row.color
+            b.BackgroundColor3=rgb(38,67,70)
+        end
+    end
+    if count==0 then tip.Text="No matches. Try a shorter search." end
+end
+for i=1,6 do
+    local b=button(kits,12+(i-1)%3*147,84+math.floor((i-1)/3)*101,141,94,"",function()
+        for _,row in ipairs(entries) do
+            if row.index==cards[i]:GetAttribute("Entry") then
+                selected=row.index
+                showPack(kind=="ChooseSuit" and row.color or nil)
+                tip.Text=row.info
+                confirm.Text=row.cta
+                confirm.Visible=true
+                for j,c in ipairs(cards) do c.BackgroundColor3=j==i and rgb(52,102,96) or rgb(38,67,70) end
+                return
+            end
+        end
     end)
-    b.BackgroundColor3=colors[i]
-    b.TextColor3=i==1 and ink or cream
-    kitRows[i]=b
+    widget(b,"Frame","Stripe",9,6,123,6,gold)
+    cards[i]=b
+end
+search:GetPropertyChangedSignal("Text"):Connect(function() if search.Visible then paint() end end)
+local function counter(event,data)
+    menu.Visible=false
+    passport.Visible=false
+    journal.Visible=false
+    entries={}
+    search.Visible=event~="Page"
+    details.Visible=event=="Page"
+    search.Text=""
+    if event=="Page" then
+        paint()
+        kind="ConfirmPage"
+        heading.Text=data[1]
+        details.Text=data[2]
+        selected=1
+        confirm.Text=data[3]
+        confirm.Visible=true
+        tip.Text="Stay near the counter to continue."
+    else
+        kind=event=="Kits" and "ChooseSuit" or "Buy"
+        heading.Text=(event=="Kits" and "EXPEDITION KITS" or "TRAIL SUPPLIES").."   /   "..(get("coins") or 0).." coins"
+        if event=="Kits" then
+            for _,id in ipairs({1,4,5,2,6,3}) do
+                local row=data[id]
+                local owned=id==1 or get("owns"..row.name)==1
+                local price=owned and (id==1 and "Free" or "Owned") or row.cost.." coins"
+                table.insert(entries,{index=id,color=colors[id],text=names[id].." · "..row.name.."\n"..price.."\n"..row.capacity.." slots",
+                    info="Pack · danda · torch "..row.charge.."s\nDome harness · axe · crampons\nClimb +"..math.floor((row.speed-1)*100+.5).."% · cold loss −"..math.floor((1-row.cold)*100+.5).."%",
+                    cta=owned and "Equip" or "Unlock · "..price})
+            end
+        else
+            for i,row in ipairs(data) do
+                table.insert(entries,{index=i,color=colors[i],text=row[1].."\n"..row[2].." coins\n"..tips[i],
+                    info=row[1].." · "..tips[i].."\n"..(row[4]>0 and row[4].." kg" or "No pack weight"),cta="Buy · "..row[2].." coins"})
+            end
+        end
+        paint()
+    end
+    kits.Visible=true
 end
 actions.OnClientEvent:Connect(function(event,data,success)
-    if event=="Kits" then
-        menu.Visible=false
-        passport.Visible=false
-        journal.Visible=false
-        shop.Visible=false
-        heading.Text="KEDAR DOME   •   "..(get("coins") or 0).." coins"
-        for i,row in ipairs(data) do
-            local owned=i==1 or get("owns"..row.name)==1
-            local action=owned and "Equip free" or ("Unlock • "..row.cost.." coins")
-            local extra=i==1 and "Standard" or ("+"..((i-1)*10).."% climbing")
-            kitRows[i].Text=row.name.."   /   "..action.."\n"..extra.."   •   "..row.charge.."s light   •   "..row.capacity.." slots"
-        end
-        kitTip.Text="Coin unlocks are permanent. Robux sales are off.\nPlanned prices • Red 80 R$   /   Black 149 R$"
-        kits.Visible=true
-        return
-    elseif event=="KitResult" then
-        kitTip.Text=data
-        kits.Visible=not success
-        return
-    end
-    if event=="Postcard" then openJournal(data) return end
-    if event=="Shop" then
-        kits.Visible=false
-        journal.Visible=false
-        menu.Visible=false
-        passport.Visible=false
-        balance()
-        for i,row in ipairs(data) do
-            offers[i].Text=row[1].." • "..row[2].." coins\n"..tips[i]..(row[4]>0 and " · "..row[4].." kg" or "")
-        end
-        status.Text="Tap to buy with earned coins. Clothing equips automatically."
-        shop.Visible=true
-    elseif event=="Result" then status.Text=data
-    elseif event=="Closed" then shop.Visible=false end
+    if event=="Kits" or event=="Shop" or event=="Page" then counter(event,data)
+    elseif event=="KitResult" and kind=="ChooseSuit" then tip.Text=data kits.Visible=not success
+    elseif event=="Postcard" then openJournal(data)
+    elseif event=="Result" then tip.Text=data
+    elseif event=="Closed" and kind=="Buy" then kits.Visible=false end
+end)
+player:GetAttributeChangedSignal("coins"):Connect(function()
+    if kind=="Buy" then heading.Text="TRAIL SUPPLIES   /   "..(get("coins") or 0).." coins" end
 end)
 menu:GetPropertyChangedSignal("Visible"):Connect(function()
-    if menu.Visible then shop.Visible=false end
+    if menu.Visible then kits.Visible=false end
 end)
 passport=require(script.Parent:WaitForChild("Passport"))(gui,player,actions,widget,button,label,closePassport)
 local scales={}
-for _,item in ipairs({guide,stats,menu,note,shop,kits}) do scales[item]=Instance.new("UIScale",item) end
+for _,item in ipairs({guide,stats,menu,note,kits}) do scales[item]=Instance.new("UIScale",item) end
 local function layout()
     local small=gui.AbsoluteSize.Y<510 or gui.AbsoluteSize.X<550
     local touch=input.TouchEnabled
@@ -213,8 +277,7 @@ local function layout()
     scales[guide].Scale=small and .82 or 1
     scales[note].Scale=math.min(1,math.max(.68,gui.AbsoluteSize.X/380))
     scales[menu].Scale=math.clamp(math.min((gui.AbsoluteSize.Y-8)/302,(gui.AbsoluteSize.X-10)/322),.6,1)
-    scales[shop].Scale=scales[menu].Scale
-    scales[kits].Scale=math.max(.1,math.min(1.1,(gui.AbsoluteSize.Y-10)/318,(gui.AbsoluteSize.X-14)/362))
+    scales[kits].Scale=math.max(.1,math.min(1.1,(gui.AbsoluteSize.Y-10)/360,(gui.AbsoluteSize.X-14)/460))
     corner(stats,0,1,8,touch and (small and -128 or -176) or -12)
     corner(sprint,1,0,-9,small and 66 or 78)
     corner(pack,1,0,-104,small and 66 or 78)
@@ -253,7 +316,7 @@ local function pointToStop()
             break
         end
     end
-    marker.Enabled=marker.Adornee~=nil and not menu.Visible and not passport.Visible and not shop.Visible and not journal.Visible and not kits.Visible
+    marker.Enabled=marker.Adornee~=nil and not menu.Visible and not passport.Visible and not journal.Visible and not kits.Visible
 end
 tags:GetInstanceAddedSignal("YatraStop"):Connect(pointToStop)
 tags:GetInstanceRemovedSignal("YatraStop"):Connect(pointToStop)
@@ -286,7 +349,7 @@ local function refresh()
     buttons.Danda.Text=get("danda") and "Stow danda" or "Use danda"
     buttons.Torch.Text=(get("light") and "Off" or "Torch").." • "..math.ceil(100*(get("Charge") or 0)/(75*((get("suit") or 1)+1))).."%"
     note.Text=get("Notice") or ""
-    note.Visible=note.Text~="" and not menu.Visible and not passport.Visible and not shop.Visible and not journal.Visible and not kits.Visible
+    note.Visible=note.Text~="" and not menu.Visible and not passport.Visible and not journal.Visible and not kits.Visible
 end
 for _,key in ipairs({"Clip","Oxygen","down","suit","mode","Weather","Night","Charge","guide","LakePercent","SaveStatus","StampCount","branch","RidgePercent","DailyReady","Darshan","coins","meds","delivery","layer","Altitude","Goal","Hint","Running","Km","snacks","bottles","visited","gear","danda","stamped","registered","repaired","Weight","light","Notice"}) do
     player:GetAttributeChangedSignal(key):Connect(refresh)
@@ -295,7 +358,6 @@ menu:GetPropertyChangedSignal("Visible"):Connect(refresh)
 journal:GetPropertyChangedSignal("Visible"):Connect(refresh)
 kits:GetPropertyChangedSignal("Visible"):Connect(refresh)
 passport:GetPropertyChangedSignal("Visible"):Connect(refresh)
-shop:GetPropertyChangedSignal("Visible"):Connect(refresh)
 local feedback=label(menu,12,78,290,37,"")
 feedback.TextColor3=gold
 local function updateFeedback()
@@ -323,7 +385,6 @@ if run:IsStudio() then
         journal.Visible=false
         passport.Visible=false
         menu.Visible=false
-        shop.Visible=false
         kits.Visible=false
         admin.Visible=not admin.Visible
     end)

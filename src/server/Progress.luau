@@ -7,6 +7,7 @@ local limits={coins=1000000000,meds=4,bottles=4,snacks=4,k=7,delivery=3,album=7,
 -- v1 has no field journal. Keep reading it and upgrade on the next write.
 local journal={mode=2,charge=150,guide=3,cleanup=7,spring=1,photoFalls=1,photoPeak=1,
     photoChora=1,photoVasuki=1,lake=2,lakeStage=3,hardWins=1000000,nightWins=1000000}
+local optional={style=6,ownsGreen=1,ownsBlue=1,ownsWhite=1}
 local climb={suit=3,ownsRed=1,ownsBlack=1,down=1,summits=1000000,returns=1000000,mirror=1}
 local function default(k) return k=="charge" and 150 or 0 end
 function Progress.init(s)
@@ -21,6 +22,7 @@ function Progress.encode(s)
     local out={version=3,layer=s.layer,receipts={}}
     for _,key in ipairs(booleans) do out[key]=s[key] end
     for key in pairs(limits) do out[key]=s[key] end
+    for k in pairs(optional) do out[k]=s[k] or (k=="style" and s.suit or 0) end
     for k in pairs(climb) do out[k]=s[k] end
     for k in pairs(journal) do out[k]=math.ceil(s[k]) end
     for id,product in pairs(s.receipts) do out.receipts[id]=product end
@@ -33,7 +35,15 @@ function Progress.valid(d)
             local n=d[k]
             if type(n)~="number" or n%1~=0 or n<0 or n>max then return false end
         end
-        if d.suit<1 or (d.suit==2 and d.ownsRed~=1) or (d.suit==3 and d.ownsBlack~=1) then return false end
+        for k,max in pairs(optional) do
+            local v=d[k]
+            if v~=nil and (type(v)~="number" or v%1~=0 or v<0 or v>max) then return false end
+        end
+        local id=d.style or d.suit
+        if ({1,2,3,1,2,3})[id]~=d.suit then return false end
+        local owner=({"","ownsRed","ownsBlack","ownsGreen","ownsBlue","ownsWhite"})[id]
+        if id~=1 and d[owner]~=1 then return false end
+        if d.suit<1 then return false end
         if d.returns>d.summits or (d.down==1 and (d.lake==0 or d.summits==0)) then return false end
     end
     if d.version>=2 then
@@ -49,7 +59,7 @@ function Progress.valid(d)
         if d.lake>0 and (d.k~=7 or d.branch~=0) then return false end
     end
     for key in pairs(d) do
-        if key~="version" and key~="layer" and key~="receipts" and limits[key]==nil and not (d.version>=2 and journal[key]) and not (d.version==3 and climb[key]) then
+        if key~="version" and key~="layer" and key~="receipts" and limits[key]==nil and not (d.version>=2 and journal[key]) and not ((d.version==3 and climb[key]) or optional[key]) then
             local known=false
             for _,name in ipairs(booleans) do if name==key then known=true break end end
             if not known then return false end
@@ -80,6 +90,7 @@ function Progress.restore(s,d)
     for key in pairs(limits) do s[key]=d[key] end
     for k in pairs(journal) do s[k]=d[k] or default(k) end
     for k in pairs(climb) do s[k]=d[k] or (k=="suit" and 1 or 0) end
+    for k in pairs(optional) do s[k]=(d.version==3 and d[k]) or (k=="style" and s.suit or 0) end
     -- Retired lookouts have no equivalent safe spawn on the new mountain.
     if d.version<3 then s.lake,s.lakeStage=0,0 end
     s.layer=d.layer

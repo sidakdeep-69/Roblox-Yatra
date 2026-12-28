@@ -28,8 +28,8 @@ return function(char,s)
         return part
     end
     local mountain=s.lake==1
-    local suit=({rgb(245,179,28),rgb(191,43,35),rgb(31,35,44)})[s.suit or 1]
-    local ochre=mountain and suit or rgb(221,128,43)
+    local suit=({rgb(245,179,28),rgb(191,43,35),rgb(31,35,44),rgb(46,146,96),rgb(51,113,204),rgb(225,235,241)})[s.style or s.suit or 1]
+    local ochre=(mountain or (s.style or 1)>1) and suit or rgb(221,128,43)
     local dark=rgb(33,62,65)
     local pack=C(0,-.13,torso.Size.Z*.5+.42)
     attach(torso,pack,V(1.66,1.92,.86),dark)

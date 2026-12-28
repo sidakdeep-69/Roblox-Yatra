@@ -110,7 +110,10 @@ local function surface(x,z)
     local ridge=1-math.abs(n(x/142,z/173,2.71)*1.6)
     local crags=1-math.abs(n(x/43,z/64,.43)*1.6)
     local lift=t*(.46+.82*ridge+.28*crags+.46*n(x/210,z/205,.55))
-    local h=base+lift
+    local vista=math.max(0,1-math.abs(u-56)/17,1-math.abs(u-88)/16,1-math.abs(u-116)/11)
+    local openingFactor=vista*math.clamp((d-50)/95,0,1)*(dx>0 and 1 or .28)
+    local h=base+lift*(1-.92*openingFactor)-openingFactor*(32+rough)
+    if u>34 and d>49 then h=h+math.clamp((d-49)/32,0,1)*n(x/11,z/23,.3)*9 end
     local line=98+34*n(x/80,z/70,.8)+rough
     local m=M.Grass
     if d<14 then m=M.Ground elseif d>87 or cut>.2 then m=M.Rock end
@@ -182,7 +185,7 @@ local function valley()
         end
         built=-64*x-16
     end
-    print("[Yatra C2] Kedar Dome ready",count)
+    print("[Yatra C3] Kedar Dome ready",count)
 end
 local function cedar(pos,scale)
     local f=C(pos)*rot(0,rand(0,6),rand(-.055,.055))
@@ -320,7 +323,7 @@ workspace:SetAttribute("Sky","Clear")
 for k=1,#stops-1 do
     local i=stops[k]
     local a=points[i]
-    block("Stop",V(34,2,22),C(a-V(0,1,0)),stone)
+    if i>0 then block("Stop",V(34,2,22),C(a-V(0,1,0)),stone) end
     for _,x in ipairs({-9,9}) do
         block("Marker",V(1,13,1),C(a+V(x,6,-8)),wood)
     end
@@ -387,12 +390,15 @@ local kit=Instance.new("RemoteEvent")
 kit.Name="YatraBag"
 kit.Parent=game:GetService("ReplicatedStorage")
 local states={}
-print("[Yatra C2] Gaurikund and expedition systems ready")
+print("[Yatra C3] Gaurikund and expedition systems ready")
 local function reset(p,char)
     if not char then return end
     local root=char:WaitForChild("HumanoidRootPart",10)
     local s=states[p]
     if root and s and char==p.Character then
+        s.tether=nil
+        s.windReady=nil
+        s.page=nil
         if s.loadingDome then s.loadingDome=nil root.Anchored=false end
         Climb.release(s,root)
         if s.desk then s.desk=nil kit:FireClient(p,"KitResult","",true) end
@@ -490,10 +496,12 @@ local function act(p,key,anchor,radius,choice)
     if s.rope and key~="ReturnToGate" then return end
     if key=="ChooseSuit" then
         local desk=s.desk
-        if not desk or not desk.anchor.Parent or now>desk.expires or s.lake~=1
-            or not ((root.Position-desk.anchor.Position).Magnitude<=9) then return end
-        if type(choice)~="number" or not (choice>=1 and choice<=3 and choice%1==0) then return end
+        if not desk or not desk.anchor.Parent or now>desk.expires or (not desk.home and s.lake~=1)
+            or not ((root.Position-desk.anchor.Position).Magnitude<=10) then kit:FireClient(p,"KitResult","Return to the counter.",true) return end
+        if type(choice)~="number" or not (choice>=1 and choice<=#Dome.tiers and choice%1==0) then return end
+        local first=not s.gear
         local message,ok=Dome.equip(s,choice)
+        if ok and first then s.danda=true end
         if ok then
             s.desk=nil
             commit(p,s)
@@ -504,9 +512,17 @@ local function act(p,key,anchor,radius,choice)
         return
     end
     if anchor then
-        if key=="Outfitters" then
-            if s.lake==0 then return end
-            s.desk={anchor=anchor,expires=45+now}
+        if key=="Tether" then
+            if s.lake~=1 then return end
+            s.tether=not s.tether
+            notice(p,s.tether and "Safety line clipped • Protected from gusts" or "Line released")
+            return
+        end
+        if key=="Outfitters" or key=="Gear" then
+            if key=="Gear" and not s.registered then notice(p,"Register first at the passport desk.") return end
+            if key=="Outfitters" and s.lake==0 then return end
+            s.shop=nil
+            s.desk={home=key=="Gear",anchor=anchor,expires=45+now}
             kit:FireClient(p,"Kits",Dome.tiers)
             return
         end
@@ -574,6 +590,13 @@ local function act(p,key,anchor,radius,choice)
         notice(p,"Missed a trail section • Return to the last gate and follow the trail.")
         return
     end
+    if key=="Meal" and anchor then
+        s.energy,s.warmth=100,100
+        s.water=math.min(100,s.water+45)
+        s.food=math.min(100,s.food+45)
+        notice(p,"Restored • Full stamina")
+        return
+    end
     if key=="Dhaba" then
         s.food=100
         s.energy=100
@@ -581,6 +604,7 @@ local function act(p,key,anchor,radius,choice)
         return
     end
     if key=="Shop" then
+        s.desk=nil
         if not s.registered then notice(p,"Register in Gaurikund first.") return end
         s.shop={anchor=anchor,expires=now+45}
         kit:FireClient(p,"Shop",Trek.catalog)
@@ -606,8 +630,31 @@ local function act(p,key,anchor,radius,choice)
 end
 local actions={ChooseSuit=true,ReturnToGate=true,Daily=true,Medicine=true,Layer=true,Buy=true,Eat=true,Drink=true,Danda=true,Torch=true}
 kit.OnServerEvent:Connect(function(p,key,choice)
+    if key=="ConfirmPage" then
+        local s=states[p]
+        local page=s and s.page
+        if page and page.anchor.Parent and os.clock()<page.untilTime then
+            s.page=nil
+            act(p,page.key,page.anchor,page.radius)
+        end
+        return
+    end
     if type(key)=="string" and actions[key] then act(p,key,nil,nil,choice) end
 end)
+local pages={
+    Register="Carry Dadaji’s passport to Kedarnath. Start here, then collect a pack.",
+    Dhaba="A hot paratha restores food and stamina. Free at this counter.",
+    Dispatch="Carry Meena’s parcel to Hari, then earn 65 coins, then visit Dr Tara for 75 more.",
+    Worker="Hand over the parcel to Hari and follow the trail to the clinic.",
+    Medic="Get free treatment and finish the delivery with Dr Tara.",
+    Meet="Help Asha find Tara. Look for the orange beacon along the trail.",
+    Signal="Ring the bell to guide Asha through the mist.",Reunite="Bring Asha back to Tara.",
+    Rest="Sit down and recover before leaving the bazaar.",Aid="Get help at the first aid post.",
+    DomeRest="Restore oxygen, warmth, supplies and torch charge for free.",
+    Handler="Speak with the mule handler about the trail ahead.",
+    Stamp="Check your route and collect the Jungle Chatti stamp.",
+    Lookout="Read Dadaji’s note by the falls.",PackWater="Refill your bottle for free."
+}
 local function station(pos,key,title,action,radius)
     local anchor=block(key,V(.3,.3,.3),C(pos),stone)
     anchor.Transparency=1
@@ -622,7 +669,8 @@ local function station(pos,key,title,action,radius)
     prompt.ObjectText=title
     prompt.ActionText=action
     prompt.MaxActivationDistance=radius
-    prompt.HoldDuration=key=="Repair" and 1.8 or .34
+    local page=pages[key]
+    prompt.HoldDuration=(page or key=="Gear" or key=="Outfitters" or key=="Shop") and 2 or key=="Repair" and 1.8 or .34
     prompt.RequiresLineOfSight=false
     prompt.Parent=anchor
     local bit=({Clean1=1,Clean2=2,Clean3=4})[key]
@@ -645,7 +693,12 @@ local function station(pos,key,title,action,radius)
     prompt.Triggered:Connect(function(p)
         if key=="Repair" and (not holds[p] or os.clock()-holds[p]<1.55) then return end
         holds[p]=nil
-        act(p,key,anchor,radius+1)
+        if page then
+            local s=states[p]
+            if not s or s.rope then return end
+            s.page={key=key,anchor=anchor,radius=radius+1,untilTime=os.clock()+40}
+            kit:FireClient(p,"Page",{title,page,action})
+        else act(p,key,anchor,radius+1) end
     end)
 end
 -- A small attended counter with a bilingual canopy. Keep the centre lane clear.
@@ -698,7 +751,7 @@ station(points[N]+V(17,3,-129),"Boulder","Bhim Shila","Pause here",9)
 station(points[0]+V(-24,3,0),"Register","Gaurikund • Dadaji’s passport","Register",9)
 station(points[0]+V(-11,3,8),"Handler","Mule handler","Talk",6)
 station(points[0]+V(24,3,0),"Dhaba","Pahadi Dhaba","Eat free paratha",8)
-station(points[1]+V(-24,3,0),"Gear","Trek supplies","Get free kit",9)
+station(points[1]+V(-24,3,0),"Gear","Trek supplies","Browse kits",9)
 station(points[1]+V(23,3,0),"Rest","Gauri Lodge","Rest",8)
 station(points[2]+V(-24,3,0),"Aid","First aid","Take a break",9)
 station(points[2]+V(24,3,0),"Shop","Trail supplies","Shop with coins",8)
@@ -708,17 +761,13 @@ station(points[12]+V(21,3,6.5),"Lookout","Waterfall lookout","Read the note",5)
 station(points[15]:Lerp(points[19],.45)+V(3,2,0),"Repair","Trail seva","Tie the rope",7)
 station(points[24]+V(-7,3,-3),"Stamp","Jungle Chatti","Stamp passport",8)
 for prompt,counter in pairs(shops) do
+    prompt.HoldDuration=2
     prompt.Triggered:Connect(function(p)
         local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-        if root and states[p] and (root.Position-counter.Position).Magnitude<12 then
-            local s=states[p]
-            if (s.nextAction or 0)>os.clock() then return end
-            s.nextAction=os.clock()+.45
-            s.energy=100
-            s.water=math.min(100,s.water+45)
-            s.food=math.min(100,s.food+45)
-            s.warmth=100
-            notice(p,counter.Name.."  •  Full stamina")
+        local s=states[p]
+        if root and s and not s.rope and (root.Position-counter.Position).Magnitude<12 then
+            s.page={key="Meal",anchor=counter,radius=12,untilTime=os.clock()+40}
+            kit:FireClient(p,"Page",{prompt.ObjectText,"Free trail meal • Full warmth and stamina, +45 food and water.","Eat here"})
         end
     end)
 end
@@ -870,6 +919,14 @@ if studio then
         reset(p,p.Character)
     end)
 end
+game:GetService("RunService").Heartbeat:Connect(function(delta)
+    for player,state in pairs(states) do
+        if state.rope then
+            local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+            if root then Climb.step(state,root,points[N],math.min(delta,.08)) end
+        end
+    end
+end)
 while true do
     local dt=math.min(task.wait(.1),.3)
     local clock=os.clock()
@@ -904,7 +961,7 @@ while true do
             local oldLake,oldStage=s.lake,s.lakeStage
             local lakeY,lost,lakePct
             if s.rope then
-                lakeY=Climb.step(s,root,points[N],dt)
+                lakeY=relative.Y-3.3
                 lakePct=math.floor(math.clamp((-relative.X-78)/4902,0,1)*100)
             else
                 lakeY,lost,lakePct=Dome.update(s,-relative.X,relative.Y,-relative.Z,clock)
@@ -995,6 +1052,32 @@ while true do
             if s.lake>0 then
                 local d=-relative.X
                 sheltered=not moving and not s.rope and math.abs(d-Dome.camps[s.lakeStage])<17
+                local _,axis=Dome.sample(d)
+                local side=relative.Z+axis
+                if math.abs(side)>15 then s.tether=nil end
+                local wind,amount=Dome.exposure(d,clock)
+                local velocity=root.AssemblyLinearVelocity
+                if not s.rope and Dome.ice(d) and math.abs(side)<8 then
+                    local brake=hum.MoveDirection.Magnitude<.1
+                    caution=brake and "Axe planted • Move carefully" or "Blue ice • Stop moving to plant axe"
+                    pace=math.min(pace,6)
+                    if hum.FloorMaterial~=M.Air then
+                        if brake then root.AssemblyLinearVelocity=velocity*V(.35,1,.35)
+                        elseif not s.tether then root.AssemblyLinearVelocity=velocity+V(18*dt,0,0) end
+                    end
+                end
+                if not wind then s.windReady=nil end
+                if wind=="warn" then s.windReady=s.windReady or clock end
+                if wind=="gust" and (not s.windReady or clock-s.windReady<2) then
+                    caution="Gust nearby • Wait in shelter"
+                elseif not s.rope and wind then
+                    if s.tether then caution="Clipped • Hold the safety line"
+                    elseif wind=="warn" then caution="Crosswind in "..amount.."s • Clip at a gold anchor"
+                    else
+                        caution="Gust • Move against the wind"
+                        root.AssemblyLinearVelocity=V(velocity.X,velocity.Y,math.clamp(velocity.Z+amount*dt*76,-16,16))
+                    end
+                end
                 if d>=1480 and d<=1592 then
                     caution="Crevasse • Line up with the ladder"
                     pace=math.min(pace,6)
@@ -1048,9 +1131,9 @@ while true do
             local hint=alert or Trek.hint(s,index,timber)
             if s.lake>0 then
                 local nextCamp=s.lakeStage+(s.down==1 and -1 or 1)
-                hint=caution or (s.down==1 and "Descend • " or "Follow the red line • ")..
+                hint=caution or (s.tether and "Clipped • " or "")..(s.down==1 and "Descend • " or "Follow the red line • ")..
                     (Dome.names[nextCamp] or (s.down==1 and "Return to courtyard" or "Stamp the summit"))
-                if s.lakeStage==1 and s.down==0 and -relative.X<105 then hint="Yellow kit equipped • Browse the tent or follow the red rope" end
+                if s.lakeStage==1 and s.down==0 and -relative.X<105 then hint="Kit equipped • Browse the tent or follow the red rope" end
                 if s.lakeStage==7 and math.abs(relative.X+4400)<64 then hint="Windbreak • Free refill beside the yellow flag" end
                 if s.ill and s.ill>4 then hint="Altitude sickness • Refill oxygen at camp" end
                 if s.oxygen<20 and (s.ill or 0)<=4 then hint="Low oxygen • Rest at camp or use the passport return" end
@@ -1085,10 +1168,11 @@ while true do
             for _,key in ipairs({"mode","guide","cleanup","spring","photoFalls","photoPeak","photoChora","photoVasuki","lake","lakeStage","hardWins","nightWins"}) do
                 p:SetAttribute(key,s[key])
             end
-            for _,key in ipairs({"suit","ownsRed","ownsBlack","summits","returns","mirror","down"}) do
+            for _,key in ipairs({"suit","style","ownsGreen","ownsBlue","ownsWhite","ownsRed","ownsBlack","summits","returns","mirror","down"}) do
                 p:SetAttribute(key,s[key])
             end
             p:SetAttribute("Oxygen",math.ceil(s.oxygen or 100))
+            p:SetAttribute("Tethered",s.lake==1 and s.tether==true)
             p:SetAttribute("Clip",s.rope and (s.rope.paused and "Resume" or "Pause") or "")
             p:SetAttribute("Charge",math.ceil(s.charge))
             p:SetAttribute("LakePercent",s.lake>0 and (lakePct or 0) or nil)

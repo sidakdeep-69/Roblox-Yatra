@@ -25,11 +25,23 @@ return function(player)
         drops[j]={p,rng:NextNumber(-23,23),rng:NextNumber(0,38),rng:NextNumber(-23,23),rng:NextNumber(.7,1.25)}
     end
     local snow,active,wind,last
+    local atmosphere
     local function refresh()
         local sky=player:GetAttribute("Weather") or "Clear"
         local night=player:GetAttribute("Night")==true
         local row=palette[sky] or palette.Clear
-        local mist=lighting:FindFirstChildOfClass("Atmosphere")
+        atmosphere=atmosphere or lighting:FindFirstChildOfClass("Atmosphere")
+        local mist=atmosphere
+        local dense=sky=="Fog" or sky=="Blizzard"
+        if dense then
+            if mist then mist.Parent=nil end
+            lighting.FogColor=night and rgb(62,76,102) or rgb(199,213,221)
+            lighting.FogStart=18
+            lighting.FogEnd=sky=="Fog" and 134 or 91
+        else
+            lighting.FogEnd=100000
+            if mist then mist.Parent=lighting end
+        end
         if mist then
             tween:Create(mist,TweenInfo.new(2.7),{Density=row[1],Haze=row[2],
                 Color=night and rgb(156,181,222) or rgb(204,221,232)}):Play()
@@ -55,8 +67,40 @@ return function(player)
     player:GetAttributeChangedSignal("Weather"):Connect(refresh)
     player:GetAttributeChangedSignal("Night"):Connect(refresh)
     refresh()
-    local elapsed=0
+    -- A short visual lanyard follows the nearest streamed guide line.
+    local tether,hook,belt
+    local function clearLine()
+        if tether then tether:Destroy() hook:Destroy() belt:Destroy() tether=nil end
+    end
+    local function drawLine()
+        local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+        if not root or not player:GetAttribute("Tethered") or player:GetAttribute("Clip")~="" then
+            clearLine()
+            return
+        end
+        local nearest,dist
+        for _,post in ipairs(game:GetService("CollectionService"):GetTagged("DomePost")) do
+            local length=(post.Position-root.Position).Magnitude
+            if length<(dist or 52) then nearest,dist=post,length end
+        end
+        if not nearest then clearLine() return end
+        if tether and (belt.Parent~=root or hook.Parent~=nearest) then clearLine() end
+        if not tether then
+            hook=Instance.new("Attachment",nearest)
+            belt=Instance.new("Attachment",root)
+            tether=Instance.new("Beam",root)
+            tether.Attachment0=belt
+            tether.Attachment1=hook
+            tether.Width0=.11
+            tether.Width1=.11
+            tether.FaceCamera=true
+            tether.Color=ColorSequence.new(rgb(246,172,50))
+        end
+    end
+    local elapsed,check=0,0
     run.RenderStepped:Connect(function(dt)
+        check=check+dt
+        if check>.2 then check=0 drawLine() end
         if not active or not workspace.CurrentCamera then return end
         elapsed=elapsed+dt
         local pos=workspace.CurrentCamera.CFrame.Position

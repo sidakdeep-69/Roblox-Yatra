@@ -30,6 +30,8 @@ function Summit.surface(base,x,z)
         local y,north=Dome.sample(base.X-x)
         local flank=math.abs(north-back)
         exposed=flank>22 and (math.abs(h-y)>38 or n(x/40,z/62,1)>.18)
+        if base.X-x>5260 and h>2280 then exposed=false end
+        if Dome.ice(base.X-x) and flank<8 then return base.Y+h,M.Ice end
         if water then exposed=true end
     end
     return base.Y+h,exposed and M.Rock or M.Snow,water and base.Y+water
@@ -77,6 +79,26 @@ function Summit.build(map,base)
         glow.Color=rgb(255,172,86)
         glow.Range=12
         glow.Brightness=1.65
+    end
+    -- Seated Nandi faces uphill along the temple axis.
+    local dark=rgb(54,54,56)
+    local function carve(name,x,y,z,w,h,d,tilt,col)
+        local b=p(name,x,y,z-29,w,h,d,col or dark,M.Slate,false,R(tilt or 0,0,0))
+        b.Shape=Enum.PartType.Ball
+    end
+    p("Nandi pedestal",0,.55,-29,6,1.1,8,slate,M.Cobblestone,true)
+    p("Carved rim",0,1.18,-29,6.3,.28,8.3,trim,M.Slate,true)
+    carve("Nandi",0,2.65,.4,4.1,2.8,5.9)
+    carve("Hump",0,3.84,-.65,3.05,2.1,2.5)
+    carve("Neck",0,3.47,-1.85,2.65,3.7,2.42,-.34)
+    carve("Head",0,4.73,-2.69,2.45,2.23,2.3)
+    carve("Muzzle",0,4.21,-3.62,1.9,1.18,1.38)
+    for _,s in ipairs({-1,1}) do
+        carve("Folded leg",s*1.46,1.78,.01,1.45,.99,5.6)
+        carve("Ear",s*1.29,4.99,-2.47,1.51,.46,.79)
+        carve("Horn",s*.86,5.8,-2.31,.46,1.56,.46,.34)
+        carve("Eye",s*.82,4.96,-3.41,.32,.32,.32,0,trim)
+        for j=0,5 do carve("Marigold",s*(1.29-j*.24),4.12-j*.22,-2.31-j*.18,.49,.48,.48,0,j%2==0 and ochre or gold) end
     end
     p("Paved court",0,-4,-69,108,8,166,ash,M.Cobblestone,true)
     for j=0,9 do

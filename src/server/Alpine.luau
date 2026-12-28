@@ -104,6 +104,14 @@ return function(map,base,station)
         local gap=(d>=1495 and d<=1570) or (d>3452 and d<3550) or (d>4054 and d<4160)
         if gap then last=nil else
             local stake=q+V(0,.45,3.6*math.sin(d/83))
+            if d%2==1 then
+                local eye=stake+V(0,2,0)
+                line(stake-V(0,1,0),eye,.3,steel,M.Metal)
+                local pin=p("Safety clip",eye,V(.75,.75,.75),M.Metal,gold)
+                pin.Shape=Enum.PartType.Ball
+                game:GetService("CollectionService"):AddTag(pin,"DomePost")
+                station(eye,"Tether","Safety line","Clip / release",9)
+            end
             if last then line(last,stake,.17,red) end
             last=stake
             if d%5==0 then flag(q+V(0,0,5),d>4160 and red or gold) end

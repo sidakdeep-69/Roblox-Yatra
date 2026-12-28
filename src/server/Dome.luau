@@ -16,7 +16,10 @@ D.walls={{3480,3512},{4090,4122}}
 D.tiers={
  {name="Yellow",cost=0,price=0,cold=1,air=1,speed=1,charge=150,capacity=4},
  {name="Red",cost=550,price=80,cold=.8,air=.9,speed=1.1,charge=225,capacity=5},
- {name="Black",cost=1100,price=149,cold=.65,air=.8,speed=1.2,charge=300,capacity=6}
+ {name="Black",cost=1100,price=149,cold=.65,air=.8,speed=1.2,charge=300,capacity=6},
+ {name="Green",cost=180,price=39,cold=.94,air=.98,speed=1.04,charge=150,capacity=4,grade=1},
+ {name="Blue",cost=350,price=59,cold=.88,air=.95,speed=1.07,charge=225,capacity=5,grade=2},
+ {name="White",cost=810,price=109,cold=.73,air=.85,speed=1.15,charge=300,capacity=6,grade=3}
 }
 local function smooth(v)
     v=math.clamp(v,0,1)
@@ -41,6 +44,17 @@ function D.altitude(y)
     end
     return 6831
 end
+function D.ice(d)
+    return (d>1660 and d<1750) or (d>3090 and d<3220) or (d>4480 and d<4610)
+end
+function D.exposure(d,clock)
+    if d<280 or d>4920 or math.abs(d-1535)<76 or math.abs(d-4400)<25 then return end
+    for _,camp in ipairs(D.camps) do if math.abs(d-camp)<34 then return end end
+    for _,wall in ipairs(D.walls) do if d>wall[1]-30 and d<wall[2]+30 then return end end
+    local t=clock%39
+    if t>=30 and t<36 then return "warn",math.ceil(36-t) end
+    if t>=36 then return "gust",math.floor(clock/39)%2==0 and 1 or -1 end
+end
 function D.surface(d,n,original)
     if d<55 then return original end
     local y,center=D.sample(d)
@@ -62,7 +76,13 @@ function D.surface(d,n,original)
         local distant=y-225+teeth*(395+206*flutes+116*noise(d/86,n/57,3))+rough
         route=math.max(route,distant)
     end
-    if d>5000 then route=route-math.min(680,math.max(0,d-5020)*1.44) end
+    if d>5020 then
+        local r=d-5020
+        route=route-math.min(610,r*1.65)
+        local crest=411+54*noise(n/120,3,2)
+        local teeth=math.max(0,1-math.abs(r-crest)/255)
+        route=route+teeth^1.6*(740+460*noise(n/115,2,4)+160*noise(n/45,d/65,8))
+    end
     if d<110 then route=route-4*(1-smooth((d-75)/35)) end
     local t=smooth((d-60)/19)*smooth((n+10)/40)
     if d<425 then t=t*(1-smooth((edge-49)/130)*(1-smooth((d-235)/190))) end
@@ -97,6 +117,7 @@ function D.surface(d,n,original)
     return h
 end
 function D.clear(s)
+    s.tether=nil
     s.lake,s.lakeStage,s.down,s.nextMark,s.rope=0,0,0,nil,nil
     s.oxygen=100
     s.ill=0
@@ -108,21 +129,22 @@ function D.spawn(s)
 end
 function D.refill(s)
     s.hp,s.warmth,s.energy,s.food,s.water,s.oxygen,s.ill=100,100,100,100,100,100,0
-    s.charge=D.tiers[s.suit].charge
+    s.charge=D.tiers[s.style or s.suit].charge
 end
 function D.equip(s,id)
     local tier=D.tiers[id]
     if not tier then return "Choose a kit." end
-    local key=id==2 and "ownsRed" or "ownsBlack"
+    local key="owns"..tier.name
     if s.meds+s.snacks+s.bottles>tier.capacity or 1+s.meds*.25+s.snacks*.5+s.bottles>tier.capacity then
         return "Use spare provisions before switching to a smaller pack."
     end
-    if id>1 and s[key]==0 then
+    if id>1 and s[key]~=1 then
         if s.coins<tier.cost then return "Need "..(tier.cost-s.coins).." more coins. Yellow is free." end
         s.coins=s.coins-tier.cost
         s[key]=1
     end
-    s.suit=id
+    s.style=id
+    s.suit=tier.grade or id
     s.gear=true
     D.refill(s)
     return tier.name.." kit equipped • Ice axe, crampons and harness",true
@@ -166,7 +188,7 @@ function D.update(s,d,h,n,now)
     return y,false,math.floor(math.clamp((d-78)/4902,0,1)*100)
 end
 function D.expose(s,dt,alt,weather,rest)
-    local tier=D.tiers[s.suit]
+    local tier=D.tiers[s.style or s.suit]
     local storm=weather=="Blizzard"
     local effort=s.rope and 1.35 or s.run and 1.2 or 1
     s.oxygen=s.oxygen or 100

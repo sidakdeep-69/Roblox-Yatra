@@ -1,6 +1,8 @@
 # Roblox-Yatra
 
-**Phase C2 · Kedar Dome** · [Setup, all script locations, test route and rollback notes](C2.md)
+**[Phase C3 · Field counters, gusts and summit tests](C3.md)**
+
+Previous build · **Phase C2 · Kedar Dome** · [Setup, all script locations, test route and rollback notes](C2.md)
 
 Start at the expanded Gaurikund entrance. Walk to recover stamina and sprint to spend it. Press P for your passport or J for the journal. At Kedarnath take the west gate on your left for the free yellow expedition kit. Reach the glacier lake, use both fixed ropes, stamp the summit and descend. The two old lake paths have been retired.
 

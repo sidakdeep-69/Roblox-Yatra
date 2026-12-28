@@ -72,6 +72,12 @@ function Village.build(ctx)
         local function b(...) return box(f,...) end
         b("Terraced foundation",0,-5,0,26,10,18,slate,M.Cobblestone,true)
         b("Plank floor",0,.05,0,26,.18,18,timber,M.WoodPlanks,true)
+        b("Chimney",7,9*floors+2,4,2,7,2,slate,M.Brick)
+        b("Flue cap",7,9*floors+5.6,4,2.55,.38,2.55,timber,M.Metal)
+        for j=-2,2 do
+            b("Roof rib",j*5,9*floors+2.9,0,.19,.34,1.55,timber,M.Wood)
+            b("Rafter end",j*5,9*floors-.64,-10,.36,.42,2.5,timber,M.Wood)
+        end
         b("Rear wall",0,4.5,8.6,26,9,.65,tint,M.Plaster,true)
         for _,s in ipairs({-1,1}) do
             b("Side wall",s*12.6,4.5,0,.7,9,17,tint,M.Plaster,true)
@@ -121,7 +127,7 @@ function Village.build(ctx)
         end
     end
     -- Cover the seams between shop aprons, including the back of spawn.
-    box(C(points[0]),"Bazaar paving",0,-3.05,-34,71,5.82,106,slate,M.Cobblestone,true)
+    box(C(points[0]),"Bazaar paving",0,-3.22,-36,71,5.82,102,slate,M.Cobblestone,true)
     box(C(points[23]),"Forest plaza",0,-3.05,-15,68,5.82,62,slate,M.Cobblestone,true)
     for _,side in ipairs({-1,1}) do
         for k=0,8 do
