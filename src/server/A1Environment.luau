@@ -64,7 +64,7 @@ function A1.new(ctx)
         {146,46},{154,46},{162,96},{166,90},{176,93},{188,100},{201,109},{213,113}}
     local function widthAt(x,z,u)
         local width=22+4*math.sin(u*1.37)+4.8*n(x/36,z/46,.26)+2.4*n(x/13,z/17,.83)
-        return width+10*smooth((55-math.abs(z-fallZ))/44)
+        return width+3.8*n(x/29,z/58,4.19)+10*smooth((55-math.abs(z-fallZ))/44)
             +10*math.sin(math.pi*math.clamp((u-24)/6,0,1))^2
     end
     local function channelFloor(x)
@@ -113,10 +113,10 @@ function A1.new(ctx)
         local high=111+math.max(0,far-125)*(.36+.44*ridge+.18*rib)
             +smooth(crest)*(114+65*n(z/184,x/290,3))+rough*.43
         -- Two side valleys break the continuous cliff behind the river.
-        local fork=math.min(math.abs(z+271+(x-225)*.49),math.abs(z+721-(x-210)*.38))
-        local saddle=smooth((x-160)/146)*smooth((155-fork)/137)
+        local fork=math.min(math.abs(z+271+(x-225)*.49),math.abs(z+721-(x-210)*.38),math.abs(z+108-(x-200)*.27))
+        local saddle=smooth((x-160)/146)*smooth((173-fork)/145)
         local blend=smooth((d-145)/156)
-        h=h+(high-h)*blend-saddle*math.min(126,math.max(0,h-water)*.56)
+        h=h+(high-h)*blend-saddle*math.min(235,math.max(0,high-water)*.67)
         -- Round over the gravel shelf into a submerged, uneven riverbed.
         local shore=water-8+math.max(0,bank+4)*1.03-6*smooth(-bank/16)+rough*.11
         h=h+(shore-h)*smooth((25-bank)/24)
@@ -161,6 +161,7 @@ function A1.new(ctx)
     -- Individual stone slabs with an overlapping load-bearing foundation.
     -- A continuous handrail follows the drop-off, except at rest landings.
     function first.trail(i,a,b,rise)
+        if i<=2 then return end -- The bazaar owns the first 72 studs.
         local axis=V(b.X-a.X,0,b.Z-a.Z)
         local length=axis.Magnitude
         local yaw=CFrame.lookAt(Vector3.zero,axis)
@@ -170,7 +171,7 @@ function A1.new(ctx)
         for j=1,steps do
             local p=a:Lerp(b,(j-.5)/steps)
             local f=C(p)*yaw
-            local depth=length/steps+(rise==0 and 0 or .35)
+            local depth=length/steps
             local overlap=(i<=2 or rise==0) and 0 or ((j==1 or j==steps) and 5 or 0)
             part("Trail foundation",V(15.4,6.1,depth+overlap),f*C(0,-3.19,0),stone,M.Cobblestone,true)
             local cut=rand(-1.6,1.6)
@@ -179,8 +180,8 @@ function A1.new(ctx)
                 local w=left and 7.6+cut or 7.6-cut
                 local x=left and (-7.62+w/2) or (7.62-w/2)
                 local tone=rng:NextInteger(102,139)
-                part("Split slate paver",V(w-.10,.28,depth-.07+overlap*.55),
-                    f*C(x,-.09+.018*(i%2),0),rgb(tone+8,tone+5,tone),M.Slate,true)
+                part("Split slate paver",V(w-.10,.28,depth-.08),
+                    f*C(x,-.08+.065*(i%2),0),rgb(tone+8,tone+5,tone),M.Slate,true)
             end
             if i>2 and i<23 and i~=12 and i~=13 then
                 part("Uphill dry stone base",V(1.5,2.3,depth+.2),f*C(-7.8,-.10,0),rgb(102,108,105),M.Cobblestone,true)
@@ -200,7 +201,7 @@ function A1.new(ctx)
                     end
                     return (C(p)*yaw*C(8.1,y,0)).Position
                 end
-                for j=0,3 do
+                for j=0,2 do
                     local f=C(edge(a,1.83):Lerp(edge(b,1.83),j/3))
                     part("Rail post",V(.32,3.2,.32),f,iron,M.Metal,true)
                     part("Rail footing",V(.70,.35,.70),C(edge(a,.50):Lerp(edge(b,.50),j/3)),stone,M.Cobblestone,true)
@@ -214,13 +215,16 @@ function A1.new(ctx)
     local function pine(p,s,detail)
         local f=C(p)*rot(0,rand(0,6.28),rand(-.038,.038))
         local bark=rgb(87,66,47)
+        local carrier=part("Deodar canopy",V(.2,.2,.2),f,bark,M.Wood,false)
+        carrier.Transparency=1
+        carrier:SetAttribute("PineScale",s)
         local function at(x,y,z) return (f*C(x*s,y*s,z*s)).Position end
         trunk(at(0,-1,0),at(.14,14,0),1.20*s,bark)
         trunk(at(.14,14,0),at(.10,28,0),.62*s,bark)
         local hue=rand(-7,8)
         for level=0,6 do
             local reach=(8.7-level*1.13)*s
-            local count=detail and (level<4 and 5 or 3) or (level<4 and 3 or 2)
+            local count=detail and (level<4 and 4 or 3) or (level<4 and 3 or 2)
             local y=(6.6+level*3.05+rand(-.52,.52))*s
             for j=1,count do
                 local phi=j*6.283/count+level*2.399+rand(-.22,.22)
@@ -239,15 +243,18 @@ function A1.new(ctx)
                 needle.Color=rgb(32+level*3+hue,63+level*4+hue,48+level*3+hue)
                 needle.Size=V(branchLen*rand(.7,.99), (3.5-level*.14)*s,branchLen)
                 needle.CFrame=a*C(0,y+.4*s,-branchLen*.47)*rot(rand(-.21,.02),0,rand(-.23,.23))
-                needle.Parent=folder
+                needle.Parent=carrier
                 if detail and level<4 and j%2==0 then
                     local tuft=part("Needle cluster",V(branchLen*.47,1.5*s,branchLen*.53),a*C(0,y-.48*s,-branchLen*.67)*rot(-.32,.36,.23),rgb(27+hue,57+hue,42+hue),M.Grass,false)
                     tuft.Shape=Enum.PartType.Ball
+                    tuft.Parent=carrier
                 end
             end
         end
         local crown=part("Leader",V(2.9*s,5.8*s,2.9*s),f*C(0,27.2*s,0),rgb(54+hue,93+hue,65+hue),M.Grass,false)
         crown.Shape=Enum.PartType.Ball
+        crown.Parent=carrier
+        game:GetService("CollectionService"):AddTag(carrier,"YatraCedar")
     end
     local function sign(cf,words,w,h)
         local panel=part("Painted timber sign",V(w,h,.26),cf,rgb(46,81,77),M.Wood,false)
@@ -309,14 +316,14 @@ function A1.new(ctx)
         sound.SoundId="rbxassetid://"..id
         sound.Volume=volume
         sound.Looped=true
-        sound.RollOffMinDistance=12
+        sound.RollOffMinDistance=range*.17
         sound.RollOffMaxDistance=range
         sound:Play()
     end
     function first.scenery(surface)
         if workspace:GetAttribute("YatraManualTerrain")~=true then
-        terrain.WaterColor=rgb(66,126,131)
-        terrain.WaterTransparency=.4
+        terrain.WaterColor=rgb(43,107,119)
+        terrain.WaterTransparency=.33
         terrain.WaterReflectance=.12
         terrain.WaterWaveSize=.17
         terrain.WaterWaveSpeed=12
@@ -361,10 +368,10 @@ function A1.new(ctx)
                                 trunk(p-V(0,1,0),tip,.83*scale,rgb(76,64,43))
                                 for l=1,6 do
                                     local hue=rand(-10,11)
-                                    local angle=l*2.4
+                                    local angle=l*2.4+tip.Z*.21
                                     local spread=(6-l)*.8*scale
                                     rock("Himalayan oak",tip+V(math.sin(angle)*spread,(l-3)*1.45*scale,math.cos(angle)*spread),
-                                        V(6,7,6)*scale,rgb(55+hue,88+hue,49+hue),M.Grass)
+                                        V(6.4,4.8+math.sin(l),5.7)*scale,rgb(55+hue,88+hue,49+hue),M.Grass)
                                 end
                             else
                                 for l=-1,1 do
@@ -525,24 +532,29 @@ function A1.new(ctx)
         end
         local function point(x,y,z) return V(x,fallY+y,spineZ(x)+z) end
         local tiers={
-            {point(165,96.6,0),point(149,53.8,0),11},
-            {point(145,54.6,0),point(130,21.9,0),15},
-            {point(125,22.6,0),point(109,-.65,0),18}
+            {point(163,98,0),point(142,53,1),11},
+            {point(143,56,1),point(122,21,-1),15},
+            {point(123,24,-1),point(105,-.65,0),18}
         }
         local prior=point(183,99,1)
         for i,tier in ipairs(tiers) do
             local lip,pool,w=table.unpack(tier)
+            if i==1 then
             ribbon(pivot,prior,lip,w*.85,w,.18,rgb(94,157,162),0)
             ribbon(pivot,prior+V(0,.34,0),lip+V(0,.34,0),w*.98,w,.12,rgb(188,221,220),0,1.25)
+            end
+            -- Foam overlaps the next lip, avoiding daylight between tiers.
+            ribbon(pivot,lip+V(.6,.6,0),pool-V(.4,0,0),w*.84,w*1.32,.38,rgb(155,208,215),7,1.7)
+            plume(pool+V(-1,2,0),w*1.3,5,12,1.8,V(-7,-6,0))
             -- Off-centre divides change the width, throw and landing of each jet.
             for lane=-2,2 do
                 local offset=(lane+rand(-.14,.14))*w/5
                 local split=(i==2 and lane>0) and 2.5 or 0
                 local line=lip+V(rand(-.7,.3),rand(-.2,.4),offset)
                 local endP=pool+V(rand(-1.1,1),0,offset*1.22+split+rand(-1,1))
-                local arc=rand(6.4,8.2)
+                local arc=rand(7.5,11.5)
                 local width=w*rand(.2,.28)
-                ribbon(pivot,line,endP,width,width*1.44,rand(.16,.33),
+                ribbon(pivot,line,endP,width,width*1.44,rand(.4,.58),
                     lane%2==0 and rgb(121,180,185) or rgb(167,209,215),arc)
                 local shift=V(-.5,.2,rand(-1,1))
                 ribbon(pivot,line+shift,endP+shift,width*.86,width*1.86,.09,
@@ -550,7 +562,7 @@ function A1.new(ctx)
             end
             plume(lip,w*.82,1.3,12,1,V(-28,-2*(lip.Y-pool.Y),0))
             local spray=plume(pool,w,8.8,18,1.6,V(-4,-6,0))
-            if i==3 then soundAt(spray,9116496231,.41,195) end
+            if i==3 then soundAt(spray,9116496231,.32,210) end
             for _,side in ipairs({-1,1}) do
                 for j=1,5 do
                     local p=pool:Lerp(lip,j/6)+V(5,0,side*(w*.74+rand(2,6)))
@@ -559,19 +571,18 @@ function A1.new(ctx)
                     if j%2==1 then flake.Shape=Enum.PartType.Ball end
                 end
             end
-            prior=pool+V(0,1.1,0)
         end
         for j=1,8 do
             local a=V(109,fallY+.54,fallZ+rand(-10,9))
             ribbon(pivot,a,a+V(-rand(8,16),-.36,rand(0,12)),rand(2,5),.18,.08,rgb(212,238,236),0,rand(.6,1.3))
         end
-        for i=2,20,6 do
+        for i=2,23,5 do
             local a=points[i]
-            local x,z=a.X+104,a.Z
+            local x,z=a.X+stream(i),a.Z
             local h,_,w=surface(x,z)
             local emitter=part("Mandakini sound",V(1,1,1),C(x,w or h,z),rgb(255,255,255),M.SmoothPlastic,false)
             emitter.Transparency=1
-            soundAt(emitter,9116496231,.15,175)
+            if w then soundAt(emitter,9116496231,.12,160) end
         end
         -- Rest shelter, decorative seating, route sign and prayer flags.
         local a=points[12]

@@ -22,6 +22,18 @@ return function(points,oval)
             local p=oval(id,C(center),size*1.6,size,size*1.32,snow and rgb(222+j%3*8,232,242) or rgb(107,83,63),
                 snow and Enum.Material.Snow or Enum.Material.Rock)
             p.Transparency=1
+            if j<=5 then
+                local dust=Instance.new("ParticleEmitter",p)
+                dust.Name="Powder"
+                dust.Enabled=false
+                dust.Texture="rbxasset://textures/particles/smoke_main.dds"
+                dust.Rate=8
+                dust.Speed=NumberRange.new(2,5)
+                dust.Lifetime=NumberRange.new(.45,.85)
+                dust.Size=NumberSequence.new(3,snow and 13 or 7)
+                dust.Color=ColorSequence.new(snow and rgb(230,240,249) or rgb(173,151,123))
+                dust.Transparency=NumberSequence.new(.32,1)
+            end
             z.pieces[j]=p
         end
         zones[id]=z
@@ -49,12 +61,19 @@ return function(points,oval)
                     if t>0 and t<1 then
                         local x=dust and (31-17*t) or (43-68*t)
                         local y=math.max(0,x-4)^1.25*.57+1.6+math.sin(t*3.14)*z.strength
-                        p.Transparency=dust and .66 or (z.snow and .1 or 0)
+                        if j<=5 then p.Powder.Enabled=dust end
+                        p.Transparency=dust and 1 or (z.snow and .1 or 0)
                         p.CFrame=C(z.pos+V(z.side*x,y,(j*7)%29-14))*R(j,t*5,t*8)
-                    elseif p.Transparency~=1 then p.Transparency=1 end
+                    else
+                        if j<=5 then p.Powder.Enabled=false end
+                        if p.Transparency~=1 then p.Transparency=1 end
+                    end
                 end
             elseif z.start and not z.done then
-                for _,p in ipairs(z.pieces) do p.Transparency=1 end
+                for j,p in ipairs(z.pieces) do
+                    if j<=5 then p.Powder.Enabled=false end
+                    p.Transparency=1
+                end
                 z.done=true
             end
         end

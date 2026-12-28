@@ -32,11 +32,17 @@ return function(char,s)
     local ochre=(mountain or (s.style or 1)>1) and suit or rgb(221,128,43)
     local dark=rgb(33,62,65)
     local pack=C(0,-torso.Size.Y*.07,torso.Size.Z*.5+(mountain and .57 or .42))
-    attach(torso,pack,V(1.66,1.92,.86),dark)
+    attach(torso,pack,V(1.56,1.75,.8),dark)
+    attach(torso,pack*C(0,.54,.17),V(1.76,.79,.83),ochre).Shape=Enum.PartType.Ball
+    for sign=-1,1,2 do
+        attach(torso,pack*C(sign*.76,-.35,.11),V(.39,.88,.61),dark).Shape=Enum.PartType.Ball
+        attach(torso,pack*C(sign*.76,-.01,.11),V(.27,.19,.36),rgb(146,175,179))
+        attach(torso,pack*C(sign*.53,-.06,.66),V(.22,.18,.08),rgb(189,199,196),M.Metal)
+    end
     attach(torso,pack*C(0,-.28,.5),V(1.37,.83,.26),ochre)
-    attach(torso,pack*C(0,.89,0),V(2.04,.62,.62),rgb(144,89,55)).Shape=Enum.PartType.Cylinder
+    attach(torso,pack*C(0,.89,0),V(1.96,.55,.55),ochre).Shape=Enum.PartType.Cylinder
     for _,side in ipairs({-1,1}) do
-        attach(torso,pack*C(side*.55,.25,.48),V(.13,1.59,.12),rgb(224,191,127))
+        attach(torso,pack*C(side*.55,.25,.48),V(.13,1.59,.14),rgb(224,191,127))
     end
     if mountain then
         local steel=rgb(158,176,188)
@@ -44,6 +50,7 @@ return function(char,s)
         for j=0,3 do
             attach(torso,C(0,torso.Size.Y*(j/4-.375),0),V(torso.Size.X+.32,torso.Size.Y*.29,torso.Size.Z+.35),suit)
         end
+        attach(torso,C(0,0,-torso.Size.Z*.5-.185),V(.067,torso.Size.Y,.055),strap)
         attach(torso,C(0,-torso.Size.Y*.39,0),V(torso.Size.X+.43,.2,torso.Size.Z+.48),strap)
         for _,sign in ipairs({-1,1}) do
             local side=sign==1 and "Right" or "Left"

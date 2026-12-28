@@ -42,21 +42,42 @@ Random={new=function() return {NextNumber=function(_,a,b) return a and (a+b)/2 o
 math.noise=function(x,y,z)return math.sin(x+y+z)*.47 end
 local model
 local spans=0
+local function immediate(f) f() end
+task={spawn=immediate,wait=function()end}
+local triangles,attempts=0,0
+local function create()
+    attempts=attempts+1
+    local vertices={}
+    return {
+        AddColor=node,SetFaceColors=node,GetCenter=function() return v(0,0,0) end,
+        AddVertex=function(_,p) vertices[#vertices+1]=p return #vertices end,
+        AddTriangle=function(_,a,b,c)
+            assert((vertices[b]-vertices[a]):Cross(vertices[c]-vertices[a]).Y>0)
+            triangles=triangles+1
+            return triangles
+        end,
+        GetVertices=function() return {} end,Destroy=node
+    }
+end
 Instance.new=function(k)
  parts=parts+1
- if k=="WedgePart" then spans=spans+1 end
+ if k=="WedgePart" or k=="SpecialMesh" then spans=spans+1 end
  local x=node()
  if k=="Model" then model=x end
  return x
 end
-for _,mobile in ipairs({true,false}) do
-    game.GetService=function()return {Heartbeat=signal,TouchEnabled=mobile} end
+for _,mode in ipairs({"mobile","desktop","denied"}) do
+    local mobile=mode=="mobile"
+    triangles,attempts=0,0
+    game.GetService=function()return {Heartbeat=signal,TouchEnabled=mobile,CreateEditableMesh=mode=="denied" and function() attempts=attempts+1 return nil end or create,CreateMeshPartAsync=node} end
     model=nil
     parts,spans=0,0
     local f=dofile("src/client/CloudSea.luau")
     f(player)
     tick(.2)
-    assert(model and model.Parent==workspace and spans>210)
+    assert(model and model.Parent==workspace and spans==0 and parts==1+3*(mobile and 38 or 68))
+    assert(attempts==(mode=="denied" and 1 or mobile and 4 or 6))
+    assert(triangles==(mode=="denied" and 0 or mobile and 3072 or 8640))
     local n=parts
     root.Position=crown-v(0,290,0)
     tick(.2)
@@ -64,5 +85,5 @@ for _,mobile in ipairs({true,false}) do
     root.Position=crown
     tick(.2)
     assert(model.Parent==workspace and parts==n)
-    print("Summit layer passed",mobile and "mobile" or "desktop",spans,"horizon wedges, reuses cached backdrop")
+    print("Summit layer passed",mode,triangles,"triangles, no wall or solid clouds, reuses cached backdrop")
 end

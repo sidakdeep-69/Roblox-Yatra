@@ -1,0 +1,159 @@
+-- Portable smoke test. Stub transforms, synthetic noise and voxel counts
+-- cannot establish visual quality, engine collision or frame rate.
+local function read(path)
+    local stream=assert(io.open(path))
+    local text=stream:read("*a")
+    stream:close()
+    return text
+end
+local stub=[==[
+local obj={}
+local mt={__index=obj}
+function obj.new(x,y,z) return setmetatable({X=x or 0,Y=y or 0,Z=z or 0,Magnitude=40},mt) end
+function mt.__add(a,b) return obj.new(a.X+b.X,a.Y+b.Y,a.Z+b.Z) end
+function mt.__sub(a,b) return obj.new(a.X-b.X,a.Y-b.Y,a.Z-b.Z) end
+function mt.__div(a,b) return obj.new(a.X/b,a.Y/b,a.Z/b) end
+mt.__mul=function(a,b)return a end
+function obj:Lerp(b,t)return obj.new(self.X+(b.X-self.X)*t,self.Y+(b.Y-self.Y)*t,self.Z+(b.Z-self.Z)*t) end
+obj.Position=obj.new(0,1,2)
+obj.FindFirstChildOfClass=function()end
+obj.Parent=obj
+script=obj
+for _,k in ipairs({'NumberRange','ColorSequence','NumberSequence','NumberSequenceKeypoint'}) do _G[k]=obj end
+obj.IsStudio=function()return true end
+obj.SetAttribute=function()end
+obj.Create=obj.new
+obj.Play=function()end
+obj.RenderStepped=obj
+TweenInfo=obj
+obj.Angles=obj.new
+obj.fromRGB=obj.new
+obj.lookAt=obj.new
+obj.fromScale=obj.new
+obj.WaitForChild=obj.new
+obj.GetAttribute=function()end
+obj.GetAttributeChangedSignal=obj.new
+obj.Connect=function()end
+obj.GetPlayers=function()return {} end
+obj.GetService=function()return obj end
+obj.NextNumber=function(_,a,b)return (a+b)/2 end
+obj.NextInteger=function(_,a,b)return math.floor((a+b)/2) end
+for _,k in ipairs({'PlayerAdded','PlayerRemoving','OnServerEvent','Triggered','Terrain','LocalPlayer','Activated','InputBegan'})do obj[k]=obj end
+for _,k in ipairs({'Instance','CFrame','Color3','UDim2','Vector3','Vector2','workspace','game','Random','Region3'})do _G[k]=obj end
+Enum=setmetatable({},{__index=function(_,k)return setmetatable({},{__index=function(_,s)return s end}) end})
+math.noise=function(x,z,w)return math.sin(x+z+w)*.55 end
+math.clamp=function(a,b,c)return math.min(c,math.max(a,b))end
+local tiles=0
+function obj:WriteVoxels(r,res,m,o)
+ assert(#m==16 and #m[1][1]==16 and #m[1]>0)
+ tiles=tiles+1
+end
+task={defer=function(f,a)f(a)end,wait=function()return .1 end,spawn=function(f)if tiles==0 then coroutine.resume(coroutine.create(function()end))end end}
+
+obj.BindToClose=function() end
+obj.UpVector=obj.new(0,1,0)
+obj.Unit=obj.new(1,0,0)
+obj.AbsoluteSize=obj.new(800,600,0)
+obj.PromptButtonHoldBegan=obj
+obj.PromptButtonHoldEnded=obj
+obj.Heartbeat=obj
+obj.OnClientEvent=obj
+obj.AddTag=function()end
+obj.GetTagged=obj.GetPlayers
+obj.GetInstanceAddedSignal=obj.new
+obj.GetInstanceRemovedSignal=obj.new
+obj.GetPropertyChangedSignal=obj.new
+obj.fromOffset=obj.new
+UDim=obj
+obj.newOrigin=obj.new
+local names={}
+obj.WaitForChild=function(_,name) if name=="YatraBag" then return obj end return name end
+local function require(name) assert(names[name],name) return names[name] end
+]==]
+for _,name in ipairs({'CommerceConfig','Commerce','SupportBoxes','Figures','Progress','ProfileStore','BadgeIds','Routes','Dome','Climb','Alpine','Field','Climate','Highlands','Slides','Summit','Market','TrailVillages','A1Environment','Trek','Outfit','Sessions'}) do
+    stub=stub..'\nnames["'..name..'"]=(function()\n'..read("src/server/"..name..".luau")..'\nend)()\n'
+end
+local src=read("src/server/Trail.server.luau")
+local loop=assert(src:find("while true do\n    local dt",1,true))
+src=src:sub(1,loop-1):gsub("task%.spawn%(valley%)","valley()")
+local checks=[==[
+assert(tiles==2869 and #rises==144 and #bends==145)
+assert(opening.teaCounter and shops[opening.teaPrompt]==opening.teaCounter)
+for i=1,144 do
+ assert(rises[i]/math.max(6,math.ceil(rises[i]/.65))<=.65)
+ if i>=25 and i<=30 then assert(points[i].Y==points[24].Y and points[i].X==points[24].X) end
+end
+for x=-54,54 do
+ for z=-152,14 do
+  local ground=surface(points[N].X+x,points[N].Z+z)
+  assert(ground<=points[N].Y-2 and ground>=points[N].Y-8)
+  assert(math.abs(x)<66 and z> -161)
+ end
+end
+local highRoad=0
+for i=31,144 do
+ local a,b=points[i-1],points[i]
+ for j=1,36 do
+  local p=a:Lerp(b,j/36)
+  for x=-6,6 do
+   local h,m,w=surface(p.X+x,p.Z)
+   assert(h<=p.Y-.8 and not w,"high road "..i.." "..j.." "..x.." "..h.." "..p.Y)
+   highRoad=highRoad+1
+  end
+ end
+end
+print(highRoad,"high trail clearance checks passed")
+print("18203 summit foundation and boundary checks passed")
+local samples=0
+for i=1,24 do
+ local a,b=points[i-1],points[i]
+ local length=math.sqrt(36^2+(b.X-a.X)^2)
+ for j=0,36 do
+  local p=a:Lerp(b,j/36)
+  for offset=-8,8,1 do
+   local x,z=p.X+offset*36/length,p.Z+offset*(b.X-a.X)/length
+   local h,m,w=surface(x,z)
+   assert(h<p.Y-2 and not w, "road "..i.." "..j.." "..offset.." "..h.." "..p.Y)
+   samples=samples+1
+  end
+ end
+end
+for j=0,1080 do
+ local u=j/36
+ local i=math.floor(u)
+ local a=points[i]:Lerp(points[i+1],u-i)
+ local t=math.clamp((u-24)/6,0,1)
+ local x=a.X+(u<24 and 105+11*math.sin(j/105) or (105+11*math.sin(864/105))*(1-2*t*t*(3-2*t)))
+ local h,_,w=surface(x,-j)
+ assert(w and w>h and w<a.Y-20,"river "..j.." "..h)
+end
+for j=0,144 do
+ local p=points[15]:Lerp(points[19],j/144)
+ assert(surface(p.X,p.Z)<p.Y-2)
+end
+print(samples,"paving samples, 1081 channel points, 145 timber samples, 2869 voxel tiles passed")
+
+-- Inspect neighboring terrain sample heights at the outer tread edges.
+local lowest=100
+for i=34,141 do
+    local a,b=points[i-1],points[i]
+    local dx=b.X-a.X
+    local len=math.sqrt(dx*dx+36*36)
+    for j=1,17 do
+        local p=a:Lerp(b,j/18)
+        for side=-7,7,14 do
+            local x,z=p.X+36*side/len,p.Z+dx*side/len
+            local x0,z0=math.floor((x-2)/4)*4+2,math.floor((z-2)/4)*4+2
+            for xx=x0,x0+4,4 do
+                for zz=z0,z0+4,4 do
+                    local h=surface(xx,zz)
+                    lowest=math.min(lowest,p.Y-h)
+                    assert(h<p.Y-.4,"Tread interference at "..i.." near "..xx..","..zz)
+                end
+            end
+        end
+    end
+end
+print("Outer tread grid clearance",lowest)
+]==]
+assert(load(stub..src..checks,"world"))()

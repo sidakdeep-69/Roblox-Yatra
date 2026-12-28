@@ -68,14 +68,15 @@ local function range(d,n)
     local fold=noise((n+d*.32)/117,d/177,3.14)
     local west=5390+47*math.sin(u/173)+31*warp
     local relief=19*warp+11*fold+5*noise(d/42,n/58,4.87)
-    local skyline=2078+217*bump((u-159)/244)+120*bump((u+322)/225)-75*bump((u+96)/144)
+    local skyline=2028+217*bump((u-159)/244)+120*bump((u+322)/225)-75*bump((u+96)/144)
     local run=d-west
     local chutes=math.abs(noise((n+.43*run)/86,run/242,.51))
     local cornice=math.abs(noise((n-.28*run)/36,run/115,4.27))
     relief=relief+27-61*chutes-19*cornice+6*noise(d/25,n/19,2.5)
     local across=run
     local cut=math.sqrt(across*across+450)-21
-    local wall=skyline-cut*(across<0 and 1.16 or .94)
+    local saddle=104*bump((u-12)/110)+83*bump((u+180)/102)
+    local wall=skyline-saddle+32*noise(d/75,n/90,1)-cut*(across<0 and 1.16 or .94)
     local along=d-4940
     local flank=math.sqrt((math.abs(u)-448-36*math.sin(along/156)-28*warp)^2+460)-21
     local rim=2070+140*bump((along+(u>0 and 173 or 92))/226)
@@ -156,13 +157,18 @@ function D.surface(d,n,original)
     end
     if d>1860 and d<2680 then
         -- Glacial cirque, an eroded gravel lip and a deep central bowl.
-        local r=math.sqrt(((d-2270)/241)^2+((n-409)/158)^2)
+        local east=(d-2270)/241
+        local north=(n-409)/158
+        local bay=east+.18*math.sin(north*3.7)+.09*noise(n/67,d/71,2)
+        local r=math.sqrt(bay^2+(north+.14*east)^2)
+            +.21*bump((d-2381)/66)*bump((n-524)/86)
+            -.13*bump((d-2144)/77)*bump((n-324)/65)
             +.066*noise(d/41,n/38,.7)+.04*math.sin(d/38+n/59)
-        local shelf=smooth((n-230)/40)*smooth((1.48-r)/.44)
+        local shelf=smooth((edge-24)/36)*smooth((n-230)/40)*smooth((1.48-r)/.44)
         if shelf>0 then
             local bed=819+math.clamp((r-1)*109,-48,37)+rough*.16
             h=h+(bed-h)*shelf
-            if h<818 and r<1.09 and n>250 then return h,819 end
+            if h<819 and r<1.16 and n>243 then return h,819 end
         end
     end
     if d>=1516 and d<=1556 then
