@@ -2,15 +2,16 @@
 local survey=script and require(script.Parent:WaitForChild("Garhwal")) or dofile("src/server/Garhwal.luau")
 local D={survey=survey}
 D.nodes={
- {43,0,37},{110,0,37},{310,84,156},{480,130,310},{640,218,207},
- {870,327,389},{892,327,389},{1110,420,585},{1320,489,390},
- {1430,546,454},{1480,546,454},{1670,636,597},{1810,716,495},
- {1930,771,290},{2150,832,204},{2320,832,204},{2470,865,198},
- {2670,941,405},{2850,1048,562},{2880,1048,562},{3130,1156,410},
- {3330,1244,558},{3450,1291,492},{3480,1291,492},{3512,1427,492},
- {3540,1427,492},{3730,1506,608},{3890,1572,428},{4060,1670,318},
- {4090,1670,318},{4122,1792,318},{4160,1792,318},{4388,1909,546},{4412,1909,546},
- {4550,1974,430},{4770,2076,570},{4870,2134,518},{4960,2190,468},{5020,2190,468}}
+ {43,0,37},{110,0,37},{252,55,172},{365,87,175},{524,146,389},
+ {730,241,559},{864,327,600},{899,327,600},{1070,398,686},{1170,437,609},
+ {1320,497,356},{1430,546,454},{1480,546,454},{1670,626,569},
+ {1810,698,431},{1930,761,290},{2150,832,204},{2320,832,204},
+ {2470,856,183},{2670,962,296},{2846,1048,346},{2886,1048,346},
+ {3100,1132,183},{3280,1228,117},{3442,1291,202},{3480,1291,202},{3512,1427,202},
+ {3540,1427,202},{3660,1488,329},{3810,1552,187},{3970,1632,236},
+ {4057,1670,354},{4090,1670,354},{4122,1792,354},{4160,1792,354},
+ {4270,1868,567},{4388,1909,746},{4412,1909,746},{4560,1940,1054},
+ {4710,2017,1255},{4810,2073,1349},{4910,2148,1481},{4960,2190,1500},{5020,2190,1500}}
 D.camps={78,881,1455,2260,2865,3460,4075,4980}
 D.names={"Outfitter","Base camp","Glacier","Mirror Lake","High camp","Blue wall","Upper pitch","Kedar Dome"}
 D.walls={{3480,3512},{4090,4122}}
@@ -94,37 +95,34 @@ function D.cover(d,n,axis,h,east,north,original,water)
     if h<386 and grade>.24 then return m.Pebble end
     return m.Snow
 end
+-- Survey heights are absolute. Expedition game coordinates remain relative to the gate.
 function D.surface(d,n,original)
     if d<55 then return original end
     local y,center=D.sample(d)
-    local noise=math.noise
     local side=n-center
     local edge=math.abs(side)
-    local rough=noise(d/71,n/86,7)*14+noise(d/29,n/33,3)*4
-    local upper=smooth((d-3870)/440)
-    -- Register the surveyed slopes to the trail. Beyond the shoulder the
-    -- height field follows the sampled basin, independent of trail bends.
-    local reach=math.max(edge,d-5010)
-    local shoulder=smooth((reach-9)/69)
-    local crest=smooth((d-4110)/380)
-    local a=survey(d,n)
-    local b=survey(d+44,n-48)
-    local erosion=math.abs(a-b)
-    local bench=.5*(select(1,D.sample(d-98))+D.sample(d+98))
-    local stone=bench+2.65*a-.91*erosion+rough
-    local valley=stone+math.clamp((n-470)*.31,-118,136)
-    local high=1935+3.42*a-1.2*erosion+rough
-    high=math.clamp(high,1660,2310)
-    local ravine=math.abs(math.sin((d+.42*n+1.2*a)/49+.54*math.sin(n/58)+.64*math.sin(d/83)))
-    high=high+(12-42*ravine)*smooth((high-1660)/110)
-    local basin=valley+(high-valley)*crest
-    local ridge=y+rough*shoulder*.42-shoulder*math.min(285,reach*(.44+.62*upper))
-    local route=ridge+(basin-ridge)*smooth((reach-38)/178)
-    route=route+crest*shoulder*(18-37*ravine)*smooth((route-1660)/100)
-    local glacial=bump((d-1490)/498)
-    local fluting=math.sin((d+.63*n+a*.6)/28)
-    route=route+glacial*shoulder*(142*bump((n-763-23*fluting)/142)
-        -95*bump((n-302)/130)+22*fluting+19*math.abs(math.sin((n-d*.32)/21)))
+    local noise=math.noise
+    local rough=noise(d/114,n/78,7)*6+noise(d/32,n/17,3)*2
+    local terrain=survey(-8-d,5184+n)-800
+    local reach=math.max(edge,d-5020)
+    local crest=smooth((d-4120)/370)
+    local width=13-crest*5
+    local shoulder=smooth((reach-width)/(136+crest*14))
+    local depth=math.max(0,reach-width)
+    -- A wind-scoured crest, a sheltered eastern flank and two short ice pitches.
+    local lip=depth*(.026-crest*(side<0 and .74 or .51))
+    local angle=math.min(math.abs(d-3496),math.abs(d-4106))
+    local pitch=1-smooth((angle-18)/44)
+    local bench=y+lip*(1-pitch)+rough*smooth(depth/38)
+    local route=bench+(terrain-bench)*shoulder
+    if d>=5020 then
+        local tail=smooth((d-5020)/98)
+        route=route+(terrain-route)*tail
+    end
+    if d>1110 and d<1850 then
+        local fan=bump((d-1480)/370)*smooth((side-24)/85)*smooth((436-side)/121)
+        route=route+fan*(11*math.sin((d+.35*n)/22)+7*math.sin((d+.31*n)/8))
+    end
     for _,v in ipairs(D.faults) do
         local offset=d-v[1]
         if math.abs(offset)<130 then
@@ -135,18 +133,9 @@ function D.surface(d,n,original)
         end
     end
     if d<110 then route=route-4*(1-smooth((d-75)/35)) end
-    local t=smooth((d-60)/19)
-    if d<425 then
-        local fade=smooth((d-235)/190)
-        t=t*(1-smooth((edge-49)/130)*(1-fade))*(1-(1-smooth((n+10)/40))*(1-fade))
-    end
-    -- Sink the outermost tile edges into the inversion. The summit view
-    -- should never expose a vertical cut where the generated map stops.
-    if d>4150 then
-        local edgeFade=smooth(math.max((d-5505)/115,(n-967)/115,(-12-n)/112))
-        route=route+math.min(0,1830-route)*edgeFade*smooth((d-4150)/340)
-    end
-    local h=original+(route-original)*t
+    local localWeight=smooth((d-55-math.max(0,edge-36)*.62)/9)
+    localWeight=localWeight+(1-localWeight)*smooth((d-240)/135)
+    local h=original+(route-original)*localWeight
     -- Keep the tent platforms level and trim the mountain behind the camps.
     for _,mark in ipairs(D.camps) do
         if math.abs(d-mark)<52 then

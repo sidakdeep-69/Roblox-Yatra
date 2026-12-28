@@ -1,5 +1,9 @@
 # Roblox-Yatra
 
+**[Current terrain · Mandakini setup, asset import, baking and rollback](Geography.md)**
+
+Use a clean unbaked copy. The old C-Massif terrain is incompatible. Earlier phase notes describe historical builds.
+
 **[Phase E · Storefront, pricing and activation](E.md)**
 
 **[Phase D · Party controls, missions and multiplayer tests](D.md)**
@@ -28,10 +32,10 @@ A free trek from Gaurikund to Kedarnath. The prototype represents 17 km on a com
 
 ## Run with Rojo 7
 
-1. Clone the project with `git clone https://github.com/sidakdeep-69/Roblox-Yatra.git` and enter the directory with `cd Roblox-Yatra`.
+1. Clone the project with `git clone https://github.com/sidakpahuja/Roblox-Yatra.git` and enter the directory with `cd Roblox-Yatra`.
 2. On Linux x86_64, run `bash install-rojo.sh` if Rojo 7 is missing. Install the [Studio plugin](https://create.roblox.com/store/asset/13916111004).
 3. Run `bash serve.sh` here or choose another port with `bash serve.sh 34873`.
-4. In Studio, save a backup of the existing Yatra place, stop Play and connect to 127.0.0.1 on the selected port (default 34872). Check the new script paths against the [C4 guide](C4.md). A new empty place also works if you remove the template floor and spawn first.
+4. In Studio, save a backup of the existing Yatra place, stop Play and connect to 127.0.0.1 on the selected port (default 34872). Check the new script paths against the [Mandakini guide](Geography.md). A new empty place also works if you remove the template floor and spawn first.
 5. Save the place and press F5. The world builds during Play. Wait for the Kedar Dome ready message before judging distant scenery.
 
 ## Playtest

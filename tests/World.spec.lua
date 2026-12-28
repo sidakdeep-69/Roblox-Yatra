@@ -44,7 +44,7 @@ CFrame=setmetatable({new=function(x,y,z) if type(x)=="table" and x.X then return
 Enum=setmetatable({},{__index=function(_,k)return setmetatable({},{__index=function(_,s)return s end}) end})
 math.noise=function(x,z,w)return math.sin(x+z+w)*.55 end
 math.clamp=function(a,b,c)return math.min(c,math.max(a,b))end
-local tiles,visited=0,{}
+local tiles,visited,cells=0,{},0
 Region3={new=function(a,b) return {min=a,max=b} end}
 function obj:WriteVoxels(r,res,m,o)
  assert(#m==16 and #m[1][1]==16 and #m[1]>0)
@@ -52,6 +52,7 @@ function obj:WriteVoxels(r,res,m,o)
  assert(not visited[key],"duplicate tile "..key)
  assert(#m[1]==(r.max.Y-r.min.Y)/4 and #o[16]==#m[1])
  visited[key]=true
+ cells=cells+#m[1]*256
  tiles=tiles+1
 end
 task={defer=function(f,a)f(a)end,wait=function()return .1 end,spawn=function(f)if tiles==0 then coroutine.resume(coroutine.create(function()end))end end}
@@ -76,7 +77,7 @@ local names={}
 obj.WaitForChild=function(_,name) if name=="YatraBag" then return obj end return name end
 local function require(name) assert(names[name],name) return names[name] end
 ]==]
-for _,name in ipairs({'Party','CommerceConfig','Commerce','SupportBoxes','Figures','Progress','ProfileStore','BadgeIds','Routes','Garhwal','Dome','Climb','Alpine','Field','Climate','Highlands','Slides','Summit','Market','TrailVillages','A1Environment','Trek','Outfit','Sessions','Relief'}) do
+for _,name in ipairs({'Party','CommerceConfig','Commerce','SupportBoxes','Figures','Progress','ProfileStore','BadgeIds','Routes','Drainage','Garhwal','Dome','Climb','Alpine','Field','Climate','Highlands','Slides','Summit','Market','TrailVillages','A1Environment','Trek','Outfit','Sessions','Relief'}) do
     stub=stub..'\nnames["'..name..'"]=(function()\n'..read("src/server/"..name..".luau")..'\nend)()\n'
 end
 local src=read("src/server/Trail.server.luau")
@@ -122,7 +123,31 @@ do
 end
 for i=1,8 do assert(status.landings[i]) end
 assert(status.summitReady and status.built>=5600)
-assert(tiles==2869 and #rises==144 and #bends==145)
+assert(tiles==3516 and #rises==144 and #bends==145)
+print("Voxel buffer entries written",cells)
+local function covered(x,z)
+    assert(visited[(math.floor(x/64)*64)..","..(math.floor(z/64)*64)],"missing tile at "..x..","..z)
+end
+for d=55,5020 do
+    local y,n=Dome.sample(d)
+    local x,z=points[N].X-d,points[N].Z-n
+    for _,side in ipairs({-36,0,36}) do covered(x,z+side) end
+    local h,_,w=surface(x,z)
+    assert(not w and (math.abs(h-y-points[N].Y)<6 or (d>=1516 and d<=1556)),"expedition "..d)
+end
+for d=60,354 do
+    local y,z=Routes.sample(d)
+    covered(points[N].X+d,points[N].Z+z)
+    assert(math.abs(surface(points[N].X+d,points[N].Z+z)-points[N].Y-y+6)<.2)
+end
+for _,i in ipairs({0,23,47,48,119,120}) do
+    for x=-32,32,4 do
+        local p=points[i]
+        local h,_,w=surface(p.X+x,p.Z)
+        assert(not w and p.Y-h>2 and p.Y-h<6, "foundation "..i)
+    end
+end
+print("Main settlements, eight landings, Bhairavnath and full Dome centreline passed")
 assert(opening.teaCounter and shops[opening.teaPrompt]==opening.teaCounter)
 for i=1,144 do
  assert(rises[i]/math.max(6,math.ceil(rises[i]/.65))<=.65)
@@ -163,20 +188,20 @@ for i=1,24 do
   end
  end
 end
-for j=0,1080 do
+for j=0,5112 do
  local u=j/36
- local i=math.floor(u)
- local a=points[i]:Lerp(points[i+1],u-i)
- local t=math.clamp((u-24)/6,0,1)
- local x=a.X+(u<24 and 105+11*math.sin(j/105) or (105+11*math.sin(864/105))*(1-2*t*t*(3-2*t)))
+ local i=math.min(143,math.floor(u))
+ local a=points[i]:Lerp(points[i+1],math.min(1,u-i))
+ local x,l=opening.river(u)
+ if j>0 then assert(l>select(2,opening.river((j-1)/36))) end
  local h,_,w=surface(x,-j)
- assert(w and w>h and w<a.Y-20,"river "..j.." "..h)
+ assert(w and w>h and (w<a.Y-8),"river "..j.." "..h)
 end
 for j=0,144 do
  local p=points[15]:Lerp(points[19],j/144)
  assert(surface(p.X,p.Z)<p.Y-2)
 end
-print(samples,"paving samples, 1081 channel points, 145 timber samples, 2869 voxel tiles passed")
+print(samples,"paving samples, 5113 channel points, 145 timber samples, 3516 voxel tiles passed")
 
 -- Inspect neighboring terrain sample heights at the outer tread edges.
 local lowest=100

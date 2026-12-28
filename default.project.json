@@ -25,6 +25,7 @@
       "Outfit": {
         "$path": "src/server/Outfit.luau"
       },
+      "Drainage": {"$path": "src/server/Drainage.luau"},
       "Garhwal": {"$path": "src/server/Garhwal.luau"},
       "Relief": {
         "$path": "src/server/Relief.luau"
@@ -100,6 +101,7 @@
         "Journal": {
           "$path": "src/client/Journal.luau"
         },
+        "Groves": {"$path": "src/client/Groves.luau"},
         "CloudSea": {
           "$path": "src/client/CloudSea.luau"
         },

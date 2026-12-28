@@ -1,5 +1,5 @@
-if workspace:GetAttribute("YatraBaked") and workspace:GetAttribute("YatraBaked")~="C-Massif" then
-    warn("[Yatra C-Massif] Older terrain bake detected. Use the unbaked backup for C-Massif.")
+if workspace:GetAttribute("YatraManualTerrain") or (workspace:GetAttribute("YatraBaked") and workspace:GetAttribute("YatraBaked")~="Mandakini-1") then
+    warn("[Yatra Mandakini-1] Older terrain bake detected. Use the unbaked backup for Mandakini-1.")
     return
 end
 -- Yatra | short fictional test route. Generated once per server.
@@ -88,7 +88,8 @@ local function oval(name,cf,x,y,z,col,mat)
 end
 local Summit=require(script.Parent:WaitForChild("Summit"))
 local opening,surface,valley,status,rises,bends=require(script.Parent:WaitForChild("Relief"))(map,terrain,N,points)
-workspace:SetAttribute("DomeCrown",points[N]+V(-4980,2190,-468))
+local summitY,summitNorth=Dome.sample(Dome.camps[8])
+workspace:SetAttribute("DomeCrown",points[N]+V(-Dome.camps[8],summitY,-summitNorth))
 local function cedar(pos,scale)
     local f=C(pos)*rot(0,rand(0,6),rand(-.055,.055))
     local trunk=block("Deodar",V(24,1.35,1.35)*scale,f*C(0,11*scale,0)*rot(0,0,math.pi/2),rgb(79,57,43),M.Wood)
@@ -170,7 +171,7 @@ local function path()
                 block("Canvas shade",V(5.2,.22,6.4),frame*C(0,8.32,0)*rot(0,0,-.14),rgb(156,75,48),M.Fabric).CanCollide=false
             end
             if scenic then
-                local edge=V(36,0,b.X-a.X).Unit*7.6
+                local edge=V(36,0,b.X-a.X).Unit*(-7.6)
                 local start,finish=a+edge,b+edge
                 for k=0,3 do
                     local q=start:Lerp(finish,k/4)
@@ -198,7 +199,7 @@ local function path()
                     snow and rgb(tone+71,tone+79,tone+84) or rgb(tone+9,tone+4,tone-4),snow and M.Snow or M.Slate) end
                 if not scenic and i<=N-3 and i%12~=0 and i%12~=1 then
                     local wall=i%7<4 and i<110
-                    local s=wall and -1 or 1
+                    local s=wall and 1 or -1
                     local h=wall and rand(3.8,5.4) or rand(.5,1.1)
                     block("Dry stone",V(1.8,h+4,depth),f*C(s*8,h*.5-2,0),rgb(tone-28,tone-26,tone-21),M.Cobblestone)
                     if wall then
@@ -210,9 +211,9 @@ local function path()
                 for _,s in ipairs({-1,1}) do
                     local q=a:Lerp(b,rand(.12,.88))
                     local x,z=q.X+s*rand(29,65),q.Z
-                    local ground=surface(x,z)
+                    local ground,_,water=surface(x,z)
                     -- Moist hollows hold families of mixed-age trees separated by open scree.
-                    local density=.36+.36*math.sin(i*.51+s*2)+.16*math.sin(i*1.24)
+                    local density=.53+.64*math.noise(x/180,z/265,4.19)-.25*math.clamp((ground-370)/230,0,1)
                     if i<101 and rand(0,1)<density*math.clamp((101-i)/27,0,1) then
                         local aspect=rand(.7,1.32)
                         for j=0,rng:NextInteger(2,5) do
@@ -227,17 +228,15 @@ local function path()
                             end
                         end
                     end
-                    local r=rand(3,9)
-                    local f=C(x,ground-.39,z)*rot(.19,i,.25)
-                    block("Striated slab",V(r*1.92,r*.78,r*1.21),f,stone,M.Slate)
-                    if i>96 then
-                        block("Snow drift",V(r*1.87,r*.18,r*1.18),f*C(0,r*.41,0),rgb(213,225,231),M.Snow)
-                    elseif i%3==1 then
-                        for j=-1,1 do
-                            local dx=x+j*r*.73
-                            local y=surface(dx,z+5)
-                            if j==0 and math.abs(dx-a.X)>28 then cedar(V(dx,y-.55,z+5),rand(.22,.43)) end
-                        end
+                    -- Fractured ledges are confined to steep, dry strata.
+                    local grade=(surface(x+6,z)-surface(x-6,z))/12
+                    if not water and math.abs(grade)>.75 then
+                        local r=rand(3,8)
+                        local f=C(x,ground-r*.29,z)*rot(.12,.14,math.atan(grade)*.67)
+                        local slab=block("Striated slab",V(r*1.92,r*.78,r*1.21),f,stone,M.Slate)
+                        slab.CanCollide=false
+                        slab.CanTouch=false
+                        slab.CanQuery=false
                     end
                 end
             end
@@ -332,17 +331,19 @@ spawnPad.Duration=0
 local again=Instance.new("ProximityPrompt",finish)
 again.ActionText="Trek again"
 again.HoldDuration=1
-if workspace:GetAttribute("YatraManualTerrain")~=true and workspace:GetAttribute("YatraBaked")~="C-Massif" then
+if workspace:GetAttribute("YatraManualTerrain")~=true and workspace:GetAttribute("YatraBaked")~="Mandakini-1" then
     task.spawn(function()
         local ok,reason=pcall(valley)
         if not ok then
             status.failed=true
-            warn("[Yatra C-Massif] Terrain generation failed",reason)
+            warn("[Yatra Mandakini-1] Terrain generation failed",reason)
         end
     end)
 else
     status.built=6000
-    print("[Yatra C-Massif] Prebuilt terrain. Voxel generation skipped.")
+    status.summitReady=true
+    for i=1,8 do status.landings[i]=true end
+    print("[Yatra Mandakini-1] Prebuilt terrain. Voxel generation skipped.")
 end
 task.defer(opening.scenery,surface)
 local kit=Instance.new("RemoteEvent")

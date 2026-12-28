@@ -1,5 +1,8 @@
 # Phase D • Party trekking
 
+> Archived setup. For the current build, follow [Geography.md](Geography.md). Do not reuse a C-Massif bake.
+
+
 Rojo syncs the new ModuleScript ServerScriptService.Party, LocalScript StarterPlayer.StarterPlayerScripts.PartyPanel, and changes to ServerScriptService.Trail (Script) and ServerScriptService.Dome (ModuleScript). Trail creates ReplicatedStorage.YatraParty (RemoteEvent). No changes to terrain, saved profile format, product IDs or datastore configuration.
 
 Start from the previous working Phase C place. Save a backup in Edit mode. Run git pull --ff-only in the project and restart the same Rojo server so it reads the added mappings. Reconnect before Play. The existing C-Massif bake is compatible. Older bakes still require the unbaked source. Check Output for [Yatra D].
