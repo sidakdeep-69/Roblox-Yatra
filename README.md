@@ -1,5 +1,7 @@
 # Roblox-Yatra
 
+**[C5.6 · Fixed ranges, recovery test and optional product setup](C56.md)**
+
 **[C5.5 · Terrain, summit, loading tests and optional baking](C55.md)**
 
 **[C5.4 · Phase C test build, diagnostics and rollback](C5.md)**

@@ -137,3 +137,23 @@ local dup,person=setup({enabled=true,passes={[2]=12,[3]=12},products={18,18,18},
 assert(not dup.kits(person,{})[2].enabled and not dup.kits(person,{})[3].enabled)
 assert(not dup.support()[1].enabled and not dup.support()[3].enabled)
 print("Commerce passed: disabled checkout, legacy ownership, access verification, remote guards, duplicate and retried receipts, rejoin and offline recovery")
+local cfg={enabled=true,recoveryProduct=160,passes={},products={},retiredProducts={}}
+local api56,user,atts,mkt,_,ledger56,_,_,db56=setup(cfg)
+assert(atts.RecoveryCredits==0 and atts.RecoveryProduct==160)
+api56.promptRecovery(user,function()return true end)
+assert(mkt.lastProduct==160 and atts.RecoveryCredits==0)
+local rec={ProductId=160,PlayerId=user.UserId,PurchaseId="rescue1"}
+db56.online=false
+assert(mkt.ProcessReceipt(rec)=="retry")
+db56.online=true
+db56.retry=true
+assert(mkt.ProcessReceipt(rec)=="ok" and mkt.ProcessReceipt(rec)=="ok")
+assert(atts.RecoveryCredits==1 and not ledger56.p_9876)
+assert(api56.spendRecovery(user,"fall1") and atts.RecoveryCredits==0)
+assert(not api56.spendRecovery(user,"fall2"))
+assert(mkt.ProcessReceipt(rec)=="ok" and atts.RecoveryCredits==0)
+print("C5.6 recovery duplicate, outage, consumption and isolated support passed")
+api56.restoreRecovery(user.UserId,"fall1")
+api56.restoreRecovery(user.UserId,"fall1")
+assert(atts.RecoveryCredits==1 and not api56.spendRecovery(user,"fall1"))
+assert(api56.spendRecovery(user,"newFall") and atts.RecoveryCredits==0)

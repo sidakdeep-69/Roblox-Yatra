@@ -5,6 +5,7 @@
 -- outstanding receipts to be verified. Never reuse IDs for other benefits.
 return {
     enabled=false,
+    recoveryProduct=0, -- Dedicated 16 Robux consumable. Keep this ID for pending receipts.
     passes={
         [2]=0, -- Expedition red, 80 Robux
         [3]=0, -- Summit black, 149 Robux

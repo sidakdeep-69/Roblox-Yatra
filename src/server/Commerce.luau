@@ -91,15 +91,63 @@ function Commerce.new(remote)
         end)
     end
 
+    -- Recovery credits have their own ledger. PurchaseId and spend token
+    -- are committed together with the balance on the same player key.
+    local recovery=config.recoveryProduct
+    if not validId(recovery) or accepted[recovery]~=nil then recovery=nil end
+    local function publish(p,data)
+        local r=records[p]
+        if not r or data.version<(r.version or -1) then return end
+        r.version,r.balance=data.version,data.balance
+        p:SetAttribute("RecoveryCredits",data.balance)
+        p:SetAttribute("RecoveryProduct",config.enabled and recovery or nil)
+    end
+    local function change(uid,receipt,token,restore)
+        local ok,data=retry(function()
+            return store():UpdateAsync("r_"..uid,function(old)
+                old=old or {balance=0,version=0,receipts={},uses={}}
+                if restore then
+                    if old.uses[token]==true then
+                        old.uses[token]="restored"
+                        old.balance=old.balance+1
+                        old.version=old.version+1
+                    end
+                elseif receipt and not old.receipts[receipt] then
+                    old.receipts[receipt]=true
+                    old.balance=old.balance+1
+                    old.version=old.version+1
+                elseif token and not old.uses[token] and old.balance>0 then
+                    old.uses[token]=true
+                    old.balance=old.balance-1
+                    old.version=old.version+1
+                end
+                return old,{uid}
+            end)
+        end)
+        if not ok or not data then return false end
+        local p=players:GetPlayerByUserId(uid)
+        if p then publish(p,data) end
+        return receipt and data.receipts[receipt] or token and data.uses[token]==true
+    end
+    function api.restoreRecovery(uid,token)
+        change(uid,nil,token,true)
+    end
+    function api.spendRecovery(p,token)
+        return recovery and records[p] and change(p.UserId,nil,token)
+    end
     -- This is the only receipt dispatcher. Extend it for future consumables.
     -- The persisted count and PurchaseId live in the same UpdateAsync key.
     -- Replays or concurrently processed receipts cannot add a second credit.
     market.ProcessReceipt=function(receipt)
         local retryLater=Enum.ProductPurchaseDecision.NotProcessedYet
         local uid,id,key=receipt.PlayerId,receipt.ProductId,receipt.PurchaseId
-        if not accepted[id] or not validId(uid) or type(key)~="string" or key=="" then
+        if not validId(uid) or type(key)~="string" or key=="" then
             return retryLater
         end
+        if recovery and id==recovery then
+            return change(uid,key,nil) and Enum.ProductPurchaseDecision.PurchaseGranted or retryLater
+        end
+        if not accepted[id] then return retryLater end
         local created=false
         local ok,data=retry(function()
             return store():UpdateAsync("p_"..uid,function(old)
@@ -145,6 +193,12 @@ function Commerce.new(remote)
         if records[p] or p.Parent~=players then return end
         local r={access={},serial={},count=0,ready=false,nextPrompt=0}
         records[p]=r
+        if recovery then
+            task.spawn(function()
+                local ok,data=retry(function() return store():GetAsync("r_"..p.UserId) end)
+                if ok and records[p]==r then publish(p,data or {version=0,balance=0}) end
+            end)
+        end
         p:SetAttribute("CommerceReady",false)
         loadSupport(p,r)
         local left=0
@@ -227,7 +281,7 @@ function Commerce.new(remote)
             end
         end)
     end
-    if next(product) then
+    if next(product) or recovery then
         market.PromptProductPurchaseFinished:Connect(function(uid,id)
             -- Prompt closure is never proof of payment.
             release(players:GetPlayerByUserId(uid),id,false)
@@ -240,7 +294,7 @@ function Commerce.new(remote)
         local now=os.clock()
         if now<r.nextPrompt or (r.prompt and r.prompt.untilTime>now) then return "Please finish your previous checkout." end
         r.nextPrompt=now+2
-        if not i and not r.ledgerReady then
+        if not i and id~=recovery and not r.ledgerReady then
             loadSupport(p,r)
             return "Support records unavailable. Please try later."
         end
@@ -266,6 +320,10 @@ function Commerce.new(remote)
             end
         end)
         return "Review the price in the Roblox purchase window."
+    end
+    function api.promptRecovery(p,guard)
+        if not recovery or not records[p] or records[p].balance~=0 or not guard() then return end
+        return prompt(p,recovery,nil,guard)
     end
     function api.promptKit(p,s,i,guard)
         if api.owns(p,s,i) then return "Already owned. Select Equip." end
