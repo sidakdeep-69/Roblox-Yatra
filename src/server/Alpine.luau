@@ -32,21 +32,24 @@ return function(map,base,station)
         p("Wind marker",a+V(1.31,4.3,0),V(2.62,1.17,.09),M.Fabric,tint,false,R(0,.18,-.16))
     end
     local function tent(a,tint)
+        local rise,run=5.5,4.75
         for _,side in ipairs({-1,1}) do
-            p("Flysheet",a+V(0,2,side*2.38),V(12,9,.3),M.Fabric,tint,false,R(side*.7,0,0))
-            line(a+V(0,5.5,0),a+V(0,0,side*7),.11,red)
+            -- Each panel spans from the ridge to its corresponding ground rail.
+            p("Flysheet",a+V(0,rise/2,side*run/2),V(12,math.sqrt(rise^2+run^2),.18),
+                M.Fabric,tint,false,R(-side*math.atan(run/rise),0,0))
+            line(a+V(0,5.5,0),a+V(0,0,side*5.75),.11,red)
             for _,x in ipairs({-6,6}) do
                 line(a+V(x,5.5,0),a+V(x,0,side*4.75),.21,coal)
             end
         end
-        p("Inner tent",a+V(0,1.9,0),V(11,4,4.1),M.Fabric,coal)
-        p("Vent",a+V(5.6,2,0),V(.25,3.5,2.6),M.Neon,rgb(255,201,103))
+        p("Inner tent",a+V(0,1.6,0),V(11.8,3.2,3.7),M.Fabric,coal)
+        p("Vent",a+V(5.94,1.46,0),V(.12,2.88,2.45),M.Fabric,rgb(255,201,103))
         line(a+V(-6,5.46,0),a+V(6,5.46,0),.21,coal)
     end
     for i,d in ipairs(D.camps) do
         local q=at(d)
         if i<8 then
-            p("Wind shelf",q-V(0,2.97,0),V(31,6,32),M.Snow,rgb(222,234,238),true)
+            p("Wind shelf",q-V(0,4,0),V(31,8,32),M.Snow,rgb(222,234,238),true)
         end
         flag(q+V(0,0,6),gold)
         if i<8 then
@@ -85,7 +88,7 @@ return function(map,base,station)
             station(q+V(1,3,-3),"DomeTop","Kedar Dome • 6,831 m","Stamp & descend",10)
         end
     end
-    p("West approach",at(60)-V(0,3,0),V(36,6,12),M.Slate,steel,true)
+    p("West approach",at(58.25)-V(0,3,0),V(8.5,6,12),M.Slate,steel,true)
     -- Welded ladder bridge, with a continuous narrow collision deck between rungs.
     local a,b=at(1510),at(1562)
     local axis=b-a
@@ -141,9 +144,9 @@ return function(map,base,station)
                 local x=d+rng:NextNumber(-8,8)
                 local z=n+side*rng:NextNumber(13,64)
                 local y,water=D.surface(x,z,h)
-                if not water and math.abs(z-select(2,D.sample(x)))>10 and x>425 then
+                if not water and math.abs(z-select(2,D.sample(x)))>16 and x>425 then
                     local size=rng:NextNumber(2.1,8)
-                    local pos=base+V(-x,y,-z)
+                    local pos=base+V(-x,y-size*.15,-z)
                     local turn=R(.3,x,.31)
                     p("Gneiss",pos,V(size*1.6,size*.67,size*1.35),M.Slate,coal,true,turn)
                     if size>6 then

@@ -170,8 +170,8 @@ function A1.new(ctx)
         for j=1,steps do
             local p=a:Lerp(b,(j-.5)/steps)
             local f=C(p)*yaw
-            local depth=length/steps+(i<=2 and 0 or .35)
-            local overlap=i<=2 and 0 or ((j==1 or j==steps) and 5 or 0)
+            local depth=length/steps+(rise==0 and 0 or .35)
+            local overlap=(i<=2 or rise==0) and 0 or ((j==1 or j==steps) and 5 or 0)
             part("Trail foundation",V(15.4,6.1,depth+overlap),f*C(0,-3.19,0),stone,M.Cobblestone,true)
             local cut=rand(-1.6,1.6)
             for k=1,2 do
@@ -180,7 +180,7 @@ function A1.new(ctx)
                 local x=left and (-7.62+w/2) or (7.62-w/2)
                 local tone=rng:NextInteger(102,139)
                 part("Split slate paver",V(w-.10,.28,depth-.07+overlap*.55),
-                    f*C(x,-.09,0),rgb(tone+8,tone+5,tone),M.Slate,true)
+                    f*C(x,-.09+.018*(i%2),0),rgb(tone+8,tone+5,tone),M.Slate,true)
             end
             if i>2 and i<23 and i~=12 and i~=13 then
                 part("Uphill dry stone base",V(1.5,2.3,depth+.2),f*C(-7.8,-.10,0),rgb(102,108,105),M.Cobblestone,true)

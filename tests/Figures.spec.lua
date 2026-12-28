@@ -40,7 +40,17 @@ for _,name in ipairs({'Nandi','Pack mule'}) do
    return #faces
   end,
   AddColor=function(self,c) table.insert(colors,c) return #colors end,SetFaceColors=function(self,f,cl) faces[f][4]=cl[1] end,
-  AddNormal=node,SetFaceNormals=node,GetCenter=node}
+  AddNormal=node,SetFaceNormals=node,GetCenter=function() return v(.2,3,-.5) end,
+  GetVertices=function()
+   local ids={}
+   for i=1,#vertices do ids[i]=i end
+   return ids
+  end,
+  GetPosition=function(_,id) return vertices[id] end,
+  SetPosition=function(_,id,pos)
+   assert((vertices[id]-pos-v(.2,3,-.5)).Magnitude<1e-6)
+   vertices[id]=pos
+  end}
  local p={Name=name,Color=v(111,86,68),GetAttribute=function()return v(184,54,30) end}
  parts=0
  template(p,mesh)

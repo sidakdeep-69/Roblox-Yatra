@@ -189,3 +189,25 @@ for d=4520,5620,8 do
 end
 for n=-122,1086,8 do assert(D.surface(5622,n,0)<1880) end
 print("C4 verified equips, stale passes, retained supplies and summit regression passed")
+
+-- C5.1. Test both rows of tents and the walking exits independently.
+for i,d in ipairs(D.camps) do
+    if i<8 then
+        local y,n=D.sample(d)
+        for x=-11,11 do
+            for _,side in ipairs({-1,1}) do
+                for z=5,15 do
+                    local h,w=D.surface(d+x,n+side*z,0)
+                    assert(not w and h<=y-2,"tent clearance "..i)
+                end
+                local edge=D.surface(d+side*15,n,0)
+                if i==1 and side==-1 then
+                    assert(edge<=y-2,"west approach foundation")
+                else
+                    assert(math.abs(edge-y)<1.1,"camp exit "..i)
+                end
+            end
+        end
+    end
+end
+print("C5.1 camp footprints and route exits passed")

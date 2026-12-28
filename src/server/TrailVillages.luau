@@ -131,7 +131,7 @@ function Village.build(ctx)
     box(C(points[23]),"Forest plaza",0,-3.05,-15,68,5.82,62,slate,M.Cobblestone,true)
     for _,side in ipairs({-1,1}) do
         for k=0,8 do
-            box(C(points[0]),"Stone drain",side*8.4,-.09,10-k*10,1.26,.14,9.84,roofs[3],M.Slate)
+            box(C(points[0]),"Stone drain",side*8.4,.004,10-k*10,1.26,.14,9.84,roofs[3],M.Slate)
         end
     end
     local shops={
@@ -144,7 +144,7 @@ function Village.build(ctx)
         local a=points[math.floor((j-1)/2)]
         local f=C(a+V(side*26,0,0))*R(0,side*math.pi/2,0)
         lodge(f,table.unpack(row))
-        box(f,"Apron",0,-1,-14,25,2,10,slate,M.Slate,true)
+        box(f,"Apron",0,-1,-14.1,25,2,9.8,slate,M.Slate,true)
     end
     -- Wires between real fascia anchors and a string of warm bulbs.
     for row=0,2 do

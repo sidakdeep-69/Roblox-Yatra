@@ -239,10 +239,15 @@ end
 local function template(markerPart,mesh)
     local model=Instance.new("Model")
     model.Name=markerPart.Name.." • local relief"
-    model.WorldPivot=C()
     if markerPart.Name=="Nandi" then sculpture(model,mesh,markerPart.Color)
     else packAnimal(model,mesh,markerPart.Color,markerPart:GetAttribute("Cloth")) end
     if mesh then
+        -- Store vertices relative to the bounding box, then restore its
+        -- translation exactly once alongside the marker-local tack and beads.
+        local center=mesh:GetCenter()
+        for _,id in ipairs(mesh:GetVertices()) do
+            mesh:SetPosition(id,mesh:GetPosition(id)-center)
+        end
         local asset=game:GetService("AssetService")
         local p=asset:CreateMeshPartAsync(Content.fromObject(mesh),{CollisionFidelity=Enum.CollisionFidelity.Box})
         p.Name="Profile sculpture"
@@ -251,7 +256,7 @@ local function template(markerPart,mesh)
         p.CanCollide=false
         p.CanQuery=false
         p.Color=rgb(255,255,255)
-        p.CFrame=C(mesh:GetCenter())
+        p.CFrame=C(center)
         p.Parent=model
     end
     return model
@@ -292,7 +297,9 @@ function Figures.render()
                     end
                     if p:IsDescendantOf(workspace) then
                         local copy=cache[key].source:Clone()
-                        copy:PivotTo(p.CFrame)
+                        for _,piece in ipairs(copy:GetChildren()) do
+                            piece.CFrame=p.CFrame*piece.CFrame
+                        end
                         copy.Parent=workspace
                         visible[p]=copy
                     end

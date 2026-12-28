@@ -31,7 +31,7 @@ return function(char,s)
     local suit=({rgb(245,179,28),rgb(191,43,35),rgb(31,35,44),rgb(46,146,96),rgb(51,113,204),rgb(225,235,241)})[s.style or s.suit or 1]
     local ochre=(mountain or (s.style or 1)>1) and suit or rgb(221,128,43)
     local dark=rgb(33,62,65)
-    local pack=C(0,-.13,torso.Size.Z*.5+.42)
+    local pack=C(0,-torso.Size.Y*.07,torso.Size.Z*.5+(mountain and .57 or .42))
     attach(torso,pack,V(1.66,1.92,.86),dark)
     attach(torso,pack*C(0,-.28,.5),V(1.37,.83,.26),ochre)
     attach(torso,pack*C(0,.89,0),V(2.04,.62,.62),rgb(144,89,55)).Shape=Enum.PartType.Cylinder
@@ -44,7 +44,7 @@ return function(char,s)
         for j=0,3 do
             attach(torso,C(0,torso.Size.Y*(j/4-.375),0),V(torso.Size.X+.32,torso.Size.Y*.29,torso.Size.Z+.35),suit)
         end
-        attach(torso,C(0,-.55,0),V(torso.Size.X+.43,.2,torso.Size.Z+.48),strap)
+        attach(torso,C(0,-torso.Size.Y*.39,0),V(torso.Size.X+.43,.2,torso.Size.Z+.48),strap)
         for _,sign in ipairs({-1,1}) do
             local side=sign==1 and "Right" or "Left"
             local arm=char:FindFirstChild(side.."UpperArm") or char:FindFirstChild(side.." Arm")
@@ -57,10 +57,10 @@ return function(char,s)
             if boot then
                 attach(boot,C(0,-boot.Size.Y*.5,0),V(boot.Size.X+.12,.16,boot.Size.Z+.24),steel,M.Metal)
                 for j=-1,1 do
-                    attach(boot,C(.32*j,-boot.Size.Y*.5,-boot.Size.Z*.55),V(.12,.24,.38),strap,M.Metal)
+                    attach(boot,C(.32*j*boot.Size.X,-boot.Size.Y*.5,-boot.Size.Z*.47),V(.12,.24,.38),strap,M.Metal)
                 end
             end
-            attach(torso,C(sign*.67,.18,-torso.Size.Z*.5-.22)*R(0,0,sign*.19),V(.21,1.65,.13),strap)
+            attach(torso,C(sign*torso.Size.X*.32,0,-torso.Size.Z*.5-.18)*R(0,0,sign*.19),V(.21,torso.Size.Y,.13),strap)
             attach(torso,pack*C(sign*.64,0,.7)*R(0,0,1.57),V(2,.51,.51),steel,M.Metal).Shape=Enum.PartType.Cylinder
         end
         local head=char:FindFirstChild("Head")
@@ -69,13 +69,13 @@ return function(char,s)
             attach(head,C(0,.29,-.77),V(.5,.3,.21),steel,M.Metal)
         end
         if hand then
-            local grip=C(0,hand.Name=="Right Arm" and -.85 or 0,-.29)*R(-.19,0,0)
+            local grip=C(0,hand.Name=="Right Arm" and -hand.Size.Y*.38 or 0,-hand.Size.Z*.22)*R(-.19,0,0)
             attach(hand,grip,V(.16,2.45,.16),strap,M.Metal)
             attach(hand,grip*C(0,1.15,-.18)*R(.16,0,0),V(.17,.18,1.28),steel,M.Metal)
             attach(hand,grip*C(0,.97,-.77)*R(-.4,0,0),V(.13,.49,.11),steel,M.Metal)
         end
     elseif hand and s.danda then
-        local grip=C(0,hand.Name=="Right Arm" and -.85 or 0,-.29)*R(.1,0,.09)
+        local grip=C(0,hand.Name=="Right Arm" and -hand.Size.Y*.38 or 0,-hand.Size.Z*.22)*R(.1,0,.09)
         attach(hand,grip*C(0,-.43,0),V(.14,4.42,.14),rgb(127,86,48),M.Wood)
         attach(hand,grip*C(0,.57,0),V(.18,.84,.18),ochre)
     elseif not s.danda then

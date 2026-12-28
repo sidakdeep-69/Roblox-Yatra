@@ -138,9 +138,19 @@ function D.surface(d,n,original)
         if math.abs(d-mark)<52 then
             local floor,z=D.sample(mark)
             local dist=math.sqrt((d-mark)^2+(n-z)^2)
-            if dist<52 then
-                local blend=1-smooth((dist-17)/35)
-                h=h+(floor-(mark==78 and (4*(1-smooth((d-75)/20))) or (mark==4980 and 0 or .8))-h)*blend
+            if mark==4980 then
+                h=h+(floor-h)*(1-smooth((dist-17)/35))
+            else
+                -- Rejoin the walking surface at either end of the deck.
+                local dx,dz=math.abs(d-mark),math.abs(n-z)
+                local apron=smooth((dx-10)/5)*(1-smooth((dz-3)/4))
+                local depth=3.5-2.95*apron
+                if mark==78 and d<mark then depth=4 end
+                local blend=1-smooth(math.max(dx-16,dz-18)/12)
+                if mark==3460 or mark==4075 then
+                    blend=blend*(1-smooth((d-mark-13)/2))
+                end
+                h=h+(floor-depth-h)*blend
             end
         end
     end

@@ -105,7 +105,7 @@ return function(map,points,station)
     for i=95,118,2 do lamp(points[i]+V(5.7,0,0)) end
     for _,i in ipairs({84,108}) do
         local base=points[i]
-        part("Rest landing",base+V(-8,-3,0),V(15,6,13),slate,M.Cobblestone,true)
+        part("Rest landing",base+V(-8,-3.21,0),V(15,6,13),slate,M.Cobblestone,true)
         brazier(base+V(-11,0,3),"Charge")
         if i==84 then
             local bell=base+V(-7,0,-3)

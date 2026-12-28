@@ -159,6 +159,15 @@ local function surface(x,z)
         if blend>.4 then m=topMat end
     end
     if u<=33 then return opening.surface(x,z,a,u,h,m) end
+    -- Leave room for the voxel surface between grid samples and support
+    -- the full flagstone width, including the outside of bends.
+    local clearance=1-math.clamp((d-13)/9,0,1)
+    h=math.min(h,a.Y-1.8-2.8*clearance+math.max(0,d-22))
+    if math.abs(u-47.5)<1.25 or math.abs(u-119.5)<1.25 then
+        local center=points[u<80 and 48 or 120]
+        local margin=math.max(math.abs(x-center.X)-35,math.abs(z-center.Z-18)-32)
+        h=h+(math.min(h,center.Y-4)-h)*(1-math.clamp(margin/11,0,1))
+    end
     return h,m,water
 end
 -- Build a surface shell in aligned 64-stud tiles. No external assets.
@@ -219,7 +228,7 @@ local function valley()
         end
         built=-64*x-16
     end
-    print("[Yatra C4] Kedar Dome ready",count)
+    print("[Yatra C5.1] Kedar Dome ready",count)
 end
 local function cedar(pos,scale)
     local f=C(pos)*rot(0,rand(0,6),rand(-.055,.055))
@@ -265,6 +274,10 @@ local function path()
             end
         else
             local steps=math.max(6,math.ceil(rises[i]/.65))
+            -- A continuous subgrade supports the edges between the steps
+            -- and the lower terrain even on steep traverses.
+            local grade=CFrame.lookAt((a+b)/2,b)
+            block("Trail bed",V(17.5,7.6,(b-a).Magnitude+.5),grade*C(0,-4.24,0),stone,M.Cobblestone)
             local high=i>=106
             local scenic=(i>=53 and i<=59) or (i>=84 and i<=89) or (i>=111 and i<=116)
             if scenic then
@@ -285,9 +298,9 @@ local function path()
                 local tone=rng:NextInteger(115,147)
                 local width=rand(13,15)
                 local depth=len/steps+((j==1 or j==steps) and 2.3 or 0)
-                if rises[i]==0 then depth=len/steps-.04 end
+                if rises[i]==0 then depth=len/steps end
                 local snow=high and i%24>2 and i%24<22 and (i+j)%7~=0
-                block("Flagstone",V(width,3.6,depth),f*C(0,-1.8-(i%2)*.025,0),
+                block("Flagstone",V(width,7,depth),f*C(0,-3.5-(i%2)*.025,0),
                     snow and rgb(tone+71,tone+79,tone+84) or rgb(tone+9,tone+4,tone-4),snow and M.Snow or M.Slate)
                 if not scenic and i<=N-3 and i%12~=0 and i%12~=1 then
                     local wall=i%7<4 and i<110
@@ -324,6 +337,7 @@ local function path()
 end
 path()
 for _,i in ipairs({47,48,119,120}) do
+    block("Village terrace",V(33,8,36),C(points[i]-V(0,4.34,0)),stone,M.Cobblestone)
     for _,s in ipairs({-1,1}) do
         house(points[i]+V(s*24,0,0),s,s==1 and rgb(37,91,95) or rgb(142,57,41))
     end
@@ -344,15 +358,16 @@ for _,side in ipairs({-1,1}) do
 end
 local figures=require(game:GetService("ReplicatedStorage"):WaitForChild("Figures"))
 for _,i in ipairs({0,24,48,72,96,120}) do
-    figures.mule(map,points[i]+V(i==0 and -7 or -5,0,i==24 and 5 or -3),1.08,rgb(119,85,63),rgb(170,48,36))
-    figures.mule(map,points[i]+V(-12,0,3),-.8,rgb(147,136,120),rgb(26,105,113))
+    local ground=i==0 and 0 or (i==24 and -.14 or -.18)
+    figures.mule(map,points[i]+V(-11,ground,7),1.08,rgb(119,85,63),rgb(170,48,36))
+    figures.mule(map,points[i]+V(11,ground,8),-.8,rgb(147,136,120),rgb(26,105,113))
 end
 local forecast=Climate.new(os.clock(),random)
 workspace:SetAttribute("Sky","Clear")
 for k=1,#stops-1 do
     local i=stops[k]
     local a=points[i]
-    if i>0 then block("Stop",V(34,2,22),C(a-V(0,1,0)),stone) end
+    if i>0 then block("Stop",V(30,7,22),C(a-V(0,3.68,0)),stone) end
     for _,x in ipairs({-9,9}) do
         block("Marker",V(1,13,1),C(a+V(x,6,-8)),wood)
     end
@@ -420,7 +435,7 @@ kit.Name="YatraBag"
 kit.Parent=game:GetService("ReplicatedStorage")
 local commerce=require(script.Parent:WaitForChild("Commerce")).new(kit)
 local states={}
-print("[Yatra C4] Gaurikund and expedition systems ready")
+print("[Yatra C5.1] Gaurikund and expedition systems ready")
 local function reset(p,char)
     if not char then return end
     local root=char:WaitForChild("HumanoidRootPart",10)
@@ -958,6 +973,9 @@ if studio then
         if key=="Rescue" then rescue(p,s,p.Character) return end
         if key=="Cold" then s.hp=55 s.warmth=5 return end
         if key=="Market" then
+            s.k,s.registered,s.visited,s.stamped,s.finished=1,false,false,false,false
+            s.quest,s.crossing,s.guide,s.gap=nil,nil,0,0
+            reset(p,p.Character)
             p.Character:PivotTo(C(points[2]+V(19,4,0)))
             s.peak=nil
             return
@@ -1284,9 +1302,10 @@ while true do
             p:SetAttribute("Energy",math.floor(s.energy))
             p:SetAttribute("Running",s.run)
             local fraction=math.clamp(-root.Position.Z/(N*36),0,1)
-            p:SetAttribute("Km",s.k==#stops and 17 or math.floor(170*fraction)/10)
+            local arrived=s.k==#stops and index>=N-1
+            p:SetAttribute("Km",arrived and 17 or math.floor(170*fraction)/10)
             p:SetAttribute("RidgePercent",s.branch>0 and (s.ridge and 100 or math.min(99,Routes.percent(relative.X))) or nil)
-            p:SetAttribute("Goal",s.lake>0 and "Kedar Dome" or s.branch>0 and "Bhairavnath" or s.k==#stops and "Kedarnath • Arrived" or names[s.k+1])
+            p:SetAttribute("Goal",s.lake>0 and "Kedar Dome" or s.branch>0 and "Bhairavnath" or arrived and "Kedarnath • Arrived" or names[math.min(#names,math.floor(index/24)+2)])
         end
     end
 end
