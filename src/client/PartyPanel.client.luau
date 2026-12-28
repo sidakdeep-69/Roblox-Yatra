@@ -78,6 +78,7 @@ render=function()
         for _,key in ipairs({"Food","Water","Medicine","Oxygen"}) do
             row(key=="Oxygen" and "Share up to 15% oxygen" or "Give "..key,function() send(key,q) end)
         end
+        row("Gift hot meal • 35 coins",function() send("Meal",q) end)
         if group[1]==me then row("Remove from party",function() send("Remove",q) end) end
         return
     end

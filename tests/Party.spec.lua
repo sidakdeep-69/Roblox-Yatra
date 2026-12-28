@@ -71,3 +71,11 @@ for _,x in ipairs({1220,1370,1536,1762,3270,4660}) do
 end
 assert(not D.fatalGap(2260,0))
 print("Party size, invites, warmth, transfers, mission rewards, succession and fatal gaps passed")
+request(a,"Invite",b,80)
+request(b,"Accept",a,81)
+t.food,t.warmth=60,85
+local before=s.coins
+request(a,"Meal",b,82)
+assert(s.coins==before-35 and t.food==100 and t.warmth==100)
+request(a,"Meal",b,84)
+assert(s.coins==before-35)

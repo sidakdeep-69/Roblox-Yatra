@@ -1,5 +1,7 @@
 # Roblox-Yatra
 
+**[Phase E · Storefront, pricing and activation](E.md)**
+
 **[Phase D · Party controls, missions and multiplayer tests](D.md)**
 
 **[Phase C · Garhwal terrain, icefall and Studio test guide](C7.md)**

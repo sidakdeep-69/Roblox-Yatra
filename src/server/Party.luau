@@ -84,7 +84,14 @@ function Party.new(states,send,save)
         if not near(p,q,12) or not a.registered or not b.registered or a.rope or b.rope then
             return "Register and stand together off the ropes"
         end
-        if key=="Oxygen" then
+        if key=="Meal" then
+            if a.coins<35 then return "Need 35 coins" end
+            if b.food>=100 and b.warmth>=100 then return "Already full and warm" end
+            a.coins=a.coins-35
+            b.food=math.min(100,b.food+45)
+            b.warmth=math.min(100,b.warmth+20)
+            save(p,a)
+        elseif key=="Oxygen" then
             if a.lake~=1 or b.lake~=1 or a.oxygen<=20 or b.oxygen>=100 then return "Dome only • Keep 20% in reserve" end
             local amount=math.min(15,a.oxygen-20,100-b.oxygen)
             a.oxygen,b.oxygen=a.oxygen-amount,b.oxygen+amount

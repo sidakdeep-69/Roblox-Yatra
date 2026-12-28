@@ -350,7 +350,7 @@ kit.Name="YatraBag"
 kit.Parent=game:GetService("ReplicatedStorage")
 local commerce=require(script.Parent:WaitForChild("Commerce")).new(kit)
 local states={}
-print("[Yatra D] Gaurikund and expedition systems ready")
+print("[Yatra E] Gaurikund and expedition systems ready")
 local function reset(p,char)
     if not char then return end
     local root=char:WaitForChild("HumanoidRootPart",10)
@@ -589,11 +589,11 @@ local function act(p,key,anchor,radius,choice)
         kit:FireClient(p,"CommerceNotice",commerce.promptSupport(p,choice,nearby))
         return
     end
-    if key=="ChooseSuit" or key=="BuyPass" then
+    if key=="ChooseSuit" or key=="BuyPass" or key=="UnlockCoins" then
         local desk=s.desk
         if not desk or not desk.anchor.Parent or now>desk.expires or (not desk.home and s.lake~=1)
             or not ((root.Position-desk.anchor.Position).Magnitude<=10) then kit:FireClient(p,"KitResult","Return to the counter.",true) return end
-        if type(choice)~="number" or not (choice>=1 and choice<=#Dome.tiers and choice%1==0) then return end
+        if type(choice)~="number" or not (choice>=1 and choice<=10 and choice%1==0) then return end
         local function nearby()
             return states[p]==s and s.desk==desk and p.Character==char and hum.Health>0 and not s.rope
                 and desk.anchor.Parent and os.clock()<desk.expires and (root.Position-desk.anchor.Position).Magnitude<=10
@@ -604,6 +604,33 @@ local function act(p,key,anchor,radius,choice)
         end
         local verified=commerce.verify(p,s,choice)
         if not nearby() then return end
+        if key=="UnlockCoins" then
+            if verified~=false or commerce.owns(p,s,choice) or s.passStyle==choice then
+                kit:FireClient(p,"CommerceNotice","Check ownership before spending coins.")
+                return
+            end
+            local msg,ok=commerce.unlock(s,choice)
+            if ok then
+                commit(p,s)
+                kit:FireClient(p,"Kits",{tiers=Dome.tiers,offers=commerce.kits(p,s),tab=choice>6})
+            end
+            kit:FireClient(p,"CommerceNotice",msg)
+            return
+        end
+        if choice>6 then
+            if not verified or not s.gear then
+                kit:FireClient(p,"CommerceNotice",verified and "Equip the free Basic kit first." or "Ownership not verified.")
+                return
+            end
+            s.lookChoice=s.lookChoice==choice and 0 or choice
+            s.look=s.lookChoice
+            p:SetAttribute("VIPCamp",s.look==10)
+            outfit(char,s)
+            commit(p,s)
+            s.desk=nil
+            kit:FireClient(p,"KitResult","Style updated",true)
+            return
+        end
         local first=not s.gear
         local message,ok=Dome.equip(s,choice,verified)
         if ok and first then s.danda=true end
@@ -748,7 +775,7 @@ local function act(p,key,anchor,radius,choice)
     if message then commit(p,s) notice(p,message) end
     if key=="Layer" or key=="Gear" or key=="Danda" or key=="Torch" then outfit(char,s) end
 end
-local actions={BuySupport=true,BuyPass=true,ChooseSuit=true,ReturnToGate=true,Daily=true,Medicine=true,Layer=true,Buy=true,Eat=true,Drink=true,Danda=true,Torch=true}
+local actions={UnlockCoins=true,BuySupport=true,BuyPass=true,ChooseSuit=true,ReturnToGate=true,Daily=true,Medicine=true,Layer=true,Buy=true,Eat=true,Drink=true,Danda=true,Torch=true}
 kit.OnServerEvent:Connect(function(p,key,choice)
     local current=states[p]
     if current and current.fall then recover(p,current,key) return end
@@ -1066,6 +1093,14 @@ while true do
         local hum=char and char:FindFirstChildOfClass("Humanoid")
         if root and hum and hum.Health>0 and not s.loadingDome and not s.fall then
 
+            local preferred=s.lookChoice or 0
+            if p:GetAttribute("StyleChoice")~=preferred then p:SetAttribute("StyleChoice",preferred) end
+            local look=preferred>=7 and commerce.owns(p,s,preferred) and preferred or 0
+            if (s.look or 0)~=look or (p:GetAttribute("VIPCamp")==true)~=(look==10) then
+                s.look=look
+                p:SetAttribute("VIPCamp",look==10)
+                outfit(char,s)
+            end
             if s.passStyle and Dome.syncPass(s,commerce.owns(p,s,s.passStyle)) then
                 outfit(char,s)
             end

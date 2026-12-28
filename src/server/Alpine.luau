@@ -37,8 +37,9 @@ return function(map,base,station)
         local rise,run=5.5,4.75
         for _,side in ipairs({-1,1}) do
             -- Each panel spans from the ridge to its corresponding ground rail.
-            p("Flysheet",a+V(0,rise/2,side*run/2),V(12,math.sqrt(rise^2+run^2),.18),
+            local cloth=p("Flysheet",a+V(0,rise/2,side*run/2),V(12,math.sqrt(rise^2+run^2),.18),
                 M.Fabric,tint,false,R(-side*math.atan(run/rise),0,0))
+            game:GetService("CollectionService"):AddTag(cloth,"YatraTent")
             line(a+V(0,5.5,0),a+V(0,0,side*5.75),.11,red)
             for _,x in ipairs({-6,6}) do
                 line(a+V(x,5.5,0),a+V(x,0,side*4.75),.21,coal)

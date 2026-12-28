@@ -2,8 +2,9 @@
 -- The caller resolves a physical counter and checks proximity before prompting.
 local config=require(script.Parent:WaitForChild("CommerceConfig"))
 local Commerce={}
-local fields={"","ownsRed","ownsBlack","ownsGreen","ownsBlue","ownsWhite"}
-local prices={0,80,149,39,59,109}
+local fields={"","ownsRed","ownsBlack","ownsGreen","ownsBlue","ownsWhite","ownsPack","ownsTools","ownsJacket"}
+local prices={0,80,149,39,59,109,49,39,79,299}
+local coins={0,1600,3000,780,1180,2180,980,780,1580}
 local tips={10,50,100}
 
 local function validId(id)
@@ -52,7 +53,7 @@ function Commerce.new(remote)
     local market=game:GetService("MarketplaceService")
     local players=game:GetService("Players")
     local studio=game:GetService("RunService"):IsStudio()
-    local pass,passIndex=resolve(config.passes,2,6)
+    local pass,passIndex=resolve(config.passes,2,10)
     local product,accepted=resolve(config.products,1,3)
     for _,id in ipairs(config.retiredProducts) do
         if validId(id) then accepted[id]=true end
@@ -247,13 +248,22 @@ function Commerce.new(remote)
         if legacy(s,i) then return true end
         return check(p,i)
     end
+    function api.unlock(s,i)
+        local cost=coins[i]
+        if not cost or cost<=0 or not s.registered or legacy(s,i) then return "Unavailable" end
+        if s.passStyle==i then return "Recheck your active pass first." end
+        if s.coins<cost then return "Need "..(cost-s.coins).." more coins" end
+        s.coins=s.coins-cost
+        s[fields[i]]=1
+        return "Unlocked permanently • Select Equip",true
+    end
     function api.kits(p,s)
         local rows={}
         local r=records[p]
-        for i=1,6 do
+        for i=1,10 do
             local owned=api.owns(p,s,i)
             local pending=not owned and pass[i]~=nil and (not r or r.access[i]==nil)
-            rows[i]={id=pass[i] or 0,price=prices[i],owned=owned,pending=pending,
+            rows[i]={id=pass[i] or 0,price=prices[i],coins=coins[i],owned=owned,pending=pending,
                 enabled=config.enabled==true and pass[i]~=nil and not pending}
         end
         return rows
@@ -275,7 +285,7 @@ function Commerce.new(remote)
             local i=passIndex[id]
             if not i or not purchased or not records[p] then return end
             if check(p,i) then
-                tell(p,"Pass verified. Select the kit at the counter to equip it.")
+                tell(p,"Pass verified. Select the item at the counter to equip it.")
             else
                 tell(p,"Verification pending. Reopen the counter shortly.")
             end

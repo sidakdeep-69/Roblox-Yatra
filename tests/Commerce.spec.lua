@@ -157,3 +157,36 @@ api56.restoreRecovery(user.UserId,"fall1")
 api56.restoreRecovery(user.UserId,"fall1")
 assert(atts.RecoveryCredits==1 and not api56.spendRecovery(user,"fall1"))
 assert(api56.spendRecovery(user,"newFall") and atts.RecoveryCredits==0)
+do
+    local P=dofile("src/server/Progress.luau")
+    local T=dofile("src/server/Trek.luau")
+    local profile=P.init(T.new())
+    profile.registered=true
+    profile.gear=true
+    profile.coins=50000
+    local offers=off.kits(pl,profile)
+    assert(#offers==10 and offers[10].price==299 and not offers[10].coins)
+    for i=2,9 do
+        local before=profile.coins
+        assert(select(2,off.unlock(profile,i)))
+        assert(not select(2,off.unlock(profile,i)))
+        assert(profile.coins==before-offers[i].coins and off.owns(pl,profile,i))
+    end
+    profile.lookChoice=7
+    local encoded=P.encode(profile)
+    assert(P.valid(encoded))
+    local restored=P.restore(P.init(T.new()),encoded)
+    for i=2,9 do assert(off.owns(pl,restored,i)) end
+    assert(restored.lookChoice==7 and not off.owns(pl,restored,10))
+    assert(not select(2,off.unlock(profile,10)))
+    assert(not select(2,off.unlock({registered=true,coins=5},2)))
+    local shop,user,attributes,market,owned=setup({enabled=true,passes={[10]=999},products={},retiredProducts={}})
+    assert(not shop.owns(user,profile,10))
+    owned[999]=true
+    assert(shop.verify(user,profile,10) and attributes.Pass10)
+    owned[999]=false
+    assert(not shop.verify(user,profile,10))
+    owned.failure=true
+    assert(shop.verify(user,profile,10)==nil)
+    print("Phase E coin unlocks, saved styles and VIP verification passed")
+end
