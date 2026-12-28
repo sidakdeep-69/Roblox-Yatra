@@ -31,7 +31,31 @@ return function(char,s)
     local polar=mountain and (s.lakeStage or 1)>=4
     local suit=({rgb(245,179,28),rgb(191,43,35),rgb(31,35,44),rgb(46,146,96),rgb(51,113,204),rgb(225,235,241)})[s.style or s.suit or 1]
     local ochre=(mountain or (s.style or 1)>1) and suit or rgb(221,128,43)
+    local vip=s.look==10
+    local tools=vip or s.look==8
+    local trim=vip and rgb(245,192,83) or rgb(188,103,59)
+    if vip or s.look==9 then suit=vip and rgb(40,36,72) or rgb(43,179,192) end
+    if vip or s.look==7 then ochre=vip and trim or rgb(195,46,92) end
     local dark=rgb(33,62,65)
+    if vip then
+        local tag=Instance.new("BillboardGui")
+        tag.Name="Summit Club"
+        tag.Adornee=torso
+        tag.Size=UDim2.fromOffset(112,24)
+        tag.StudsOffset=V(0,3,0)
+        tag.MaxDistance=45
+        local label=Instance.new("TextLabel",tag)
+        label.Size=UDim2.fromScale(1,1)
+        label.BackgroundColor3=suit
+        label.TextColor3=trim
+        label.Text="VIP  •  YATRA"
+        label.Font=Enum.Font.GothamBold
+        tag.Parent=group
+    end
+    if not mountain and (vip or s.look==9) and s.layer=="none" then
+        attach(torso,C(),torso.Size+V(.12,.13,.13),suit)
+        attach(torso,C(0,.25,-torso.Size.Z*.5-.09),V(torso.Size.X,.14,.06),vip and trim or rgb(231,249,255))
+    end
     local pack=C(0,-torso.Size.Y*.07,torso.Size.Z*.5+(mountain and .57 or .42))
     attach(torso,pack,V(1.56,1.75,.8),dark)
     attach(torso,pack*C(0,.54,.17),V(1.76,.79,.83),ochre).Shape=Enum.PartType.Ball
@@ -102,7 +126,7 @@ return function(char,s)
                 attach(boot,C(0,-boot.Size.Y*.5+.26,-.06),V(boot.Size.X+.15,.51,boot.Size.Z+.29),strap)
                 attach(boot,C(0,-boot.Size.Y*.5,0),V(boot.Size.X+.12,.16,boot.Size.Z+.24),steel,M.Metal)
                 for j=-1,1 do
-                    attach(boot,C(.32*j*boot.Size.X,-boot.Size.Y*.5,-boot.Size.Z*.47),V(.12,.24,.38),strap,M.Metal)
+                    attach(boot,C(.32*j*boot.Size.X,-boot.Size.Y*.5,-boot.Size.Z*.47),V(.12,.24,.38),tools and trim or strap,M.Metal)
                 end
             end
             attach(torso,C(sign*torso.Size.X*.32,0,-torso.Size.Z*.5-.18)*R(0,0,sign*.19),V(.21,torso.Size.Y,.13),strap)
@@ -125,19 +149,19 @@ return function(char,s)
         end
         if hand then
             local grip=C(0,hand.Name=="Right Arm" and -hand.Size.Y*.38 or 0,-hand.Size.Z*.22)*R(-.19,0,0)
-            attach(hand,grip,V(.16,2.45,.16),strap,M.Metal)
+            attach(hand,grip,V(.16,2.45,.16),tools and trim or strap,M.Metal)
             attach(hand,grip*C(0,1.15,-.18)*R(.16,0,0),V(.17,.18,1.28),steel,M.Metal)
             attach(hand,grip*C(0,.97,-.77)*R(-.4,0,0),V(.13,.49,.11),steel,M.Metal)
         end
     elseif hand and s.danda then
         local grip=C(0,hand.Name=="Right Arm" and -hand.Size.Y*.38 or 0,-hand.Size.Z*.22)*R(.1,0,.09)
-        attach(hand,grip*C(0,-.43,0),V(.14,4.42,.14),rgb(127,86,48),M.Wood)
+        attach(hand,grip*C(0,-.43,0),V(.14,4.42,.14),tools and trim or rgb(127,86,48),M.Wood)
         attach(hand,grip*C(0,.57,0),V(.18,.84,.18),ochre)
     elseif not s.danda then
-        attach(torso,pack*C(-.97,0,0),V(.14,3.85,.14),rgb(127,86,48),M.Wood)
+        attach(torso,pack*C(-.97,0,0),V(.14,3.85,.14),tools and trim or rgb(127,86,48),M.Wood)
     end
     if s.layer~="none" and not mountain then
-        local coat=s.layer=="coat" and rgb(230,166,42) or rgb(142,55,50)
+        local coat=(vip or s.look==9) and suit or s.layer=="coat" and rgb(230,166,42) or rgb(142,55,50)
         attach(torso,C(0,0,0),torso.Size+V(.12,.13,.13),coat)
         attach(torso,C(0,torso.Size.Y*.43,0),V(torso.Size.X+.25,.23,torso.Size.Z+.28),dark)
     end

@@ -7,7 +7,7 @@ local limits={coins=1000000000,meds=4,bottles=4,snacks=4,k=7,delivery=3,album=7,
 -- v1 has no field journal. Keep reading it and upgrade on the next write.
 local journal={mode=2,charge=150,guide=3,cleanup=7,spring=1,photoFalls=1,photoPeak=1,
     photoChora=1,photoVasuki=1,lake=2,lakeStage=3,hardWins=1000000,nightWins=1000000}
-local optional={passStyle=6,style=6,ownsGreen=1,ownsBlue=1,ownsWhite=1}
+local optional={lookChoice=10,ownsPack=1,ownsTools=1,ownsJacket=1,passStyle=6,style=6,ownsGreen=1,ownsBlue=1,ownsWhite=1}
 local climb={suit=3,ownsRed=1,ownsBlack=1,down=1,summits=1000000,returns=1000000,mirror=1}
 local function default(k) return k=="charge" and 150 or 0 end
 function Progress.init(s)

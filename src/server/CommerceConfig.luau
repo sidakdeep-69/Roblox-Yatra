@@ -11,6 +11,10 @@ return {
         [3]=0, -- Summit black, 149 Robux
         [4]=0, -- Explorer green, 39 Robux
         [5]=0, -- Alpine blue, 59 Robux
+        [7]=0, -- Rhododendron pack, 49
+        [8]=0, -- Copper tools, 39
+        [9]=0, -- Glacier jacket, 79
+        [10]=0, -- VIP, 299
         [6]=0, -- Glacier white, 109 Robux
     },
     products={0,0,0}, -- Support Yatra development, 10 / 50 / 100 Robux

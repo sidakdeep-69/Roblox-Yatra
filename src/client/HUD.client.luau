@@ -188,7 +188,24 @@ for _,side in ipairs({-1,1}) do
     piece(.62*side,0,.96,.13,2.63,.12,ink)
     piece(1.08*side,-.32,0,.31,1.68,.73,cream)
 end
-local function showPack(color)
+local packs=preview:GetChildren()
+local copper=rgb(188,103,59)
+local toolsPreview={piece(-.55,0,0,.15,3.25,.15,copper),piece(-.55,.9,0,.22,.65,.22,ink),
+    piece(.52,-.24,0,.18,2.35,.18,copper),piece(.52,.98,0,1.55,.22,.25,cream)}
+local jacketPreview={piece(0,0,0,1.75,2.18,.95,cream),piece(0,1.19,0,1.1,.28,.71,ink),
+    piece(0,0,.49,.08,2.16,.07,cream),piece(0,.44,.50,1.78,.11,.06,gold)}
+for _,side in ipairs({-1,1}) do
+    table.insert(jacketPreview,piece(1.16*side,-.05,0,.52,2,.78,cream))
+end
+local function showPack(color,id)
+    for _,part in ipairs(packs) do
+        if part:IsA("Part") then part.Transparency=(id and id>=8) and 1 or 0 end
+    end
+    for _,part in ipairs(toolsPreview) do part.Transparency=id==8 and 0 or 1 end
+    for i,part in ipairs(jacketPreview) do
+        part.Transparency=(id==9 or id==10) and 0 or 1
+        if i==1 or i>=5 then part.Color=id==10 and rgb(40,36,72) or rgb(43,179,192) end
+    end
     preview.Visible=color~=nil
     tip.Position=xy(color and 78 or 14,287)
     tip.Size=xy(color and 222 or 289,62)
@@ -211,12 +228,40 @@ confirm.TextColor3=ink
 local names={"Basic","Expedition","Summit","Explorer","Alpine","Glacier"}
 local colors={rgb(246,182,49),rgb(214,65,58),rgb(24,28,35),rgb(66,167,116),rgb(65,136,212),rgb(228,235,236)}
 local cards={}
+local counter,stock
+local tab=button(kits,332,42,116,34,"Styles",function()
+    if stock then stock.tab=not stock.tab counter("Kits",stock) end
+end)
+local armed
+local coin
+coin=button(kits,165,42,160,34,"Coins",function()
+    if not selected or kind~="ChooseSuit" then return end
+    if armed==selected then
+        armed=nil
+        coin.Visible=false
+        actions:FireServer("UnlockCoins",selected)
+    else
+        armed=selected
+        coin.Text="Confirm "..coin.Text
+    end
+end)
+coin.BackgroundColor3=rgb(46,98,89)
+tab.BackgroundColor3=rgb(56,78,84)
+local styles={
+    [7]={"Buransh","Rose pack","Rhododendron red pack panels",rgb(195,46,92)},
+    [8]={"Tamba","Copper tools","Copper danda and ice axe grips",rgb(188,103,59)},
+    [9]={"Glacier mist","Jacket","Turquoise shell • Visible without a rain layer",rgb(43,179,192)},
+    [10]={"Summit Club","VIP","Violet shell, gold pack and tools, VIP tag and personal tent colours",rgb(245,192,83)}
+}
 local function selectRow(row)
+    armed=nil
+    coin.Visible=kind=="ChooseSuit" and row.cost~=nil and row.action~="ChooseSuit"
+    if coin.Visible then coin.Text=row.cost.." coins" end
     selected=row.index
     verb=row.action
-    showPack(kind=="ChooseSuit" and row.color or nil)
+    showPack(kind=="ChooseSuit" and row.color or nil,row.index)
     tip.Text=row.info
-    confirm.Text=row.cta
+    confirm.Text=(row.index>6 and verb=="ChooseSuit" and get("StyleChoice")==row.index) and "Remove" or row.cta
     confirm.BackgroundColor3=verb and gold or rgb(161,180,179)
     confirm.Visible=true
 end
@@ -234,6 +279,7 @@ end
 local function paint()
     showPack(nil)
     selected=nil
+    coin.Visible=false
     confirm.Visible=false
     tip.Text="Choose an item to inspect it."
     for _,card in ipairs(cards) do card.Visible=false end
@@ -265,7 +311,11 @@ for i=1,6 do
     cards[i]=b
 end
 search:GetPropertyChangedSignal("Text"):Connect(function() if search.Visible then paint() end end)
-local function counter(event,data)
+counter=function(event,data)
+    stock=event=="Kits" and data or nil
+    tab.Visible=stock~=nil
+    tab.Text=stock and stock.tab and "Kits" or "Styles"
+    search.Size=xy(stock and 146 or 436,34)
     menu.Visible=false
     passport.Visible=false
     journal.Visible=false
@@ -290,13 +340,23 @@ local function counter(event,data)
         local changed=updater(entries)
         if event=="Kits" then
             kind="ChooseSuit"
-            heading.Text="EXPEDITION KITS    /    Permanent passes"
+            heading.Text=(data.tab and "STYLES" or "KITS").."  /  "..(get("coins") or 0).." coins"
+            if data.tab then
+                for id=7,10 do
+                    local row=styles[id]
+                    local offer=data.offers[id]
+                    local item={index=id,title=row[1],subtitle=row[2],info=row[3].." • Cosmetic only. Equip again to remove.",color=row[4],cost=offer.coins}
+                    table.insert(entries,item)
+                    Checkout.offer(item,offer,false,changed)
+                end
+            else
             for _,id in ipairs({1,4,5,2,6,3}) do
                 local row=data.tiers[id]
-                local item={index=id,color=colors[id],title=names[id].." · "..row.name,subtitle=row.capacity.." slots",
+                local item={index=id,cost=id>1 and data.offers[id].coins or nil,color=colors[id],title=names[id].." · "..row.name,subtitle=row.capacity.." slots",
                     info="Pack · danda · torch "..row.charge.."s\nDome harness · axe · crampons\nClimb +"..math.floor((row.speed-1)*100+.5).."% · cold loss −"..math.floor((1-row.cold)*100+.5).."%"}
                 table.insert(entries,item)
                 Checkout.offer(item,data.offers[id],false,changed)
+            end
             end
         elseif event=="Support" then
             kind="Support"
@@ -337,7 +397,7 @@ player:GetAttributeChangedSignal("SupportCount"):Connect(function()
         details.Text=string.gsub(details.Text,"• %d+$","• "..(get("SupportCount") or 0))
     end
 end)
-for i=2,6 do
+for i=2,10 do
     player:GetAttributeChangedSignal("Pass"..i):Connect(function()
         if kind~="ChooseSuit" or not kits.Visible then return end
         for _,row in ipairs(entries) do
@@ -375,6 +435,17 @@ end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 layout()
 local tags=game:GetService("CollectionService")
+local originalTents=setmetatable({},{__mode="k"})
+local function tintTent(part)
+    originalTents[part]=originalTents[part] or part.Color
+    part.Color=get("VIPCamp") and rgb(77,55,124) or originalTents[part]
+end
+tags:GetInstanceAddedSignal("YatraTent"):Connect(tintTent)
+local function tintCamp()
+    for _,part in ipairs(tags:GetTagged("YatraTent")) do tintTent(part) end
+end
+player:GetAttributeChangedSignal("VIPCamp"):Connect(tintCamp)
+tintCamp()
 local marker=Instance.new("BillboardGui")
 marker.Name="Next story stop"
 marker.Size=xy(127,24)
