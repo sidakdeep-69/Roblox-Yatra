@@ -350,7 +350,7 @@ kit.Name="YatraBag"
 kit.Parent=game:GetService("ReplicatedStorage")
 local commerce=require(script.Parent:WaitForChild("Commerce")).new(kit)
 local states={}
-print("[Yatra C-Massif] Gaurikund and expedition systems ready")
+print("[Yatra D] Gaurikund and expedition systems ready")
 local function reset(p,char)
     if not char then return end
     local root=char:WaitForChild("HumanoidRootPart",10)
@@ -463,6 +463,7 @@ local function commit(p,s)
     Progress.record(s)
     sessions.changed(p)
 end
+local party=require(script.Parent:WaitForChild("Party")).start(states,commit)
 local function rescue(p,s,char)
     if s.shop then kit:FireClient(p,"Closed") end
     s.quest=nil
@@ -637,9 +638,13 @@ local function act(p,key,anchor,radius,choice)
             kit:FireClient(p,"Kits",{tiers=Dome.tiers,offers=commerce.kits(p,s)})
             return
         end
+        local oldGuide=s.guide
         local msg,dirty,event=Climb.action(s,key,root)
         if not msg then msg,dirty,event=Field.act(s,key) end
         if msg then
+            if s.guide~=oldGuide then
+                party.mission(p,"guide",oldGuide,function(b) Field.act(b,key) end)
+            end
             if event=="return" then
                 Dome.clear(s)
                 reset(p,char)
@@ -735,7 +740,11 @@ local function act(p,key,anchor,radius,choice)
         if choice==4 or choice==5 then outfit(char,s) end
         return
     end
+    local previous=s.delivery
     local message=Trek.act(s,key)
+    if anchor and s.delivery~=previous then
+        party.mission(p,"delivery",previous,function(b) Trek.contract(b,key) end)
+    end
     if message then commit(p,s) notice(p,message) end
     if key=="Layer" or key=="Gear" or key=="Danda" or key=="Torch" then outfit(char,s) end
 end
@@ -1115,7 +1124,14 @@ while true do
             local step=math.min(N-1,math.floor(u))
             local foot=points[step]:Lerp(points[step+1],u-step)
             if fell or lost or (s.branch==0 and s.lake==0 and offTrail) then
-                if s.registered then collapse(p,s,char,root) else reset(p,char) end
+                if lost and s.lake==1 and Dome.fatalGap(-relative.X,relative.Y) then
+                    s.hp,s.footing,s.tether,s.run=0,nil,nil,false
+                    Climb.release(s,root)
+                    hum.BreakJointsOnDeath=false
+                    p:SetAttribute("Health",0)
+                    hum.Health=0
+                    notice(p,"Crevasse fall • Returning to camp")
+                elseif s.registered then collapse(p,s,char,root) else reset(p,char) end
                 index=stops[s.k]
                 u=index
             elseif s.branch==0 and s.lake==0 then
@@ -1135,7 +1151,13 @@ while true do
             local moving=(root.AssemblyLinearVelocity*V(1,0,1)).Magnitude>2
             Field.pace(s,moving,dt)
             p:SetAttribute("GuideGap",math.floor(s.gap))
-            if not s.fall then
+            if not s.fall and hum.Health>0 then
+            if clock>=(s.nextWarmCheck or 0) then
+                s.nextWarmCheck=clock+.5
+                s.partyWarm=party.warm(p)
+                p:SetAttribute("SharedWarmth",s.partyWarm)
+            end
+            if s.partyWarm then s.warmth=math.min(100,s.warmth+dt*.32) end
             local sky=Climate.localSky(mode,index)
             local night=Climate.night(s,index)
             local rain=sky=="Rain" or sky=="Thunderstorm"
