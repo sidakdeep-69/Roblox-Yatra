@@ -134,6 +134,14 @@ return function(map,base,station)
         line(a+off,b+off,.32,coal,M.Metal)
         line(a+off+V(0,2.8,0),b+off+V(0,2.8,0),.13,red)
     end
+    -- Raked entrance stakes and double guys mark the two abutments.
+    for _,endPoint in ipairs({a,b}) do
+        for _,side in ipairs({-1,1}) do
+            local foot=endPoint+edge*2.1*side
+            line(foot-V(0,1.5,0),foot+V(0,3.6,0),.29,coal,M.Metal)
+            line(foot+V(0,2.9,0),foot+V(0,3.6,0),.35,gold,M.Metal)
+        end
+    end
     for i,row in ipairs(D.walls) do
         local bottom,top=at(row[1]),at(row[2])
         flag(bottom+V(3,0,5),red)
@@ -233,7 +241,14 @@ return function(map,base,station)
         local theta=i*2.4
         local d,n=2270+202*math.cos(theta),409+126*math.sin(theta)
         local _,w=D.surface(d,n,0)
-        if w then
+        if w and n>464 then
+            local loc=base+V(-d,w,-n)
+            for j=0,2 do
+                local yaw=theta+j*.32
+                p("Calved slab",loc+V(j*5,.42*j,j*3),V(9+i%15,1.8+j*.3,6+i%6),M.Glacier,
+                    rgb(148+j*22,193+j*16,217+j*11),false,R(.035,yaw,.12-j*.05))
+            end
+        elseif w and i%3==1 then
             p("Drift ice",base+V(-d,w,-n),V(5+i%13,1+i%2,3+i%9),M.Ice,rgb(174,214,231),false,R(.15,theta,.08)).Shape=Enum.PartType.Ball
         end
     end

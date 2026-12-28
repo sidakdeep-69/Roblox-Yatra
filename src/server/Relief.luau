@@ -57,6 +57,8 @@ local function surface(x,z)
     h=h+shelf*(divide+34*warp-28*ledge)
     local folds=math.abs(n((x+z*.35)/68,z/146,3.5))
     h=h+math.clamp((d-130)/145,0,1)*(47*n(x/120,z/218,3.69)-31*folds)
+    local outside=math.clamp((d-98)/206,0,1)*math.clamp((u-32)/9,0,1)
+    if outside>0 then h=h+outside*outside*(3-2*outside)*Dome.survey(-z,x+412)*1.48 end
     local water
     -- The high river crosses broad windows in the east wall. Keep its banks
     -- well away from camping shelves and switchbacks. Both ends taper to rock.
@@ -181,7 +183,7 @@ local function valley()
             end
             status.summitReady=true
             status.landings[8]=true
-            print("[Yatra C5.5] Summit landing ready (s)",os.clock()-startTime)
+            print("[Yatra C7] Summit landing ready (s)",os.clock()-startTime)
             for stage=1,7 do
                 local d=Dome.camps[stage]
                 local _,n=Dome.sample(d)
@@ -202,7 +204,7 @@ local function valley()
         status.built=-64*x-16
     end
     materials,occupancy={},{}
-    print("[Yatra C5.5] Kedar Dome ready",count,"seconds",os.clock()-startTime)
+    print("[Yatra C7] Kedar Dome ready",count,"seconds",os.clock()-startTime)
 end
 return opening,surface,valley,status,rises,bends
 end

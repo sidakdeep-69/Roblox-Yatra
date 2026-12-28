@@ -392,6 +392,18 @@ function A1.new(ctx)
                 end
             end
         end
+        -- Irregular sapling pockets on stable banks, outside the bridge footprint.
+        for _,i in ipairs({5,8,11,15,19,21}) do
+            local q=points[i]
+            for j=1,4 do
+                local x=q.X-58-16*math.cos(i+j*2.36)
+                local z=q.Z+22*math.sin(j*2.36)
+                local h,m,w=surface(x,z)
+                if not w and m~=M.Snow and math.abs(surface(x+5,z)-h)<5 then
+                    pine(V(x,h-.75,z),.34+j*.115,false)
+                end
+            end
+        end
         -- Small flowering understory only near the trail, far from timber
         -- junctions. Reuse the carved bank height to avoid floating shrubs.
         for _,index in ipairs({3,4,6,7,9,10,14,16,18,20,21}) do

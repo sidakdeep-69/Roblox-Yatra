@@ -1,5 +1,7 @@
 # Roblox-Yatra
 
+**[C7 · Garhwal relief, mesh import and Studio test guide](C7.md)**
+
 **[C5.6 · Fixed ranges, recovery test and optional product setup](C56.md)**
 
 **[C5.5 · Terrain, summit, loading tests and optional baking](C55.md)**

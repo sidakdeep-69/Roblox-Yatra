@@ -75,10 +75,17 @@ Instance.new=function(k)
  if k=="Model" then model=x end
  return x
 end
-for _,mode in ipairs({"mobile","desktop","denied"}) do
+for _,mode in ipairs({"mobile","desktop","denied","imported"}) do
     local mobile=mode=="mobile"
     triangles,attempts=0,0
-    game.GetService=function()return {RenderStepped={Connect=function(_,f) render=f end},Heartbeat=signal,TouchEnabled=mobile,CreateEditableMesh=mode=="denied" and function() attempts=attempts+1 return nil end or create,CreateMeshPartAsync=node} end
+    local pack
+    if mode=="imported" then
+        pack={FindFirstChild=function(_,name)
+            assert(name:match("^Divide[123]$"))
+            return {IsA=function(_,kind) return kind=="MeshPart" end,Clone=node}
+        end}
+    end
+    game.GetService=function()return {FindFirstChild=function() return pack end,RenderStepped={Connect=function(_,f) render=f end},Heartbeat=signal,TouchEnabled=mobile,CreateEditableMesh=mode=="denied" and function() attempts=attempts+1 return nil end or create,CreateMeshPartAsync=node} end
     model=nil
     parts,spans=0,0
     local f=dofile("src/client/CloudSea.luau")
@@ -87,8 +94,8 @@ for _,mode in ipairs({"mobile","desktop","denied"}) do
     local baseline=parts
     tick(.2)
     assert(model and model.Parent==workspace and spans==0 and parts-baseline==1+3*(mobile and 22 or 36))
-    assert(attempts==1 and baseline==(mode=="denied" and 20 or 0))
-    assert(triangles==(mode=="denied" and 0 or mobile and 640 or 1120))
+    assert(attempts==(pack and 0 or 1) and baseline==(mode=="denied" and 20 or 0))
+    assert(triangles==(pack and 0 or mode=="denied" and 0 or mobile and 640 or 1120))
     local n=parts
     root.Position=crown-v(0,290,0)
     tick(.2)

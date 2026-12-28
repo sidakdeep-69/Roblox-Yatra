@@ -49,6 +49,14 @@ return function(char,s)
         local steel=rgb(158,176,188)
         local strap=rgb(33,39,46)
         -- Coil and hardware sit behind the pouch, clear of the shoulder joints.
+        -- Compact radio pouch, reflective rescue tabs and an insulated collar.
+        local front=-torso.Size.Z*.5-.27
+        attach(torso,C(0,torso.Size.Y*.44,0),V(torso.Size.X+.21,.27,torso.Size.Z+.48),dark)
+        attach(torso,C(-.42,.16,front),V(.42,.49,.18),strap)
+        attach(torso,C(-.53,.54,front),V(.055,.38,.06),dark)
+        for _,side in ipairs({-1,1}) do
+            attach(torso,C(side*torso.Size.X*.33,.29,front-.12),V(.23,.09,.04),rgb(236,222,155))
+        end
         local rope=rgb(238,116,48)
         for j=0,9 do
             local angle=j*math.pi/5
