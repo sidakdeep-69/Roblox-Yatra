@@ -40,6 +40,7 @@ obj.NextNumber=function(_,a,b)return (a+b)/2 end
 obj.NextInteger=function(_,a,b)return math.floor((a+b)/2) end
 for _,k in ipairs({'PlayerAdded','PlayerRemoving','OnServerEvent','Triggered','Terrain','LocalPlayer','Activated','InputBegan'})do obj[k]=obj end
 for _,k in ipairs({'Instance','CFrame','Color3','UDim2','Vector3','Vector2','workspace','game','Random','Region3'})do _G[k]=obj end
+CFrame=setmetatable({new=function(x,y,z) if type(x)=="table" and x.X then return obj.new(x.X,x.Y,x.Z) end return obj.new(x,y,z) end},{__index=obj})
 Enum=setmetatable({},{__index=function(_,k)return setmetatable({},{__index=function(_,s)return s end}) end})
 math.noise=function(x,z,w)return math.sin(x+z+w)*.55 end
 math.clamp=function(a,b,c)return math.min(c,math.max(a,b))end
@@ -82,6 +83,21 @@ local src=read("src/server/Trail.server.luau")
 local loop=assert(src:find("while true do\n    local dt",1,true))
 src=src:sub(1,loop-1):gsub("task%.spawn%(function%(%)%s+local ok,reason=pcall%(valley%).-\n    end%)","valley()")
 local checks=[==[
+do
+ local old=task
+ local jobs={}
+ task={spawn=function(f) table.insert(jobs,f) end,wait=function()end}
+ for _,x in ipairs({1370,4660}) do
+    assert(not testShelf(x,0))
+    assert(testShelf(x,-20) and testShelf(x,-20))
+    assert(#jobs==1)
+    table.remove(jobs)()
+    assert(testShelf(x,-20) and #jobs==1)
+    table.remove(jobs)()
+ end
+ task=old
+ print("Shared snow shelves, safe lane and timer reset passed")
+end
 do
  local character={}
  local player={Character=character,Parent=true,SetAttribute=function(self,k,v) self[k]=v end}

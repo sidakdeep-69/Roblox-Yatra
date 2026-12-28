@@ -10,8 +10,8 @@ y,x=np.mgrid[0:97,0:361]
 z=map_coordinates(a,[(31-30.755-(y-48)*60/110860)*3600,(.071+(x-108)*60/95600)*3600],order=1)
 assert 1500<z.min()<z.max()<8100
 print(z.min(),z.max())
-r=z-gaussian_filter(z,(15,26))
-s=np.clip(np.round(r/8),-120,120).astype(int)
+r=z-gaussian_filter(z.mean(axis=0),18)[None,:]
+s=np.clip(np.round(r/14),-120,120).astype(int)
 with Path('src/server/Garhwal.luau').open('w') as f:
     f.write('-- Adapted Copernicus GLO-30. See C7.md. Rows run south to north.\nlocal rows={\n')
     for row in s:f.write('{'+','.join(map(str,row))+'},\n')
@@ -28,7 +28,8 @@ end
 ''')
 # Three cropped ridgelines. Offline OBJ variants and a compact built-in LOD.
 sky=Path('src/client/CloudSea.luau')
-if 'local heights={' in sky.read_text():
+if 'local grids={' in sky.read_text():
+    grids=[]
     import re
     folder=Path('C7-import')
     folder.mkdir(exist_ok=True)
@@ -39,10 +40,7 @@ if 'local heights={' in sky.read_text():
         falloff=np.minimum(1,np.minimum(xx-start,stop-xx)/19)*np.minimum(1,np.minimum(yy,96-yy)/19)
         field=(.13+.87*field)*np.sqrt(falloff)
         field/=field.max()
-        if number==1:
-            samples=np.interp(np.linspace(0,56,17),np.arange(57),field.max(axis=0))
-            line='local heights={'+','.join('%.3f'%h for h in samples)+'}'
-            sky.write_text(re.sub(r'local heights=\{[^}]+\}',line,sky.read_text()))
+        grids.append('{'+','.join(str(round(h*255)) for h in field.flat)+'},')
         with (folder/f'Divide{number}.obj').open('w') as f:
             f.write(f'o Divide{number}\ns 1\n')
             for j,row in enumerate(field):
@@ -52,3 +50,6 @@ if 'local heights={' in sky.read_text():
                 for i in range(56):
                     v=j*57+i+1
                     f.write(f'f {v} {v+57} {v+58}\nf {v} {v+58} {v+1}\n')
+
+    text=sky.read_text()
+    sky.write_text(text[:text.index("local grids={")]+ "local grids={\n"+"\n".join(grids)+"\n}\n"+text[text.index("local function watershed"):])

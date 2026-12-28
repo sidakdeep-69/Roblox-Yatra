@@ -1,5 +1,5 @@
-if workspace:GetAttribute("YatraBaked") and workspace:GetAttribute("YatraBaked")~="C7" then
-    warn("[Yatra C7] Older terrain bake detected. Use the unbaked backup for C7.")
+if workspace:GetAttribute("YatraBaked") and workspace:GetAttribute("YatraBaked")~="C-Massif" then
+    warn("[Yatra C-Massif] Older terrain bake detected. Use the unbaked backup for C-Massif.")
     return
 end
 -- Yatra | short fictional test route. Generated once per server.
@@ -332,17 +332,17 @@ spawnPad.Duration=0
 local again=Instance.new("ProximityPrompt",finish)
 again.ActionText="Trek again"
 again.HoldDuration=1
-if workspace:GetAttribute("YatraManualTerrain")~=true and workspace:GetAttribute("YatraBaked")~="C7" then
+if workspace:GetAttribute("YatraManualTerrain")~=true and workspace:GetAttribute("YatraBaked")~="C-Massif" then
     task.spawn(function()
         local ok,reason=pcall(valley)
         if not ok then
             status.failed=true
-            warn("[Yatra C7] Terrain generation failed",reason)
+            warn("[Yatra C-Massif] Terrain generation failed",reason)
         end
     end)
 else
     status.built=6000
-    print("[Yatra C7] Prebuilt terrain. Voxel generation skipped.")
+    print("[Yatra C-Massif] Prebuilt terrain. Voxel generation skipped.")
 end
 task.defer(opening.scenery,surface)
 local kit=Instance.new("RemoteEvent")
@@ -350,7 +350,7 @@ kit.Name="YatraBag"
 kit.Parent=game:GetService("ReplicatedStorage")
 local commerce=require(script.Parent:WaitForChild("Commerce")).new(kit)
 local states={}
-print("[Yatra C7] Gaurikund and expedition systems ready")
+print("[Yatra C-Massif] Gaurikund and expedition systems ready")
 local function reset(p,char)
     if not char then return end
     local root=char:WaitForChild("HumanoidRootPart",10)
@@ -857,7 +857,7 @@ booth(72,1,"Meet","ASHA • HELP","Offer to guide",red)
 booth(96,1,"Reunite","TARA • RESCUE","Reunite group",green)
 booth(119,-1,"Shop","TREK KIT","Shop with coins",red)
 require(script.Parent:WaitForChild("Highlands"))(map,points,station)
-require(script.Parent:WaitForChild("Alpine"))(map,points[N],station)
+local testShelf=require(script.Parent:WaitForChild("Alpine"))(map,points[N],station)
 Routes.build(map,points[N],station)
 require(script.Parent:WaitForChild("SupportBoxes"))(map,points[N],station)
 station(points[N]+V(0,6,-89),"Darshan","Kedarnath Temple","Darshan",10)
@@ -1202,6 +1202,12 @@ while true do
                         caution="Gust • Move against the wind"
                         root.AssemblyLinearVelocity=V(velocity.X,velocity.Y,math.clamp(velocity.Z+amount*dt*76,-16,16))
                     end
+                end
+                local tip,cap=Dome.warning(d,side)
+                if tip then
+                    local cracking=testShelf(d,side)
+                    caution=cracking or tip
+                    if not cracking then pace=math.min(pace,cap) end
                 end
                 if d>=1480 and d<=1592 then
                     caution="Crevasse • Line up with the ladder"

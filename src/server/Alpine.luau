@@ -120,7 +120,17 @@ return function(map,base,station)
         end
     end
     p("West approach",at(58.25)-V(0,3,0),V(8.5,6,12),M.Slate,steel,true)
-    -- Welded ladder bridge, with a continuous narrow collision deck between rungs.
+    for _,fault in ipairs(D.faults) do
+        for _,dir in ipairs({-1,1}) do
+            local pos=at(fault[1]+dir*(fault[2]+6))
+            for _,side in ipairs({-1,1}) do
+                local q=pos+V(0,0,side*4)
+                line(q-V(0,2,0),q+V(0,3,0),.21,red)
+                line(q+V(0,3,0),q+V(0,3.7,0),.24,gold)
+            end
+        end
+    end
+    -- Welded ladder
     local a,b=at(1510),at(1562)
     local axis=b-a
     local edge=V(axis.Z,0,-axis.X).Unit
@@ -250,6 +260,46 @@ return function(map,base,station)
             end
         elseif w and i%3==1 then
             p("Drift ice",base+V(-d,w,-n),V(5+i%13,1+i%2,3+i%9),M.Ice,rgb(174,214,231),false,R(.15,theta,.08)).Shape=Enum.PartType.Ball
+        end
+    end
+    -- Breakable snow shelves span the outside of two crossings. The
+    -- central terrain is independent of the shelf and always passable.
+    local shelves={}
+    for _,d in ipairs({1370,4660}) do
+        local a,b=at(d-21)-V(0,0,20),at(d+21)-V(0,0,20)
+        local pos=(a+b)/2-V(0,1,0)
+        local slab=p("Hollow snow",pos,V(7,2,(b-a).Magnitude),M.Snow,
+            rgb(192,222,234),true,CFrame.lookAt(Vector3.zero,b-a))
+        shelves[d]={part=slab,home=slab.CFrame}
+    end
+    return function(d,side)
+        for mark,item in pairs(shelves) do
+            if math.abs(d-mark)<20 and math.abs(side+20)<5 then
+                if not item.breaking then
+                    item.breaking=true
+                    local slab=item.part
+                    slab.Color=rgb(109,157,185)
+                    task.spawn(function()
+                        for i=1,8 do
+                            task.wait(.375)
+                            slab.CFrame=item.home*C(0,-.06*i,0)
+                        end
+                        slab.CanCollide=false
+                        for i=1,10 do
+                            slab.CFrame=item.home-V(0,i*i*.39,0)
+                            slab.Transparency=i/10
+                            task.wait(.05)
+                        end
+                        task.wait(8)
+                        slab.CFrame=item.home
+                        slab.Color=rgb(192,222,234)
+                        slab.Transparency=0
+                        slab.CanCollide=true
+                        item.breaking=false
+                    end)
+                end
+                return "Cracking snow • Move to the red poles now"
+            end
         end
     end
 end

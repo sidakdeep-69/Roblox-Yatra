@@ -1,6 +1,6 @@
 # Roblox-Yatra
 
-**[C7 · Garhwal relief, mesh import and Studio test guide](C7.md)**
+**[Phase C · Garhwal terrain, icefall and Studio test guide](C7.md)**
 
 **[C5.6 · Fixed ranges, recovery test and optional product setup](C56.md)**
 
