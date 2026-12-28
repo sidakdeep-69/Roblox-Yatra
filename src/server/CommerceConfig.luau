@@ -1,0 +1,17 @@
+-- ServerScriptService/CommerceConfig. Configure this experience's own IDs in
+-- Creator Dashboard first. Prices here are previews until a live price loads.
+-- Keep old supporter product IDs in retiredProducts if replacing a product.
+-- Disabling sales blocks prompts while allowing existing entitlements and
+-- outstanding receipts to be verified. Never reuse IDs for other benefits.
+return {
+    enabled=false,
+    passes={
+        [2]=0, -- Expedition red, 80 Robux
+        [3]=0, -- Summit black, 149 Robux
+        [4]=0, -- Explorer green, 39 Robux
+        [5]=0, -- Alpine blue, 59 Robux
+        [6]=0, -- Glacier white, 109 Robux
+    },
+    products={0,0,0}, -- Support Yatra development, 10 / 50 / 100 Robux
+    retiredProducts={},
+}

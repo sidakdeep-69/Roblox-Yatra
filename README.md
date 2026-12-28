@@ -1,12 +1,14 @@
 # Roblox-Yatra
 
-**[Phase C3 · Field counters, gusts and summit tests](C3.md)**
+**[Phase C4 · World review, setup, Studio test route and Robux configuration](C4.md)**
+
+Previous build · **[Phase C3 · Field counters, gusts and summit tests](C3.md)**
 
 Previous build · **Phase C2 · Kedar Dome** · [Setup, all script locations, test route and rollback notes](C2.md)
 
 Start at the expanded Gaurikund entrance. Walk to recover stamina and sprint to spend it. Press P for your passport or J for the journal. At Kedarnath take the west gate on your left for the free yellow expedition kit. Reach the glacier lake, use both fixed ropes, stamp the summit and descend. The two old lake paths have been retired.
 
-The current build uses earned coins only. Red and black Robux prices are previews. Studio travel runs on a temporary copy. Admin → Resume restores the original run.
+The yellow kit is free. New premium kit purchases use Roblox passes. Existing C3 unlocks are preserved. Support boxes fund game development. Sales are disabled until configured. Studio travel runs on a temporary copy. Admin → Resume restores the original run.
 
 The [B](B.md) and [C](C.md) guides are historical. C2 reads their saves and writes a newer format.
 
@@ -17,7 +19,7 @@ A free trek from Gaurikund to Kedarnath. The prototype represents 17 km on a com
 1. Clone the project with `git clone https://github.com/sidakdeep-69/Roblox-Yatra.git` and enter the directory with `cd Roblox-Yatra`.
 2. On Linux x86_64, run `bash install-rojo.sh` if Rojo 7 is missing. Install the [Studio plugin](https://create.roblox.com/store/asset/13916111004).
 3. Run `bash serve.sh` here or choose another port with `bash serve.sh 34873`.
-4. In Studio, save a backup of the existing Yatra place, stop Play and connect to 127.0.0.1 on the selected port (default 34872). Check the 24 scripts against the [C2 guide](C2.md). A new empty place also works if you remove the template floor and spawn first.
+4. In Studio, save a backup of the existing Yatra place, stop Play and connect to 127.0.0.1 on the selected port (default 34872). Check the new script paths against the [C4 guide](C4.md). A new empty place also works if you remove the template floor and spawn first.
 5. Save the place and press F5. The world builds during Play. Wait for the Kedar Dome ready message before judging distant scenery.
 
 ## Playtest

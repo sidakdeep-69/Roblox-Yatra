@@ -122,3 +122,6 @@ game:GetService("RunService").Heartbeat:Connect(function(dt)
         limb[1].CFrame=cf*limb[2]*CFrame.Angles(.37*stride*limb[4],0,0)*limb[3]
     end
 end)
+
+require(script.Parent:WaitForChild("CloudSea"))(game:GetService("Players").LocalPlayer)
+require(game:GetService("ReplicatedStorage"):WaitForChild("Figures")).render()

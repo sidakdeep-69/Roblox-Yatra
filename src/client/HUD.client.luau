@@ -166,10 +166,15 @@ local function showPack(color)
     if color then body.Color=color pocket.Color=color end
 end
 local details=label(kits,30,70,400,186,"")
-local selected,entries,kind
+local Checkout=require(script.Parent:WaitForChild("Checkout"))
+local selected,entries,kind,verb
 local confirm=button(kits,308,296,140,51,"Select",function()
-    if not selected then return end
-    actions:FireServer(kind,selected)
+    if not selected or not verb then return end
+    actions:FireServer(verb,selected)
+    if verb=="BuyPass" or verb=="BuySupport" then
+        verb=nil
+        confirm.Visible=false
+    end
     if kind=="ConfirmPage" then kits.Visible=false end
 end)
 confirm.BackgroundColor3=gold
@@ -177,6 +182,26 @@ confirm.TextColor3=ink
 local names={"Basic","Expedition","Summit","Explorer","Alpine","Glacier"}
 local colors={rgb(246,182,49),rgb(214,65,58),rgb(24,28,35),rgb(66,167,116),rgb(65,136,212),rgb(228,235,236)}
 local cards={}
+local function selectRow(row)
+    selected=row.index
+    verb=row.action
+    showPack(kind=="ChooseSuit" and row.color or nil)
+    tip.Text=row.info
+    confirm.Text=row.cta
+    confirm.BackgroundColor3=verb and gold or rgb(161,180,179)
+    confirm.Visible=true
+end
+local function updater(rows)
+    return function(row)
+        if entries~=rows then return end
+        for _,b in ipairs(cards) do
+            if b.Visible and b:GetAttribute("Entry")==row.index then
+                b.Text=row.text
+                if selected==row.index then selectRow(row) end
+            end
+        end
+    end
+end
 local function paint()
     showPack(nil)
     selected=nil
@@ -201,11 +226,7 @@ for i=1,6 do
     local b=button(kits,12+(i-1)%3*147,84+math.floor((i-1)/3)*101,141,94,"",function()
         for _,row in ipairs(entries) do
             if row.index==cards[i]:GetAttribute("Entry") then
-                selected=row.index
-                showPack(kind=="ChooseSuit" and row.color or nil)
-                tip.Text=row.info
-                confirm.Text=row.cta
-                confirm.Visible=true
+                selectRow(row)
                 for j,c in ipairs(cards) do c.BackgroundColor3=j==i and rgb(52,102,96) or rgb(38,67,70) end
                 return
             end
@@ -220,12 +241,16 @@ local function counter(event,data)
     passport.Visible=false
     journal.Visible=false
     entries={}
-    search.Visible=event~="Page"
+    search.Visible=event=="Kits" or event=="Shop"
+    details.Position=xy(30,70)
+    details.Size=xy(400,186)
     details.Visible=event=="Page"
     search.Text=""
     if event=="Page" then
         paint()
         kind="ConfirmPage"
+        verb="ConfirmPage"
+        confirm.BackgroundColor3=gold
         heading.Text=data[1]
         details.Text=data[2]
         selected=1
@@ -233,20 +258,34 @@ local function counter(event,data)
         confirm.Visible=true
         tip.Text="Stay near the counter to continue."
     else
-        kind=event=="Kits" and "ChooseSuit" or "Buy"
-        heading.Text=(event=="Kits" and "EXPEDITION KITS" or "TRAIL SUPPLIES").."   /   "..(get("coins") or 0).." coins"
+        local changed=updater(entries)
         if event=="Kits" then
+            kind="ChooseSuit"
+            heading.Text="EXPEDITION KITS    /    Permanent passes"
             for _,id in ipairs({1,4,5,2,6,3}) do
-                local row=data[id]
-                local owned=id==1 or get("owns"..row.name)==1
-                local price=owned and (id==1 and "Free" or "Owned") or row.cost.." coins"
-                table.insert(entries,{index=id,color=colors[id],text=names[id].." · "..row.name.."\n"..price.."\n"..row.capacity.." slots",
-                    info="Pack · danda · torch "..row.charge.."s\nDome harness · axe · crampons\nClimb +"..math.floor((row.speed-1)*100+.5).."% · cold loss −"..math.floor((1-row.cold)*100+.5).."%",
-                    cta=owned and "Equip" or "Unlock · "..price})
+                local row=data.tiers[id]
+                local item={index=id,color=colors[id],title=names[id].." · "..row.name,subtitle=row.capacity.." slots",
+                    info="Pack · danda · torch "..row.charge.."s\nDome harness · axe · crampons\nClimb +"..math.floor((row.speed-1)*100+.5).."% · cold loss −"..math.floor((1-row.cold)*100+.5).."%"}
+                table.insert(entries,item)
+                Checkout.offer(item,data.offers[id],false,changed)
+            end
+        elseif event=="Support" then
+            kind="Support"
+            heading.Text="SUPPORT YATRA    /    Optional"
+            details.Visible=true
+            details.Position=xy(24,183)
+            details.Size=xy(412,93)
+            details.Text="Supports the game developer only. No money goes to temples or charities. No gameplay advantage. Each purchase adds one to your personal support count.\nYour count • "..(get("SupportCount") or 0)
+            for i,offer in ipairs(data) do
+                local item={index=i,color=gold,title="Support Yatra",subtitle="One purchase",info="Optional • Game development only. You can buy again."}
+                table.insert(entries,item)
+                Checkout.offer(item,offer,true,changed)
             end
         else
+            kind="Buy"
+            heading.Text="TRAIL SUPPLIES   /   "..(get("coins") or 0).." coins"
             for i,row in ipairs(data) do
-                table.insert(entries,{index=i,color=colors[i],text=row[1].."\n"..row[2].." coins\n"..tips[i],
+                table.insert(entries,{index=i,action="Buy",color=colors[i],text=row[1].."\n"..row[2].." coins\n"..tips[i],
                     info=row[1].." · "..tips[i].."\n"..(row[4]>0 and row[4].." kg" or "No pack weight"),cta="Buy · "..row[2].." coins"})
             end
         end
@@ -255,12 +294,31 @@ local function counter(event,data)
     kits.Visible=true
 end
 actions.OnClientEvent:Connect(function(event,data,success)
-    if event=="Kits" or event=="Shop" or event=="Page" then counter(event,data)
+    if event=="Kits" or event=="Support" or event=="Shop" or event=="Page" then counter(event,data)
+    elseif event=="CommerceNotice" then
+        if kits.Visible then tip.Text=data end
+    elseif event=="SupportClosed" and kind=="Support" then kits.Visible=false
     elseif event=="KitResult" and kind=="ChooseSuit" then tip.Text=data kits.Visible=not success
     elseif event=="Postcard" then openJournal(data)
     elseif event=="Result" then tip.Text=data
     elseif event=="Closed" and kind=="Buy" then kits.Visible=false end
 end)
+player:GetAttributeChangedSignal("SupportCount"):Connect(function()
+    if kind=="Support" then
+        details.Text=string.gsub(details.Text,"• %d+$","• "..(get("SupportCount") or 0))
+    end
+end)
+for i=2,6 do
+    player:GetAttributeChangedSignal("Pass"..i):Connect(function()
+        if kind~="ChooseSuit" or not kits.Visible then return end
+        for _,row in ipairs(entries) do
+            if row.index==i and get("Pass"..i)==true then
+                Checkout.offer(row,{owned=true},false,updater(entries))
+                updater(entries)(row)
+            end
+        end
+    end)
+end
 player:GetAttributeChangedSignal("coins"):Connect(function()
     if kind=="Buy" then heading.Text="TRAIL SUPPLIES   /   "..(get("coins") or 0).." coins" end
 end)
@@ -273,6 +331,8 @@ for _,item in ipairs({guide,stats,menu,note,kits}) do scales[item]=Instance.new(
 local function layout()
     local small=gui.AbsoluteSize.Y<510 or gui.AbsoluteSize.X<550
     local touch=input.TouchEnabled
+    if gui.AbsoluteSize.X>=880 then corner(guide,.5,0,0,6)
+    else corner(guide,1,0,-9,6) end
     scales[stats].Scale=small and .68 or 1
     scales[guide].Scale=small and .82 or 1
     scales[note].Scale=math.min(1,math.max(.68,gui.AbsoluteSize.X/380))

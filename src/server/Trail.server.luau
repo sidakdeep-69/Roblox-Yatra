@@ -51,10 +51,23 @@ local function house(pos,side,tint)
     part("Stone footings",0,-6,0,18,12,23,stone)
     part("Masonry",0,1.4,0,16.4,2.8,21.4,stone,Enum.Material.Cobblestone)
     part("Plaster",0,6,0,16,12,21,rgb(228,207,171),Enum.Material.Concrete)
-    part("Door",-8,4,0,.4,8,4,wood)
+    part("Door",-8.22,4,0,.4,8,4,wood)
+    part("Threshold",-9.02,.3,0,2.2,.56,5.4,stone,Enum.Material.Cobblestone)
+    part("Lintel",-8.7,8.15,0,.68,.52,5.6,wood)
+    part("Veranda",-9.99,9.12,0,4.42,.29,20.8,tint,Enum.Material.Metal)
+    part("Veranda fascia",-12.21,8.88,0,.17,.48,20.9,wood)
+    part("Brass pull",-8.48,3.8,1.42,.16,.92,.17,gold,Enum.Material.Metal)
+    part("Ridge flashing",0,16,0,20.4,.32,.69,tint,Enum.Material.Metal)
+    part("Chimney",3,15.1,4,1.55,6,1.55,stone,Enum.Material.Brick)
+    part("Chimney cap",3,18.16,4,2,.24,2,stone)
+    for x=-8,8,4 do part("Exposed rafter",x,12,0,.28,.33,24.2,wood) end
     for _,j in ipairs({-1,1}) do
         local roof=part("Tin roof",0,14,6*j,20,.65,13,tint,Enum.Material.Metal)
         roof.CFrame=roof.CFrame*CFrame.Angles(j*.31,0,0)
+        part("Porch post",-11.4,4.42,j*8.9,.44,8.9,.44,wood)
+        part("Carved foot",-11.4,.95,j*8.9,.76,1.97,.76,stone)
+        part("Sill",-8.52,3.67,j*6,.81,.27,5.4,wood)
+        part("Transom",-8.6,6,j*6,.2,.22,4,wood)
         part("Shutters",-8,6,j*6,.5,5,5,tint)
         part("Light",-8.3,6,j*6,.3,3.8,3.8,rgb(90,124,134),Enum.Material.Glass)
         part("Frame",-8.6,6,j*6,.2,4,.3,wood)
@@ -83,6 +96,7 @@ for i=0,N do
     y=y+(rises[i] or 0)
     points[i]=V(bends[i+1],y,-36*i)
 end
+workspace:SetAttribute("DomeCrown",points[N]+V(-4980,2190,-468))
 local opening=require(script.Parent:WaitForChild("A1Environment")).new({
     points=points, terrain=terrain, map=map
 })
@@ -107,17 +121,37 @@ local function surface(x,z)
     base=base+math.min(slope,94)*(dx<0 and .71 or -.67)
     base=base-cut*118*math.clamp((185-d)/115,0,1)
     local t=math.max(0,d-90)
-    local ridge=1-math.abs(n(x/142,z/173,2.71)*1.6)
-    local crags=1-math.abs(n(x/43,z/64,.43)*1.6)
-    local lift=t*(.46+.82*ridge+.28*crags+.46*n(x/210,z/205,.55))
+    -- Broad rock ribs stay in world space. The old relief multiplied
+    -- short-wave noise by distance, growing into spikes at the map edge.
+    local flank=math.abs(x-12)-92
+    local warp=n(x/205,z/227,.52)
+    local ledge=math.abs(n((x+z*.38)/114,z/230,2.67))
+    local rise=math.max(0,flank+58*warp)
+    local lift=math.min(1,t/84)*(rise*.97+62*warp-53*ledge+rough)
     local vista=math.max(0,1-math.abs(u-56)/17,1-math.abs(u-88)/16,1-math.abs(u-116)/11)
     local openingFactor=vista*math.clamp((d-50)/95,0,1)*(dx>0 and 1 or .28)
-    local h=base+lift*(1-.92*openingFactor)-openingFactor*(32+rough)
-    if u>34 and d>49 then h=h+math.clamp((d-49)/32,0,1)*n(x/11,z/23,.3)*9 end
+    local h=base+lift*(1-.93*openingFactor)-openingFactor*(32+rough)
+    local water
+    -- The high river crosses broad windows in the east wall. Keep its banks
+    -- well away from camping shelves and switchbacks. Both ends taper to rock.
+    if u>35 and u<121 and dx>53 then
+        local endFade=math.clamp(math.min((u-35)/5,(121-u)/6),0,1)
+        local center=148+22*math.sin(u*.32)+17*n(1,z/168,1.64)
+        local dist=math.abs(x-center)
+        local width=(13+4*math.sin(u*.71)+7*vista)*endFade
+        local level=points[35].Y-80+(points[121].Y-points[35].Y-23)*(u-35)/86
+        local weight=math.clamp((width+66-dist)/63,0,1)*endFade*math.clamp((dx-53)/31,0,1)
+        weight=weight*weight*(3-2*weight)
+        local gravel=level+math.max(-12,(dist-width)*.84)+rough*.19
+        h=h+(gravel-h)*weight
+        if h<level and dist<width+6 then water=level end
+    end
     local line=98+34*n(x/80,z/70,.8)+rough
     local m=M.Grass
     if d<14 then m=M.Ground elseif d>87 or cut>.2 then m=M.Rock end
-    if h-a.Y>line-math.max(0,u-92)*2.25 then m=M.Snow end
+    if water then m=M.Pebble
+    elseif h-a.Y>line-math.max(0,u-92)*2.25 or (u>113 and d>18 and h-a.Y>10+rough-(u-113)*2) then m=M.Snow
+    elseif u>83 and d>28 and n(x/63,z/104,.68)>.18 then m=M.Slate end
     if u>N-3 then
         local top,topMat=Summit.surface(points[N],x,z)
         local blend=math.clamp((u-N+3)/2.45,0,1)
@@ -125,7 +159,7 @@ local function surface(x,z)
         if blend>.4 then m=topMat end
     end
     if u<=33 then return opening.surface(x,z,a,u,h,m) end
-    return h,m
+    return h,m,water
 end
 -- Build a surface shell in aligned 64-stud tiles. No external assets.
 local function tile(x0,z0)
@@ -185,7 +219,7 @@ local function valley()
         end
         built=-64*x-16
     end
-    print("[Yatra C3] Kedar Dome ready",count)
+    print("[Yatra C4] Kedar Dome ready",count)
 end
 local function cedar(pos,scale)
     local f=C(pos)*rot(0,rand(0,6),rand(-.055,.055))
@@ -231,15 +265,32 @@ local function path()
             end
         else
             local steps=math.max(6,math.ceil(rises[i]/.65))
+            local high=i>=106
+            local scenic=(i>=53 and i<=59) or (i>=84 and i<=89) or (i>=111 and i<=116)
+            if scenic then
+                local edge=V(36,0,b.X-a.X).Unit*7.6
+                local start,finish=a+edge,b+edge
+                for k=0,3 do
+                    local q=start:Lerp(finish,k/4)
+                    block("Lookout post",V(.42,5.3,.42),C(q+V(0,1.19,0)),wood,M.Wood)
+                end
+                for _,h in ipairs({1.4,3.37}) do
+                    local lift=V(0,h,0)
+                    beam(start+lift,finish+lift,.19,.21,stone,M.Metal)
+                end
+            end
             for j=1,steps do
                 local p=a:Lerp(b,(j-.5)/steps)
                 local f=C(p)*yaw
                 local tone=rng:NextInteger(115,147)
                 local width=rand(13,15)
-                local depth=len/steps+((j==1 or j==steps) and 3 or .4)
-                block("Flagstone",V(width,3.6,depth),f*C(0,-1.8,0),rgb(tone+9,tone+4,tone-4),M.Slate)
-                if i>=4 and i<=N-3 and i%12~=0 and i%12~=1 then
-                    local wall=i%7<4
+                local depth=len/steps+((j==1 or j==steps) and 2.3 or 0)
+                if rises[i]==0 then depth=len/steps-.04 end
+                local snow=high and i%24>2 and i%24<22 and (i+j)%7~=0
+                block("Flagstone",V(width,3.6,depth),f*C(0,-1.8-(i%2)*.025,0),
+                    snow and rgb(tone+71,tone+79,tone+84) or rgb(tone+9,tone+4,tone-4),snow and M.Snow or M.Slate)
+                if not scenic and i<=N-3 and i%12~=0 and i%12~=1 then
+                    local wall=i%7<4 and i<110
                     local s=wall and -1 or 1
                     local h=wall and rand(3.8,5.4) or rand(.5,1.1)
                     block("Dry stone",V(1.8,h+4,depth),f*C(s*8,h*.5-2,0),rgb(tone-28,tone-26,tone-21),M.Cobblestone)
@@ -248,13 +299,24 @@ local function path()
                     end
                 end
             end
-            if i>3 and i<108 and i~=12 and i~=13 then
+            if i<140 and i%24>2 and i%24<22 then
                 for _,s in ipairs({-1,1}) do
-                    local x,z=a.X+s*rand(29,67),a.Z-rand(2,24)
+                    local q=a:Lerp(b,rand(.12,.88))
+                    local x,z=q.X+s*rand(29,65),q.Z
                     local ground=surface(x,z)
-                    if (i+s)%3~=0 and (i<77 or i%3==0) then cedar(V(x,ground-1,z),rand(.76,1.55)) end
+                    if (i+s)%3~=0 and (i<77 or (i<98 and i%3==0)) then cedar(V(x,ground-1,z),rand(.76,1.55)) end
                     local r=rand(3,9)
-                    oval("Scree",C(x+3,ground,z)*rot(.1,i,.4),r*2,r,r*1.4,stone,M.Rock)
+                    local f=C(x,ground-.39,z)*rot(.19,i,.25)
+                    block("Striated slab",V(r*1.92,r*.78,r*1.21),f,stone,M.Slate)
+                    if i>96 then
+                        block("Snow drift",V(r*1.87,r*.18,r*1.18),f*C(0,r*.41,0),rgb(213,225,231),M.Snow)
+                    elseif i%3==1 then
+                        for j=-1,1 do
+                            local dx=x+j*r*.73
+                            local y=surface(dx,z+5)
+                            oval("Juniper",C(dx,y+.61,z+5)*rot(.3,j,.1),4.2,2.5,3.2,rgb(58,88+j*8,59),M.Grass)
+                        end
+                    end
                 end
             end
         end
@@ -280,43 +342,10 @@ for _,side in ipairs({-1,1}) do
         prev=top
     end
 end
-local function mule(origin,angle,coat,cloth)
-    local f=C(origin)*rot(0,angle,0)
-    local dark=rgb(44,35,32)
-    local cream=rgb(202,181,146)
-    local model=Instance.new("Model",map)
-    model.Name="Pack mule"
-    local function shape(x,y,z,w,h,d,color,pitch,roll)
-        local p=oval("Mule",f*C(x,y,z)*rot(pitch or 0,0,roll or 0),w,h,d,color,M.SmoothPlastic)
-        p.Parent=model
-    end
-    shape(0,3.1,0,1.98,2.18,4.55,coat)
-    shape(0,4,-1.86,1.25,2.94,1.57,coat,-.42)
-    shape(0,4.95,-2.68,1.15,1.38,2.05,coat,-.45)
-    shape(0,4.48,-3.46,1,.94,1.04,cream,-.45)
-    shape(0,4.79,-3.11,1.17,1.19,.19,cloth,-.44)
-    shape(0,4.65,-1.39,.4,2.17,.65,dark,-.5)
-    shape(0,2.32,2.23,.41,3.15,.49,dark,-.19)
-    shape(0,4,.19,2.37,.72,2.74,cloth)
-    shape(0,4.39,.19,1.56,.53,2.04,wood)
-    for _,s in ipairs({-1,1}) do
-        shape(.37*s,5.96,-2.26,.36,1.39,.52,coat,.18,-s*.21)
-        shape(.37*s,6,-2.45,.21,.94,.19,dark,.18,-s*.21)
-        shape(.54*s,5.16,-2.84,.17,.21,.23,dark)
-        shape(.29*s,4.55,-3.88,.14,.17,.16,dark)
-        shape(1.03*s,3.39,.16,.89,1.86,2.27,cloth)
-        for _,j in ipairs({-1,1}) do
-            local z=1.39*j+s*.15
-            shape(.63*s,2.34,z,.79,2.16,.91,coat,j*.09)
-            shape(.63*s,1,z,.4,1.86,.49,dark)
-            shape(.63*s,.21,z-.06,.58,.49,.71,dark)
-            shape(1.1*s,3.41,.16+.68*j,.89,1.91,.21,gold)
-        end
-    end
-end
+local figures=require(game:GetService("ReplicatedStorage"):WaitForChild("Figures"))
 for _,i in ipairs({0,24,48,72,96,120}) do
-    mule(points[i]+V(i==0 and -9 or -5,0,i==0 and 2 or (i==24 and 5 or -4)),1.08,rgb(119,85,63),rgb(170,48,36))
-    mule(points[i]+V(-12,0,3),-.8,rgb(147,136,120),rgb(26,105,113))
+    figures.mule(map,points[i]+V(i==0 and -7 or -5,0,i==24 and 5 or -3),1.08,rgb(119,85,63),rgb(170,48,36))
+    figures.mule(map,points[i]+V(-12,0,3),-.8,rgb(147,136,120),rgb(26,105,113))
 end
 local forecast=Climate.new(os.clock(),random)
 workspace:SetAttribute("Sky","Clear")
@@ -389,13 +418,15 @@ task.defer(opening.scenery,surface)
 local kit=Instance.new("RemoteEvent")
 kit.Name="YatraBag"
 kit.Parent=game:GetService("ReplicatedStorage")
+local commerce=require(script.Parent:WaitForChild("Commerce")).new(kit)
 local states={}
-print("[Yatra C3] Gaurikund and expedition systems ready")
+print("[Yatra C4] Gaurikund and expedition systems ready")
 local function reset(p,char)
     if not char then return end
     local root=char:WaitForChild("HumanoidRootPart",10)
     local s=states[p]
     if root and s and char==p.Character then
+        s.support=nil
         s.tether=nil
         s.windReady=nil
         s.page=nil
@@ -410,7 +441,7 @@ local function reset(p,char)
             Dome.refill(s)
             -- Wait off the simulation loop. Stage/character checks cancel a stale
             -- callback if the player respawns, leaves or changes Studio preview.
-            local required=Dome.camps[s.lakeStage]+30
+            local required=s.lakeStage==8 and 5600 or Dome.camps[s.lakeStage]+30
             if built<required then
                 local pending={}
                 s.loadingDome=pending
@@ -494,13 +525,33 @@ local function act(p,key,anchor,radius,choice)
     if anchor and not ((root.Position-anchor.Position).Magnitude<=radius) then return end
     s.nextAction=now+.36
     if s.rope and key~="ReturnToGate" then return end
-    if key=="ChooseSuit" then
+    if key=="BuySupport" then
+        local desk=s.support
+        local function nearby()
+            return desk and states[p]==s and s.support==desk and p.Character==char and hum.Health>0
+                and desk.anchor.Parent and os.clock()<desk.expires and (root.Position-desk.anchor.Position).Magnitude<=7
+        end
+        if not nearby() or type(choice)~="number" or choice%1~=0 or choice<1 or choice>3 then return end
+        kit:FireClient(p,"CommerceNotice",commerce.promptSupport(p,choice,nearby))
+        return
+    end
+    if key=="ChooseSuit" or key=="BuyPass" then
         local desk=s.desk
         if not desk or not desk.anchor.Parent or now>desk.expires or (not desk.home and s.lake~=1)
             or not ((root.Position-desk.anchor.Position).Magnitude<=10) then kit:FireClient(p,"KitResult","Return to the counter.",true) return end
         if type(choice)~="number" or not (choice>=1 and choice<=#Dome.tiers and choice%1==0) then return end
+        local function nearby()
+            return states[p]==s and s.desk==desk and p.Character==char and hum.Health>0 and not s.rope
+                and desk.anchor.Parent and os.clock()<desk.expires and (root.Position-desk.anchor.Position).Magnitude<=10
+        end
+        if key=="BuyPass" then
+            if choice>1 then kit:FireClient(p,"CommerceNotice",commerce.promptKit(p,s,choice,nearby)) end
+            return
+        end
+        local verified=commerce.verify(p,s,choice)
+        if not nearby() then return end
         local first=not s.gear
-        local message,ok=Dome.equip(s,choice)
+        local message,ok=Dome.equip(s,choice,verified)
         if ok and first then s.danda=true end
         if ok then
             s.desk=nil
@@ -512,6 +563,12 @@ local function act(p,key,anchor,radius,choice)
         return
     end
     if anchor then
+        if key=="Support" then
+            s.desk,s.shop=nil,nil
+            s.support={anchor=anchor,expires=now+45}
+            kit:FireClient(p,"Support",commerce.support())
+            return
+        end
         if key=="Tether" then
             if s.lake~=1 then return end
             s.tether=not s.tether
@@ -523,7 +580,8 @@ local function act(p,key,anchor,radius,choice)
             if key=="Outfitters" and s.lake==0 then return end
             s.shop=nil
             s.desk={home=key=="Gear",anchor=anchor,expires=45+now}
-            kit:FireClient(p,"Kits",Dome.tiers)
+            s.support=nil
+            kit:FireClient(p,"Kits",{tiers=Dome.tiers,offers=commerce.kits(p,s)})
             return
         end
         local msg,dirty,event=Climb.action(s,key,root)
@@ -628,7 +686,7 @@ local function act(p,key,anchor,radius,choice)
     if message then commit(p,s) notice(p,message) end
     if key=="Layer" or key=="Gear" or key=="Danda" or key=="Torch" then outfit(char,s) end
 end
-local actions={ChooseSuit=true,ReturnToGate=true,Daily=true,Medicine=true,Layer=true,Buy=true,Eat=true,Drink=true,Danda=true,Torch=true}
+local actions={BuySupport=true,BuyPass=true,ChooseSuit=true,ReturnToGate=true,Daily=true,Medicine=true,Layer=true,Buy=true,Eat=true,Drink=true,Danda=true,Torch=true}
 kit.OnServerEvent:Connect(function(p,key,choice)
     if key=="ConfirmPage" then
         local s=states[p]
@@ -670,7 +728,7 @@ local function station(pos,key,title,action,radius)
     prompt.ActionText=action
     prompt.MaxActivationDistance=radius
     local page=pages[key]
-    prompt.HoldDuration=(page or key=="Gear" or key=="Outfitters" or key=="Shop") and 2 or key=="Repair" and 1.8 or .34
+    prompt.HoldDuration=(page or key=="Support" or key=="Gear" or key=="Outfitters" or key=="Shop") and 2 or key=="Repair" and 1.8 or .34
     prompt.RequiresLineOfSight=false
     prompt.Parent=anchor
     local bit=({Clean1=1,Clean2=2,Clean3=4})[key]
@@ -746,6 +804,7 @@ booth(119,-1,"Shop","TREK KIT","Shop with coins",red)
 require(script.Parent:WaitForChild("Highlands"))(map,points,station)
 require(script.Parent:WaitForChild("Alpine"))(map,points[N],station)
 Routes.build(map,points[N],station)
+require(script.Parent:WaitForChild("SupportBoxes"))(map,points[N],station)
 station(points[N]+V(0,6,-89),"Darshan","Kedarnath Temple","Darshan",10)
 station(points[N]+V(17,3,-129),"Boulder","Bhim Shila","Pause here",9)
 station(points[0]+V(-24,3,0),"Register","Gaurikund • Dadaji’s passport","Register",9)
@@ -940,6 +999,13 @@ while true do
         local hum=char and char:FindFirstChildOfClass("Humanoid")
         if root and hum and hum.Health>0 and not s.loadingDome then
 
+            if s.passStyle and Dome.syncPass(s,commerce.owns(p,s,s.passStyle)) then
+                outfit(char,s)
+            end
+            if s.support and (clock>s.support.expires or (root.Position-s.support.anchor.Position).Magnitude>7) then
+                s.support=nil
+                kit:FireClient(p,"SupportClosed")
+            end
             if s.desk and (clock>s.desk.expires or (root.Position-s.desk.anchor.Position).Magnitude>10) then
                 s.desk=nil
                 kit:FireClient(p,"KitResult","Come back to the counter.",true)

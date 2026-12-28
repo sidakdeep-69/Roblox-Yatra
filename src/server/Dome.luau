@@ -14,12 +14,12 @@ D.camps={78,881,1455,2260,2865,3460,4075,4980}
 D.names={"Outfitter","Base camp","Glacier","Mirror Lake","High camp","Blue wall","Upper pitch","Kedar Dome"}
 D.walls={{3480,3512},{4090,4122}}
 D.tiers={
- {name="Yellow",cost=0,price=0,cold=1,air=1,speed=1,charge=150,capacity=4},
- {name="Red",cost=550,price=80,cold=.8,air=.9,speed=1.1,charge=225,capacity=5},
- {name="Black",cost=1100,price=149,cold=.65,air=.8,speed=1.2,charge=300,capacity=6},
- {name="Green",cost=180,price=39,cold=.94,air=.98,speed=1.04,charge=150,capacity=4,grade=1},
- {name="Blue",cost=350,price=59,cold=.88,air=.95,speed=1.07,charge=225,capacity=5,grade=2},
- {name="White",cost=810,price=109,cold=.73,air=.85,speed=1.15,charge=300,capacity=6,grade=3}
+ {name="Yellow",cold=1,air=1,speed=1,charge=150,capacity=4},
+ {name="Red",cold=.8,air=.9,speed=1.1,charge=225,capacity=5},
+ {name="Black",cold=.65,air=.8,speed=1.2,charge=300,capacity=6},
+ {name="Green",cold=.94,air=.98,speed=1.04,charge=150,capacity=4,grade=1},
+ {name="Blue",cold=.88,air=.95,speed=1.07,charge=225,capacity=5,grade=2},
+ {name="White",cold=.73,air=.85,speed=1.15,charge=300,capacity=6,grade=3}
 }
 local function smooth(v)
     v=math.clamp(v,0,1)
@@ -55,47 +55,92 @@ function D.exposure(d,clock)
     if t>=30 and t<36 then return "warn",math.ceil(36-t) end
     if t>=36 then return "gust",math.floor(clock/39)%2==0 and 1 or -1 end
 end
+-- The terrain under the fixed line follows the surveyed route. Away from
+-- it, long spurs use world coordinates so switchbacks never fold the skyline.
+local function bump(t)
+    return math.max(0,1-t*t)^2
+end
+local function range(d,n)
+    -- Two overlapping, asymmetric snowfields separated by a glacial saddle.
+    local noise=math.noise
+    local u=n-468
+    local warp=noise(d/198,n/245,.77)
+    local fold=noise((n+d*.32)/117,d/177,3.14)
+    local west=5390+47*math.sin(u/173)+31*warp
+    local relief=19*warp+11*fold+5*noise(d/42,n/58,4.87)
+    local skyline=2078+217*bump((u-159)/244)+120*bump((u+322)/225)-75*bump((u+96)/144)
+    local run=d-west
+    local chutes=math.abs(noise((n+.43*run)/86,run/242,.51))
+    local cornice=math.abs(noise((n-.28*run)/36,run/115,4.27))
+    relief=relief+27-61*chutes-19*cornice+6*noise(d/25,n/19,2.5)
+    local across=run
+    local cut=math.sqrt(across*across+450)-21
+    local wall=skyline-cut*(across<0 and 1.16 or .94)
+    local along=d-4940
+    local flank=math.sqrt((math.abs(u)-448-36*math.sin(along/156)-28*warp)^2+460)-21
+    local rim=2070+140*bump((along+(u>0 and 173 or 92))/226)
+        +104*bump((along-306)/167)-flank*.98
+    -- Smooth union rounds intersections without summing peak heights.
+    return math.max(wall,rim,1804)+math.max(0,62-math.abs(wall-rim))^2/248+relief
+end
 function D.surface(d,n,original)
     if d<55 then return original end
     local y,center=D.sample(d)
     local noise=math.noise
     local side=n-center
     local edge=math.abs(side)
-    local rib=1-math.abs(noise(d/117,n/167,3.2))
-    local rough=noise(d/39,n/42,7)*17+noise(d/17,n/21,3)*6
-    local width=d>4200 and 6 or 15+6*noise(d/65,1.4,3)
+    local rough=noise(d/71,n/86,7)*14+noise(d/29,n/33,3)*4
+    local upper=smooth((d-3870)/440)
+    local width=15+4*noise(d/113,1.4,3)-upper*8
     local away=math.max(0,edge-width)
-    local mountain=away*(.47+rib*.7)+rough+noise(d/221,n/187,2)*217
-    local skirt=side<0 and -away*.98+rough or mountain
-    if d>4150 then skirt=-away*1.31+rough end
-    local route=y+smooth(away/69)*skirt+math.min(1,edge/13)*noise(d/19,n/29,5)*2
-    -- Serrated outer ridge beyond the valley. Preserve an exposed final spine.
-    if d>455 and edge>135 then
-        local teeth=math.max(0,1-math.abs(edge-445-96*noise(d/200,n/179,4))/320)
-        local flutes=1-math.abs(noise(d/114,n/180,3)*1.55)
-        local distant=y-225+teeth*(395+206*flutes+116*noise(d/86,n/57,3))+rough
-        route=math.max(route,distant)
+    local crown=math.min(1,edge/15)*noise(d/28,n/42,5)*1.6
+    local trail=y+crown
+    local fall=math.max(0,d-5010)
+    -- Rock shoulders shed snow into gullies. Widen the foot of each wall
+    -- into a cirque instead of extruding its full height across the map.
+    local spine=trail-(away*(.69+.19*upper)+fall*1.06)*smooth((away+fall)/56)
+        +smooth(away/39)*rough
+    local blend=smooth((edge-23)/157)
+    local left=side>0 and 1 or -1
+    local bench=.5*(select(1,D.sample(d-115))+D.sample(d+115))
+    local bowl=bench-91+noise(d/263,n/246,1.66)*49
+    local crest=690+113*math.sin(d/388)+57*noise(d/255,n/362,.74)
+    local spur=bench+170+132*noise(d/375,n/381,5.7)-math.abs(n-crest)*.77
+    local eastern=bench+35+125*noise(d/302,n/362,1.2)-math.abs(n+32-75*math.sin(d/409))*.91
+    local distant=math.max(bowl,spur,eastern)+rough
+    if d>3950 then
+        local t=smooth((d-3950)/530)
+        distant=distant+(range(d,n)-distant)*t
     end
-    if d>5020 then
-        local r=d-5020
-        route=route-math.min(610,r*1.65)
-        local crest=411+54*noise(n/120,3,2)
-        local teeth=math.max(0,1-math.abs(r-crest)/255)
-        route=route+teeth^1.6*(740+460*noise(n/115,2,4)+160*noise(n/45,d/65,8))
+    local gap=math.max(edge,fall)
+    local saddle=spine-62*upper*smooth((gap-46)/116)
+    local route=saddle+(distant-saddle)*smooth((gap-111)/180)
+    if d<4310 then
+        local ordinary=trail+rough*smooth(away/51)+away*smooth(away/65)*(left>0 and .37 or -.68)
+        ordinary=ordinary+(distant-ordinary)*blend
+        route=ordinary+(route-ordinary)*upper
     end
     if d<110 then route=route-4*(1-smooth((d-75)/35)) end
-    local t=smooth((d-60)/19)*smooth((n+10)/40)
-    if d<425 then t=t*(1-smooth((edge-49)/130)*(1-smooth((d-235)/190))) end
-    if d>=425 then t=1 end
+    local t=smooth((d-60)/19)
+    if d<425 then
+        local fade=smooth((d-235)/190)
+        t=t*(1-smooth((edge-49)/130)*(1-fade))*(1-(1-smooth((n+10)/40))*(1-fade))
+    end
+    -- Sink the outermost tile edges into the inversion. The summit view
+    -- should never expose a vertical cut where the generated map stops.
+    if d>4150 then
+        local edgeFade=smooth(math.max((d-5505)/115,(n-967)/115,(-12-n)/112))
+        route=route+math.min(0,1830-route)*edgeFade*smooth((d-4150)/340)
+    end
     local h=original+(route-original)*t
     -- Keep the tent platforms level and trim the mountain behind the camps.
     for _,mark in ipairs(D.camps) do
         if math.abs(d-mark)<52 then
             local floor,z=D.sample(mark)
-            local dist=math.max(math.abs(d-mark),math.abs(n-z))
+            local dist=math.sqrt((d-mark)^2+(n-z)^2)
             if dist<52 then
-                local blend=1-smooth((dist-16)/36)
-                h=h+(floor-(mark==78 and (4*(1-smooth((d-75)/20))) or .8)-h)*blend
+                local blend=1-smooth((dist-17)/35)
+                h=h+(floor-(mark==78 and (4*(1-smooth((d-75)/20))) or (mark==4980 and 0 or .8))-h)*blend
             end
         end
     end
@@ -131,18 +176,33 @@ function D.refill(s)
     s.hp,s.warmth,s.energy,s.food,s.water,s.oxygen,s.ill=100,100,100,100,100,100,0
     s.charge=D.tiers[s.style or s.suit].charge
 end
-function D.equip(s,id)
+-- An equipped pass is only a preference on disk. Failed checks revert to
+-- Basic, retaining supplies until consumed or access can be verified again.
+function D.syncPass(s,verified)
+    if not s.passStyle then return false end
+    local id=verified and s.passStyle or 1
+    if s.style==id then return false end
+    s.style=id
+    s.suit=D.tiers[id].grade or id
+    if verified then
+        s.charge=math.min(D.tiers[id].charge,s.charge+(s.reserveCharge or 0))
+        s.reserveCharge=nil
+    else
+        s.reserveCharge=math.max(0,s.charge-150)
+        s.charge=math.min(150,s.charge)
+    end
+    return true
+end
+function D.equip(s,id,verified)
     local tier=D.tiers[id]
     if not tier then return "Choose a kit." end
     local key="owns"..tier.name
     if s.meds+s.snacks+s.bottles>tier.capacity or 1+s.meds*.25+s.snacks*.5+s.bottles>tier.capacity then
         return "Use spare provisions before switching to a smaller pack."
     end
-    if id>1 and s[key]~=1 then
-        if s.coins<tier.cost then return "Need "..(tier.cost-s.coins).." more coins. Yellow is free." end
-        s.coins=s.coins-tier.cost
-        s[key]=1
-    end
+    if id>1 and s[key]~=1 and verified~=true then return "This kit requires a verified pass." end
+    s.passStyle=(id>1 and s[key]~=1) and id or nil
+    s.reserveCharge=nil
     s.style=id
     s.suit=tier.grade or id
     s.gear=true

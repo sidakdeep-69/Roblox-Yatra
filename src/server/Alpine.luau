@@ -45,7 +45,9 @@ return function(map,base,station)
     end
     for i,d in ipairs(D.camps) do
         local q=at(d)
-        p("Wind shelf",q-V(0,2.97,0),V(31,6,32),M.Snow,rgb(222,234,238),true)
+        if i<8 then
+            p("Wind shelf",q-V(0,2.97,0),V(31,6,32),M.Snow,rgb(222,234,238),true)
+        end
         flag(q+V(0,0,6),gold)
         if i<8 then
             tent(q+V(-5,0,10),gold)
@@ -62,7 +64,24 @@ return function(map,base,station)
             end
             station(q+V(11,3,0),"DomeLeave","Kedarnath",i==1 and "Leave expedition" or "End climb • Return free",5)
         else
-            flag(q+V(2,0,-3),red)
+            -- Low survey cairn with a pennant pointing down the return route.
+            local top=q+V(2,0,-3)
+            for j=0,3 do
+                local width=3.4-j*.58
+                p("Survey cairn",top+V(0,.27+j*.48,0),V(width,.63,width*.74),
+                    M.Slate,rgb(92+j*9,98+j*8,109+j*8),true,R(.06,j*.79,.04))
+            end
+            local pole=top+V(0,7.3,0)
+            line(top,pole,.16,steel,M.Metal)
+            for j=1,8 do
+                local a=pole+V((j-1)*.51,-.91-.06*(j-1),.24*math.sin(j*.95))
+                local b=pole+V(j*.51,-.91-.06*j,.24*math.sin((j+1)*.95))
+                p("Summit pennant",(a+b)/2,V(.075,1.9-.14*j,(a-b).Magnitude+.035),M.Fabric,
+                    j==2 and gold or red,false,CFrame.lookAt(Vector3.zero,b-a))
+            end
+            for _,side in ipairs({-1,1}) do
+                line(pole-V(0,2,0),top+V(3.5,.12,side*4),.06,steel)
+            end
             station(q+V(1,3,-3),"DomeTop","Kedar Dome • 6,831 m","Stamp & descend",10)
         end
     end
@@ -116,19 +135,19 @@ return function(map,base,station)
             last=stake
             if d%5==0 then flag(q+V(0,0,5),d>4160 and red or gold) end
         end
-        if d%3==0 then
+        if d%3==0 and d<4720 then
             local side=rng:NextInteger(0,1)==0 and 1 or -1
             for j=1,5 do
                 local x=d+rng:NextNumber(-8,8)
                 local z=n+side*rng:NextNumber(13,64)
                 local y,water=D.surface(x,z,h)
                 if not water and math.abs(z-select(2,D.sample(x)))>10 and x>425 then
-                    local size=rng:NextNumber(1.7,10)
+                    local size=rng:NextNumber(2.1,8)
                     local pos=base+V(-x,y,-z)
                     local turn=R(.3,x,.31)
-                    p("Gneiss",pos,V(size*1.6,size,size*1.35),M.Rock,coal,true,turn).Shape=Enum.PartType.Ball
+                    p("Gneiss",pos,V(size*1.6,size*.67,size*1.35),M.Slate,coal,true,turn)
                     if size>6 then
-                        p("Snow lip",pos+V(0,size*.28,0),V(size*1.44,size*.59,size*1.16),M.Snow,rgb(232,238,240),false,turn).Shape=Enum.PartType.Ball
+                        p("Snow lip",pos+turn.UpVector*(size*.32),V(size*1.54,size*.15,size*1.29),M.Snow,rgb(232,238,240),false,turn)
                     end
                 end
             end

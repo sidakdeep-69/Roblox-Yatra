@@ -1,0 +1,279 @@
+-- No prompt is opened on join, on approach, or in response to a receipt.
+-- The caller resolves a physical counter and checks proximity before prompting.
+local config=require(script.Parent:WaitForChild("CommerceConfig"))
+local Commerce={}
+local fields={"","ownsRed","ownsBlack","ownsGreen","ownsBlue","ownsWhite"}
+local prices={0,80,149,39,59,109}
+local tips={10,50,100}
+
+local function validId(id)
+    return type(id)=="number" and id>0 and id%1==0 and id<9007199254740992
+end
+
+-- Ambiguous IDs never unlock two tiers or open a mislabelled checkout.
+local function resolve(ids,start,finish)
+    local byIndex,byId={},{}
+    for i=start,finish do
+        local id=ids[i]
+        if validId(id) then
+            if byId[id]~=nil then
+                byIndex[byId[id]]=nil
+                byId[id]=false
+            else
+                byIndex[i]=id
+                byId[id]=i
+            end
+        end
+    end
+    return byIndex,byId
+end
+
+local function validLedger(data)
+    if type(data)~="table" or data.schema~=1 or type(data.receipts)~="table"
+        or type(data.count)~="number" or data.count<0 or data.count%1~=0 then return false end
+    local n=0
+    for receipt,product in pairs(data.receipts) do
+        if type(receipt)~="string" or not validId(product) then return false end
+        n=n+1
+    end
+    return n==data.count
+end
+
+local function retry(fn)
+    for i=1,3 do
+        local ok,data=pcall(fn)
+        if ok then return true,data end
+        if i<3 then task.wait(i) end
+    end
+    return false
+end
+
+function Commerce.new(remote)
+    local market=game:GetService("MarketplaceService")
+    local players=game:GetService("Players")
+    local studio=game:GetService("RunService"):IsStudio()
+    local pass,passIndex=resolve(config.passes,2,6)
+    local product,accepted=resolve(config.products,1,3)
+    for _,id in ipairs(config.retiredProducts) do
+        if validId(id) then accepted[id]=true end
+    end
+    local records={}
+    local api={}
+    local db
+    local function store()
+        if not db then
+            local name=studio and "Yatra_Support_Studio_v1" or "Yatra_Support_Live_v1"
+            db=game:GetService("DataStoreService"):GetDataStore(name)
+        end
+        return db
+    end
+    local function tell(p,msg)
+        if p and p.Parent==players then remote:FireClient(p,"CommerceNotice",msg) end
+    end
+    local function updateCount(p,count)
+        if not p or p.Parent~=players then return end
+        local r=records[p]
+        if r and count>=r.count then
+            r.count=count
+            r.ledgerReady=true
+            p:SetAttribute("SupportCount",count)
+        end
+    end
+    local function loadSupport(p,r)
+        if r.reading or r.ledgerReady or not next(accepted) then return end
+        r.reading=true
+        task.spawn(function()
+            local ok,data=retry(function() return store():GetAsync("p_"..p.UserId) end)
+            r.reading=false
+            if records[p]==r and ok and (data==nil or validLedger(data)) then
+                updateCount(p,data and data.count or 0)
+            end
+        end)
+    end
+
+    -- This is the only receipt dispatcher. Extend it for future consumables.
+    -- The persisted count and PurchaseId live in the same UpdateAsync key.
+    -- Replays or concurrently processed receipts cannot add a second credit.
+    market.ProcessReceipt=function(receipt)
+        local retryLater=Enum.ProductPurchaseDecision.NotProcessedYet
+        local uid,id,key=receipt.PlayerId,receipt.ProductId,receipt.PurchaseId
+        if not accepted[id] or not validId(uid) or type(key)~="string" or key=="" then
+            return retryLater
+        end
+        local created=false
+        local ok,data=retry(function()
+            return store():UpdateAsync("p_"..uid,function(old)
+                created=false
+                if old==nil then old={schema=1,count=0,receipts={}} end
+                if not validLedger(old) then return nil end
+                local existing=old.receipts[key]
+                if existing and existing~=id then return nil end
+                if not existing then
+                    old.receipts[key]=id
+                    old.count=old.count+1
+                    created=true
+                end
+                return old,{uid}
+            end)
+        end)
+        if not ok or not data or data.receipts[key]~=id then return retryLater end
+        local p=players:GetPlayerByUserId(uid)
+        updateCount(p,data.count)
+        if created then tell(p,"Thank you for supporting Yatra development! Support count: "..data.count) end
+        return Enum.ProductPurchaseDecision.PurchaseGranted
+    end
+
+    -- Never persist pass access in the old coin-unlock flags. A refund or
+    -- expired trial must be reflected on the next successful ownership check.
+    local function check(p,i)
+        local r=records[p]
+        if not r or not pass[i] then return false end
+        local serial=(r.serial[i] or 0)+1
+        r.serial[i]=serial
+        local ok,value=pcall(function() return market:UserOwnsGamePassAsync(p.UserId,pass[i]) end)
+        if records[p]~=r or r.serial[i]~=serial then return nil end
+        if ok and type(value)=="boolean" then
+            r.access[i]=value
+            p:SetAttribute("Pass"..i,value)
+            return value
+        end
+        r.access[i]=nil
+        p:SetAttribute("Pass"..i,nil)
+        return nil
+    end
+    local function join(p)
+        if records[p] or p.Parent~=players then return end
+        local r={access={},serial={},count=0,ready=false,nextPrompt=0}
+        records[p]=r
+        p:SetAttribute("CommerceReady",false)
+        loadSupport(p,r)
+        local left=0
+        for _ in pairs(pass) do left=left+1 end
+        local function finish()
+            if left==0 and records[p]==r then
+                r.ready=true
+                p:SetAttribute("CommerceReady",true)
+            end
+        end
+        finish()
+        for i in pairs(pass) do
+            task.spawn(function()
+                check(p,i)
+                left=left-1
+                finish()
+            end)
+        end
+        if next(pass) then
+            task.spawn(function()
+                while records[p]==r do
+                    task.wait(90)
+                    if records[p]~=r then break end
+                    for i in pairs(pass) do task.spawn(check,p,i) end
+                end
+            end)
+        end
+    end
+    players.PlayerAdded:Connect(join)
+    players.PlayerRemoving:Connect(function(p) records[p]=nil end)
+    for _,p in ipairs(players:GetPlayers()) do join(p) end
+
+    function api.ready(p)
+        return records[p]~=nil and records[p].ready
+    end
+    local function legacy(s,i)
+        return i==1 or (fields[i]~=nil and s[fields[i]]==1)
+    end
+    -- Snapshot for presentation. Use verify before a new equip.
+    function api.owns(p,s,i)
+        local r=records[p]
+        return legacy(s,i) or (r~=nil and r.access[i]==true)
+    end
+    -- The only yielding public method. Recheck desk and session afterwards.
+    function api.verify(p,s,i)
+        if legacy(s,i) then return true end
+        return check(p,i)
+    end
+    function api.kits(p,s)
+        local rows={}
+        local r=records[p]
+        for i=1,6 do
+            local owned=api.owns(p,s,i)
+            local pending=not owned and pass[i]~=nil and (not r or r.access[i]==nil)
+            rows[i]={id=pass[i] or 0,price=prices[i],owned=owned,pending=pending,
+                enabled=config.enabled==true and pass[i]~=nil and not pending}
+        end
+        return rows
+    end
+    function api.support()
+        local rows={}
+        for i,price in ipairs(tips) do
+            rows[i]={id=product[i] or 0,price=price,enabled=config.enabled==true and product[i]~=nil}
+        end
+        return rows
+    end
+    local function release(p,id,isPass)
+        local r=records[p]
+        if r and r.prompt and r.prompt.id==id and r.prompt.isPass==isPass then r.prompt=nil end
+    end
+    if next(pass) then
+        market.PromptGamePassPurchaseFinished:Connect(function(p,id,purchased)
+            release(p,id,true)
+            local i=passIndex[id]
+            if not i or not purchased or not records[p] then return end
+            if check(p,i) then
+                tell(p,"Pass verified. Select the kit at the counter to equip it.")
+            else
+                tell(p,"Verification pending. Reopen the counter shortly.")
+            end
+        end)
+    end
+    if next(product) then
+        market.PromptProductPurchaseFinished:Connect(function(uid,id)
+            -- Prompt closure is never proof of payment.
+            release(players:GetPlayerByUserId(uid),id,false)
+        end)
+    end
+    local function prompt(p,id,i,guard)
+        if config.enabled~=true or not id then return "Unavailable until the creator enables sales." end
+        local r=records[p]
+        if not r or not r.ready then return "Please wait for verification." end
+        local now=os.clock()
+        if now<r.nextPrompt or (r.prompt and r.prompt.untilTime>now) then return "Please finish your previous checkout." end
+        r.nextPrompt=now+2
+        if not i and not r.ledgerReady then
+            loadSupport(p,r)
+            return "Support records unavailable. Please try later."
+        end
+        local request={id=id,isPass=i~=nil,untilTime=now+90}
+        r.prompt=request
+        task.defer(function()
+            if records[p]~=r or r.prompt~=request then return end
+            local ok,reason=pcall(function()
+                if i then
+                    local owned=check(p,i)
+                    if owned==nil then return "Could not verify ownership. Try later." end
+                    if owned then return "Already owned. Select Equip." end
+                end
+                if records[p]~=r or r.prompt~=request or p.Parent~=players or (guard and not guard()) then
+                    return "Return to the counter."
+                end
+                if i then market:PromptGamePassPurchase(p,id)
+                else market:PromptProductPurchase(p,id) end
+            end)
+            if not ok or reason then
+                if r.prompt==request then r.prompt=nil end
+                tell(p,ok and reason or "Roblox checkout is unavailable.")
+            end
+        end)
+        return "Review the price in the Roblox purchase window."
+    end
+    function api.promptKit(p,s,i,guard)
+        if api.owns(p,s,i) then return "Already owned. Select Equip." end
+        return prompt(p,pass[i],i,guard)
+    end
+    function api.promptSupport(p,index,guard)
+        return prompt(p,product[index],nil,guard)
+    end
+    return api
+end
+return Commerce

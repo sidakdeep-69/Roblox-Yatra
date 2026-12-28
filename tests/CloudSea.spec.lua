@@ -1,0 +1,68 @@
+-- Procedural horizon and altitude culling checks with mock Roblox types.
+local vec={}
+local mt={}
+local function v(x,y,z) return setmetatable({X=x,Y=y,Z=z},mt) end
+function vec:Dot(p) return self.X*p.X+self.Y*p.Y+self.Z*p.Z end
+function vec:Cross(p) return v(self.Y*p.Z-self.Z*p.Y,self.Z*p.X-self.X*p.Z,self.X*p.Y-self.Y*p.X) end
+function mt.__unm(a) return a*(-1) end
+function mt.__add(a,b) return v(a.X+b.X,a.Y+b.Y,a.Z+b.Z) end
+function mt.__sub(a,b) return v(a.X-b.X,a.Y-b.Y,a.Z-b.Z) end
+function mt.__mul(a,b) return v(a.X*b,a.Y*b,a.Z*b) end
+function mt.__div(a,b) return a*(1/b) end
+function mt.__index(self,k)
+  if k=="Unit" then assert(self.Magnitude>0,"zero normal") return self*(1/self.Magnitude) end
+  if k=="Magnitude" then return math.sqrt(self:Dot(self)) end
+  return vec[k]
+end
+local dummy={}
+local function node() return setmetatable({},{__index=dummy,__mul=function(a,b) return a end}) end
+dummy.new=node dummy.lookAt=node dummy.fromMatrix=node dummy.Angles=node dummy.GetService=node dummy.fromObject=node
+dummy.CreateMeshPartAsync=node
+game=node() CFrame=dummy Vector3={new=v} Color3={fromRGB=v} Content=dummy
+Enum=setmetatable({},{__index=function(_,k)return {} end})
+local parts
+Instance={new=function(k)
+ parts=parts+1
+ return node()
+end}
+math.clamp=function(x,a,b)return math.max(a,math.min(b,x)) end
+
+function vec:Lerp(b,t) return self+(b-self)*t end
+local tick
+local crown=v(-4988,2700,-5652)
+local root={Position=crown}
+local player={Character={FindFirstChild=function()return root end},GetAttribute=function() return 1 end}
+local signal={Connect=function(self,cb) tick=cb end}
+workspace={GetAttribute=function()return crown end}
+game={GetService=function(_,k)return {Heartbeat=signal,TouchEnabled=k=="UserInputService"} end}
+dummy.fromScale=node
+UDim2=dummy
+CFrame.new=node
+Random={new=function() return {NextNumber=function(_,a,b) return a and (a+b)/2 or .5 end} end}
+math.noise=function(x,y,z)return math.sin(x+y+z)*.47 end
+local model
+local spans=0
+Instance.new=function(k)
+ parts=parts+1
+ if k=="WedgePart" then spans=spans+1 end
+ local x=node()
+ if k=="Model" then model=x end
+ return x
+end
+for _,mobile in ipairs({true,false}) do
+    game.GetService=function()return {Heartbeat=signal,TouchEnabled=mobile} end
+    model=nil
+    parts,spans=0,0
+    local f=dofile("src/client/CloudSea.luau")
+    f(player)
+    tick(.2)
+    assert(model and model.Parent==workspace and spans>210)
+    local n=parts
+    root.Position=crown-v(0,290,0)
+    tick(.2)
+    assert(not model.Parent)
+    root.Position=crown
+    tick(.2)
+    assert(model.Parent==workspace and parts==n)
+    print("Summit layer passed",mobile and "mobile" or "desktop",spans,"horizon wedges, reuses cached backdrop")
+end

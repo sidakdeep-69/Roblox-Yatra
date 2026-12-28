@@ -62,6 +62,15 @@
       },
       "Dome": {
         "$path": "src/server/Dome.luau"
+      },
+      "Commerce": {
+        "$path": "src/server/Commerce.luau"
+      },
+      "CommerceConfig": {
+        "$path": "src/server/CommerceConfig.luau"
+      },
+      "SupportBoxes": {
+        "$path": "src/server/SupportBoxes.luau"
       }
     },
     "StarterPlayer": {
@@ -84,7 +93,20 @@
         },
         "Journal": {
           "$path": "src/client/Journal.luau"
+        },
+        "CloudSea": {
+          "$path": "src/client/CloudSea.luau"
+        },
+        "Checkout": {
+          "$path": "src/client/Checkout.luau"
         }
+      }
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "$ignoreUnknownInstances": true,
+      "Figures": {
+        "$path": "src/server/Figures.luau"
       }
     }
   }

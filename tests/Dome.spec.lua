@@ -30,20 +30,23 @@ end
 local s=fresh()
 s.coins=1100
 assert(not select(2,D.equip(s,7)))
+assert(not select(2,D.equip(s,3)) and s.coins==1100)
+s.ownsBlack=1
 D.equip(s,3)
-assert(s.suit==3 and s.coins==0 and s.charge==300)
+assert(s.suit==3 and s.coins==1100 and s.charge==300)
 s.snacks=6
 s=save(s)
 assert(not select(2,D.equip(s,1)))
 s.snacks=0
 D.equip(s,1)
 D.equip(s,3)
-assert(s.ownsBlack==1 and s.suit==3 and s.coins==0)
+assert(s.ownsBlack==1 and s.suit==3 and s.coins==1100)
 D.equip(s,2)
 assert(s.suit==3)
 s.coins=550
+s.ownsRed=1
 D.equip(s,2)
-assert(s.suit==2 and s.coins==0 and s.charge==225)
+assert(s.suit==2 and s.coins==550 and s.charge==225)
 local invalid=P.encode(s)
 invalid.ownsRed=0
 assert(not P.valid(invalid))
@@ -80,7 +83,7 @@ local function roundtrip(tier)
     local state=fresh()
     state.k,state.stamped,state.visited,state.registered=7,true,true,true
     state.coins=1200
-    D.equip(state,tier)
+    assert(select(2,D.equip(state,tier,true)))
     local t,d,dir=0,50,1
     local root={Anchored=false}
     local pauses,clips=0,0
@@ -140,10 +143,12 @@ end
 for id=1,6 do roundtrip(id) end
 for id=4,6 do
     local x=fresh()
-    x.coins=D.tiers[id].cost
+    x.coins=5000
+    assert(not select(2,D.equip(x,id)))
+    x["owns"..D.tiers[id].name]=1
     assert(select(2,D.equip(x,id)))
     x=save(x)
-    assert(x.style==id and x.coins==0 and x.charge==D.tiers[id].charge)
+    assert(x.style==id and x.coins==5000 and x.charge==D.tiers[id].charge)
     assert(select(2,D.equip(x,id)))
     local invalid=P.encode(x)
     invalid["owns"..D.tiers[id].name]=0
@@ -157,3 +162,30 @@ assert(D.exposure(3200,31)=="warn" and D.exposure(3200,36)=="gust")
 for _,camp in ipairs(D.camps) do assert(not D.exposure(camp,37)) end
 assert(not D.exposure(3490,38) and not D.exposure(1540,37))
 print("C3 kit persistence, forged ownership, legacy profiles, ice and gust windows passed")
+
+for id=2,6 do
+    local x=fresh()
+    assert(select(2,D.equip(x,id,true)))
+    x.snacks=D.tiers[id].capacity
+    x=save(x)
+    assert(x.passStyle==id and x.style==1 and not D.syncPass(x,false))
+    assert(D.syncPass(x,true) and x.style==id and x.charge==D.tiers[id].charge)
+    assert(D.syncPass(x,false) and x.style==1 and x.charge==150)
+    assert(save(x).snacks==D.tiers[id].capacity)
+    assert(not select(2,D.equip(x,id)))
+end
+-- No more discontinuous skyline heights on the west side, away from rope walls.
+for n=-118,1080,8 do
+    local prev
+    for d=4890,5620,4 do
+        local h=D.surface(d,n,0)
+        assert(h<2430 and h>1580, "summit outlier "..d..","..n)
+        if prev then assert(math.abs(h-prev)<42,"skyline discontinuity") end
+        prev=h
+    end
+end
+for d=4520,5620,8 do
+    assert(D.surface(d,1086,0)<1880 and D.surface(d,-122,0)<1880)
+end
+for n=-122,1086,8 do assert(D.surface(5622,n,0)<1880) end
+print("C4 verified equips, stale passes, retained supplies and summit regression passed")
