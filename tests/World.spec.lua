@@ -40,6 +40,7 @@ obj.NextNumber=function(_,a,b)return (a+b)/2 end
 obj.NextInteger=function(_,a,b)return math.floor((a+b)/2) end
 for _,k in ipairs({'PlayerAdded','PlayerRemoving','OnServerEvent','Triggered','Terrain','LocalPlayer','Activated','InputBegan'})do obj[k]=obj end
 for _,k in ipairs({'Instance','CFrame','Color3','UDim2','Vector3','Vector2','workspace','game','Random','Region3'})do _G[k]=obj end
+CFrame=setmetatable({new=function(x,y,z) if type(x)=="table" and x.X then return obj.new(x.X,x.Y,x.Z) end return obj.new(x,y,z) end},{__index=obj})
 Enum=setmetatable({},{__index=function(_,k)return setmetatable({},{__index=function(_,s)return s end}) end})
 math.noise=function(x,z,w)return math.sin(x+z+w)*.55 end
 math.clamp=function(a,b,c)return math.min(c,math.max(a,b))end
