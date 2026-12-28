@@ -64,6 +64,15 @@ local function bump(t)
 end
 -- Snow bridges retain firm central lanes. Coordinates are measured along the route.
 D.faults={{1220,11,13},{1370,10,10},{1762,13,9},{3270,15,9},{4660,14,8}}
+function D.fatalGap(d,h)
+    local floor=D.sample(d)
+    if d>=1516 and d<=1556 then return h<floor-8 end
+    if h>=floor-15 then return false end
+    for _,v in ipairs(D.faults) do
+        if math.abs(d-v[1])<=v[2]+23 then return true end
+    end
+    return false
+end
 function D.warning(d,side)
     for _,v in ipairs(D.faults) do
         if math.abs(d-v[1])<v[2]+32 then

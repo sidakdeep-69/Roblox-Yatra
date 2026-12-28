@@ -76,7 +76,7 @@ local names={}
 obj.WaitForChild=function(_,name) if name=="YatraBag" then return obj end return name end
 local function require(name) assert(names[name],name) return names[name] end
 ]==]
-for _,name in ipairs({'CommerceConfig','Commerce','SupportBoxes','Figures','Progress','ProfileStore','BadgeIds','Routes','Garhwal','Dome','Climb','Alpine','Field','Climate','Highlands','Slides','Summit','Market','TrailVillages','A1Environment','Trek','Outfit','Sessions','Relief'}) do
+for _,name in ipairs({'Party','CommerceConfig','Commerce','SupportBoxes','Figures','Progress','ProfileStore','BadgeIds','Routes','Garhwal','Dome','Climb','Alpine','Field','Climate','Highlands','Slides','Summit','Market','TrailVillages','A1Environment','Trek','Outfit','Sessions','Relief'}) do
     stub=stub..'\nnames["'..name..'"]=(function()\n'..read("src/server/"..name..".luau")..'\nend)()\n'
 end
 local src=read("src/server/Trail.server.luau")

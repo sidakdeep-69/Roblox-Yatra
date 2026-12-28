@@ -6,6 +6,7 @@
     "ServerScriptService": {
       "$className": "ServerScriptService",
       "$ignoreUnknownInstances": true,
+      "Party": {"$path": "src/server/Party.luau"},
       "Trail": {
         "$path": "src/server/Trail.server.luau"
       },
@@ -83,6 +84,7 @@
       "StarterPlayerScripts": {
         "$className": "StarterPlayerScripts",
         "$ignoreUnknownInstances": true,
+        "PartyPanel": {"$path": "src/client/PartyPanel.client.luau"},
         "HUD": {
           "$path": "src/client/HUD.client.luau"
         },
