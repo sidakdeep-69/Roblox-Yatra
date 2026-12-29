@@ -50,6 +50,7 @@ Enum=setmetatable({},{__index=function(_,k)return setmetatable({},{__index=funct
 math.noise=function(x,z,w)return math.sin(x+z+w)*.55 end
 math.clamp=function(a,b,c)return math.min(c,math.max(a,b))end
 local tiles,visited,cells=0,{},0
+local wetGrid={}
 Region3={new=function(a,b) return {min=a,max=b} end}
 function obj:WriteVoxels(r,res,m,o)
  assert(r.min.Y%4==0 and r.max.Y%4==0,"off-grid voxel write")
@@ -57,6 +58,24 @@ function obj:WriteVoxels(r,res,m,o)
  local key=r.min.X..","..r.min.Z
  assert(not visited[key],"duplicate tile "..key)
  assert(#m[1]==(r.max.Y-r.min.Y)/4 and #o[16]==#m[1])
+ -- Record actual water cells before the renderer reuses its buffers.
+ if r.min.X>=-384 and r.min.X<384 and r.min.Z>=-5120 and r.min.Z<0 then
+    for i=1,16 do
+        local x=r.min.X+4*i-2
+        for j,row in ipairs(m[i]) do
+            for k=1,16 do
+                if row[k]=="Water" and o[i][j][k]>0 then
+                    local z=r.min.Z+4*k-2
+                    local y=r.min.Y+4*j-2
+                    wetGrid[z]=wetGrid[z] or {}
+                    local column=wetGrid[z][x] or {lo=y,hi=y}
+                    column.hi=y
+                    wetGrid[z][x]=column
+                end
+            end
+        end
+    end
+ end
  visited[key]=true
  cells=cells+#m[1]*256
  tiles=tiles+1
@@ -175,6 +194,32 @@ assert(tiles==28672 and #rises==144 and #bends==145)
 for x=-64,63 do for z=-208,15 do assert(visited[(x*64)..","..(z*64)]) end end
 for j=864,1080 do for x=-12,12,2 do assert(surface(x,-j)<=points[24].Y-4) end end
 print("Voxel buffer entries written",cells)
+-- A wet centreline alone does not guarantee a connected voxel channel.
+-- Follow the connected run in each row and require face contact to the next.
+do
+    local previous={}
+    for z=-2,-5112,-4 do
+        local row=assert(wetGrid[z],"dry row "..z)
+        local center=math.floor(opening.river(-z/36)/4)*4+2
+        local channel=assert(row[center],"dry centre "..z)
+        assert(channel.hi-channel.lo>=4,"shallow centre "..z)
+        local connected=z==-2
+        local run={}
+        for side=-1,1,2 do
+            local x,prior=center,channel
+            while row[x] and row[x].lo<=prior.hi and prior.lo<=row[x].hi do
+                local here,old=row[x],previous[x]
+                if old and old.lo<=here.hi and here.lo<=old.hi then connected=true end
+                run[x]=here
+                prior=here
+                x=x+4*side
+            end
+        end
+        assert(connected,"disconnected water voxels at "..z)
+        previous=run
+    end
+    print("1278 connected Mandakini voxel rows passed")
+end
 -- Check the actual southern line of sight. Fog should hide the temple,
 -- while the nearby terrain must leave the valley open.
 local _,axis=Dome.sample(4980)
