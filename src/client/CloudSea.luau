@@ -205,119 +205,207 @@ local sizes={
     {1790,1236},
 }
 -- Atlas end
-local function preview(mesh,col,row)
-    local colors={}
-    for i,color in ipairs(palette) do colors[i]=mesh:AddColor(rgb(table.unpack(color)),1) end
-    local function face(a,b,c)
-        local t=mesh:AddTriangle(a[1],b[1],c[1])
-        mesh:SetFaceNormals(t,{a[2],b[2],c[2]})
-        mesh:SetFaceColors(t,{a[3],b[3],c[3]})
+-- Rim begin
+local rim={
+    {-6320,650,288,1696,562,1472},
+    {-6320,817,-1168,1696,896,1440},
+    {-6320,1036,-2608,1696,860,1440},
+    {-6320,1854.5,-4064,1696,1815,1472},
+    {-4624,369.5,288,1696,613,1472},
+    {-4624,467.5,-1168,1696,717,1440},
+    {-4624,710,-2608,1696,854,1440},
+    {-4624,1780.5,-4064,1696,1947,1472},
+    {-2928,232,288,1696,620,1472},
+    {-2928,364,-1168,1696,610,1440},
+    {-2928,778,-2608,1696,966,1440},
+    {-2928,1394,-4067,1696,1168,1478},
+    {-1229,302.5,288,1702,659,1472},
+    {-1229,528,-1168,1702,728,1440},
+    {-1229,681.5,-2608,1702,671,1440},
+    {-1229,1169,-4067,1702,1148,1478},
+    {-6397,2259.5,-5536,1542,903,1472},
+    {-6397,2501.5,-7008,1542,927,1472},
+    {-6400,2224.5,-8480,1536,1253,1472},
+    {-5056,2421,-4899,1152,730,198},
+    {-3901,1881,-4899,1158,448,198},
+    {-5056,2306,-7725,1152,844,998},
+    {-5056,1910.5,-8720,1152,465,992},
+    {-3904,2234.5,-7725,1152,611,998},
+    {-3904,1999,-8720,1152,516,992},
+    {-2595,1911.5,-7053,1478,1049,1446},
+    {-2592,2136.5,-8496,1472,1029,1440},
+    {-1120,1557.5,-7053,1472,491,1446},
+    {-1120,1906,-8496,1472,814,1440},
+    {-3,1168.5,-6669,774,645,1702},
+    {0,1846,-8368,768,1254,1696},
+    {0,265,669,768,582,710},
+    {1053,372,176,1350,592,1696},
+    {1053,668.5,-1536,1350,837,1728},
+    {1053,904,-3248,1350,602,1696},
+    {1053,1021.5,-4944,1350,475,1696},
+    {1053,1289.5,-6656,1350,657,1728},
+    {1056,1998,-8368,1344,1240,1696},
+    {2400,460.5,176,1344,811,1696},
+    {2400,727.5,-1536,1344,789,1728},
+    {2400,1048,-3248,1344,532,1696},
+    {2400,1253.5,-4944,1344,559,1696},
+    {2400,1570,-6656,1344,930,1728},
+    {2400,1795,-8368,1344,632,1696},
+}
+-- Rim end
+-- These are the three WriteVoxels footprints in Relief, in east/north studs.
+-- Whole legacy tiles can be reused only where their entire box is exterior.
+local land={{-384,384,-320,5824},{-3328,-384,4800,6336},{-5632,-3328,4992,7232}}
+local function overlaps(x,n,w,d)
+    for _,r in ipairs(land) do
+        if x<r[2] and x+w>r[1] and n<r[4] and n+d>r[3] then return true end
     end
-    local low,high=math.huge,-math.huge
-    local function height(i,j)
-        local start=(col*16+i)*2+1
-        local a,b=string.byte(grid[row*16+j+1],start,start+1)
-        return (a-40)*64+b-680
-    end
-    for j=0,16 do
-        for i=0,16 do
-            local h=height(i,j)
-            low,high=math.min(low,h),math.max(high,h)
-        end
-    end
-    local mid=(low+high)*.5
-    local prev
-    for j=0,16 do
-        local band={}
-        for i=0,16 do
-            local shade=string.byte(shades[row*16+j+1],col*16+i+1)-47
-            local vertex=V(i*128-1024,height(i,j)-mid,1024-j*128)
-            band[i]={mesh:AddVertex(vertex),mesh:AddNormal(),colors[shade]}
-            if i>0 and prev then
-                face(prev[i-1],prev[i],band[i-1])
-                face(band[i-1],prev[i],band[i])
+    return false
+end
+local function bounds(i)
+    return -7168+(i-1)%5*2048,-1024+math.floor((i-1)/5)*2048
+end
+local function preview(mesh,x0,n0)
+    -- Insert cuts at all voxel edges, including those between atlas samples.
+    local function cuts(start,index)
+        local list={}
+        for v=start,start+2048,128 do list[#list+1]=v end
+        for _,rect in ipairs(land) do
+            for k=index,index+1 do
+                local v=rect[k]
+                if v>start and v<start+2048 and (v-start)%128~=0 then
+                    local found=false
+                    for _,u in ipairs(list) do if u==v then found=true end end
+                    if not found then list[#list+1]=v end
+                end
             end
         end
-        prev=band
+        table.sort(list)
+        return list
     end
-    return mid
+    local xs,ns=cuts(x0,1),cuts(n0,3)
+    local colors={}
+    for i,color in ipairs(palette) do colors[i]=mesh:AddColor(rgb(table.unpack(color)),1) end
+    local function height(i,j)
+        local a,b=string.byte(grid[j+1],i*2+1,i*2+2)
+        return (a-40)*64+b-680
+    end
+    local low,high=math.huge,-math.huge
+    local left,right,south,north=math.huge,-math.huge,math.huge,-math.huge
+    local vertices={}
+    local function vertex(i,j)
+        local key=i*64+j
+        if vertices[key] then return vertices[key] end
+        local x,n=xs[i],ns[j]
+        local u,v=(x+7168)/128,(n+1024)/128
+        local a,b=math.min(79,math.floor(u)),math.min(79,math.floor(v))
+        local s,t=u-a,v-b
+        local h=(1-t)*((1-s)*height(a,b)+s*height(a+1,b))
+            +t*((1-s)*height(a,b+1)+s*height(a+1,b+1))
+        local shade=string.byte(shades[math.floor(v+.5)+1],math.floor(u+.5)+1)-47
+        low,high=math.min(low,h),math.max(high,h)
+        left,right=math.min(left,x),math.max(right,x)
+        south,north=math.min(south,n),math.max(north,n)
+        local p={mesh:AddVertex(V(x-x0-1024,h,1024-n+n0)),mesh:AddNormal(),colors[shade]}
+        vertices[key]=p
+        return p
+    end
+    local function face(a,b,c)
+        local id=mesh:AddTriangle(a[1],b[1],c[1])
+        mesh:SetFaceNormals(id,{a[2],b[2],c[2]})
+        mesh:SetFaceColors(id,{a[3],b[3],c[3]})
+    end
+    for j=1,#ns-1 do
+        for i=1,#xs-1 do
+            if not overlaps(xs[i],ns[j],xs[i+1]-xs[i],ns[j+1]-ns[j]) then
+                local a,b,c,d=vertex(i,j),vertex(i+1,j),vertex(i,j+1),vertex(i+1,j+1)
+                face(a,b,c)
+                face(c,b,d)
+            end
+        end
+    end
+    -- A clipped tile can have an asymmetric bounding box.
+    local center=V((left+right)/2-x0-1024,(low+high)/2,1024+n0-(south+north)/2)
+    for _,p in pairs(vertices) do
+        mesh:SetPosition(p[1],mesh:GetPosition(p[1])-center)
+    end
+    return C((left+right)/2,(low+high)/2,-(south+north)/2)
 end
-
-local function imported(storage)
-    local pack=storage:FindFirstChild("MandakiniRanges")
+local function imported(storage,name,prefix,count)
+    local pack=storage:FindFirstChild(name)
     if not pack then return end
-    local baked={}
-    for i=1,25 do
-        local asset=pack:FindFirstChild(string.format("Garhwal%02d",i),true)
-        if not asset or not asset:IsA("MeshPart") then return end
-        baked[i]=asset
+    local assets={}
+    for i=1,count do
+        local p=pack:FindFirstChild(string.format("%s%02d",prefix,i),true)
+        if not p or not p:IsA("MeshPart") then return end
+        assets[i]=p
     end
-    return baked
+    return assets
 end
 local function buildRanges(mobile,player)
     local storage=game:GetService("ReplicatedStorage")
     local service=game:GetService("AssetService")
-    local baked=imported(storage)
-    -- Replication can deliver the model and its children in separate batches.
-    -- Keep this wait off the gameplay and cloud threads.
-    for attempt=1,20 do
-        if baked then break end
-        task.wait(.1)
-        baked=imported(storage)
-    end
     local parts,meshes={},{}
-    local function clearPreview()
-        for _,part in ipairs(parts) do part:Destroy() end
-        for _,mesh in ipairs(meshes) do mesh:Destroy() end
-    end
-    local function install(i,p,y)
+    local function install(p,name,cf)
         scenery(p)
-        p.Name=string.format("Garhwal%02d",i)
+        p.Name=name
         p.Color=rgb(255,255,255)
-        p.CFrame=C(-6144+(i-1)%5*2048,y,-math.floor((i-1)/5)*2048)
+        p.CFrame=cf
         p.Parent=workspace
+        parts[#parts+1]=p
     end
-    local function usePack(assets)
-        clearPreview()
-        for i,asset in ipairs(assets) do
-            local p=asset:Clone()
-            p.Size=V(2048,sizes[i][2],2048)
-            install(i,p,sizes[i][1])
+    local function useRim()
+        local pack=imported(storage,"MandakiniRim","Rim",#rim)
+        if not pack then return false end
+        for _,p in ipairs(parts) do p:Destroy() end
+        for _,m in ipairs(meshes) do m:Destroy() end
+        for i,r in ipairs(rim) do
+            local p=pack[i]:Clone()
+            p.Size=V(r[4],r[5],r[6])
+            install(p,string.format("Rim%02d",i),C(r[1],r[2],r[3]))
         end
         player:SetAttribute("HorizonLimited",false)
-        print("[Yatra Mandakini-2] Imported skyline ready • 25 tiles")
+        print("[Yatra] MandakiniRim ready",#rim)
+        return true
     end
-    if baked then usePack(baked) return end
+    for attempt=1,21 do
+        if useRim() then return end
+        if attempt<21 then task.wait(.1) end
+    end
+    local legacy=imported(storage,"MandakiniRanges","Garhwal",25)
     local failed=false
-    for _,i in ipairs({4,9,14,18,17,16,21,22,23,19,24,20,25,15,10,5,3,8,13,12,7,2,1,6,11}) do
-        local col,row=(i-1)%5,math.floor((i-1)/5)
-        local y=sizes[i][1]
-        local mesh
-        local ok,part=pcall(function()
-            mesh=service:CreateEditableMesh()
-            if not mesh then return end
-            y=preview(mesh,col,row)
-            return service:CreateMeshPartAsync(Content.fromObject(mesh),
-                {CollisionFidelity=Enum.CollisionFidelity.Box})
-        end)
-        if not ok or not part then
-            if mesh then mesh:Destroy() end
-            failed=true
-            warn("[Yatra] Limited skyline • check ReplicatedStorage.MandakiniRanges and mesh permissions")
-            break
+    for _,i in ipairs({17,18,16,19,14,9,4,21,22,23,11,12,13,24,20,25,15,10,5,3,8,7,2,1,6}) do
+        local x,n=bounds(i)
+        local name=string.format("Garhwal%02d",i)
+        if legacy and not overlaps(x,n,2048,2048) then
+            local p=legacy[i]:Clone()
+            p.Size=V(2048,sizes[i][2],2048)
+            install(p,name,C(x+1024,sizes[i][1],-n-1024))
+        elseif not failed then
+            local mesh,cf
+            local ok,part=pcall(function()
+                mesh=service:CreateEditableMesh()
+                if not mesh then return end
+                cf=preview(mesh,x,n)
+                return service:CreateMeshPartAsync(Content.fromObject(mesh),
+                    {CollisionFidelity=Enum.CollisionFidelity.Box})
+            end)
+            if not ok or not part then
+                if mesh then mesh:Destroy() end
+                failed=true
+                warn("[Yatra] Limited skyline • install MandakiniRim for the full view")
+            else
+                meshes[#meshes+1]=mesh
+                install(part,name,cf)
+                task.wait(mobile and .08 or .02)
+            end
         end
-        parts[#parts+1]=part
-        meshes[#meshes+1]=mesh
-        install(i,part,y)
-        task.wait(mobile and .08 or .02)
     end
     player:SetAttribute("HorizonLimited",failed)
-    -- One bounded recovery window for slow connections. Never keep allocating
-    -- editable geometry on a client that has already refused a request.
+    print("[Yatra] Clipped skyline",#parts,"tiles")
     for attempt=1,30 do
-        baked=imported(storage)
-        if baked then usePack(baked) return end
         task.wait(1)
+        if useRim() then return end
     end
 end
 return function(player)
