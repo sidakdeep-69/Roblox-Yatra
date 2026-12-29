@@ -19,7 +19,7 @@ bash serve.sh 34873
 
 3. Connect Studio to 127.0.0.1 port 34873. Import each GLB separately, with Merge Meshes off and the original axes and mesh names preserved. Keep the two imported models directly in ReplicatedStorage. Workspace is also supported for valid packs, which the server moves at runtime. The two packs can look small or overlap in Edit mode. The game places the individual pieces at runtime.
 4. Run [CheckRanges](tools/CheckRanges.luau) in the Edit-mode Command Bar to check the names. The expected models are **YatraValley** with Cota01–Cota39 and **YatraBazaar** with Shop01–Shop12. Keep old Mandakini models out of Workspace. Do not import the raw terrain or the individual stall and tree files on top.
-5. Press F5. Look for YatraValley ready 39 and the Cota-1 summit landing, route and Kedar Dome messages. With neither GLB, the native route, chai and gola counters still work. The client attempts a lower-detail preview and reduces visibility if its editable mesh budget runs out.
+5. Press F5. Look for YatraValley ready 39 and the Cota-1 summit landing, route and Kedar Dome messages. With neither GLB, the native route, chai and gola counters still work. The client attempts a lower-detail preview and leaves weather visibility unchanged if its editable mesh budget runs out. Some distant peaks may be missing in Clear weather.
 6. For faster repeat starts, use Save As to make a **separate** unbaked copy. While stopped run the full contents of [BakeTerrain](tools/BakeTerrain.luau) in the Command Bar, wait for the completion line, then save that copy. On the next F5 the server should report that it skipped voxel generation. Retain the clean original for future terrain updates.
 
 ## Review in Studio
