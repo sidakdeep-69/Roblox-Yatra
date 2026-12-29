@@ -1,5 +1,7 @@
 # Roblox-Yatra
 
+**[Phase F · Markets, trail traffic, sound setup and summit weather](F.md)**
+
 **[Current terrain · CotaMap setup, asset import, baking and rollback](Geography.md)**
 
 Use a clean unbaked copy. The old C-Massif terrain is incompatible. Earlier phase notes describe historical builds.
@@ -40,7 +42,7 @@ A free trek from Gaurikund to Kedarnath. The prototype represents 17 km on a com
 
 ## Playtest
 
-- Use Shift or Sprint to toggle running. Register on the left for the optional opening story. Pick up the free pack at the next shop and stock it at the third shop on the right. The pack mules beside them are stationary.
+- Use Shift or Sprint to toggle running. Register on the left for the optional opening story. Pick up the free pack at the next shop and stock it at the third shop on the right. Pack mules rest by the shops. Moving caravans and palkis pass on the trail.
 - A storm slows walking and sprinting by 15% without a danda and 5% with it during rain at lower elevations. Thunder references [Creator Store SFX 9120017499](https://create.roblox.com/store/asset/9120017499). If Studio denies playback, check asset access for the experience.
 - Optional challenges restore stamina. There is no penalty for skipping them.
 - In Studio use T for Kedarnath or Admin for checkpoint travel and a rain preview. The travel remote only exists in Studio. Rain affects the test server.

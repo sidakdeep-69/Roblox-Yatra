@@ -171,6 +171,7 @@ return function(map,base,register)
             line(eye,eye+V(0,.5,-.45),.13,red)
         end
         station(start+V(0,3,0),"Up"..i,"Fixed rope • "..i,"Clip in to ascend",8)
+        station(start+V(0,3,-4),"Axe"..i,"Ice axe + crampons","Climb without rope",8)
         station(stop+V(0,3,0),"Down"..i,"Fixed rope • "..i,"Clip in to rappel",8)
     end
     local rng=Random.new(8817)
@@ -181,7 +182,7 @@ return function(map,base,register)
         local gap=(d>=1495 and d<=1570) or (d>3452 and d<3550) or (d>4054 and d<4160)
         if gap then last=nil else
             local stake=q+V(0,.45,3.6*math.sin(d/83))
-            if d%2==1 then
+            if d%2==1 or d>=4470 then
                 local eye=stake+V(0,2,0)
                 line(stake-V(0,1,0),eye,.3,steel,M.Metal)
                 local pin=p("Safety clip",eye,V(.75,.75,.75),M.Metal,gold)

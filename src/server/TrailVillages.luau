@@ -219,6 +219,28 @@ function Village.build(ctx)
     for _,a in ipairs({points[0]+V(13,0,10),points[12]+V(15,0,0),points[24]+V(13,0,0)}) do
         person(C(a+V(1,0,0))*R(0,math.pi/2,0),roofs[2],brass)
     end
+    -- Orchard crates, baskets, shawls and traders on the arrival lane.
+    for i,z in ipairs({30,60,91}) do
+        local f=C(points[0]+V(-14,0,z))*R(0,-math.pi/2,0)
+        person(f*C(0,0,1.45),roofs[i],brass)
+        for j=-1,1 do
+            local g=f*C(j*2.6,0,-.75)
+            box(g,"Fruit crate",0,.68,0,2.43,1.36,1.9,timber,M.WoodPlanks)
+            for a=-1,1 do for b=-1,1,2 do
+                box(g,"Orchard fruit",a*.69,1.56,b*.39,.65,.59,.66,
+                    ({rgb(173,53,39),rgb(227,142,35),rgb(147,161,56)})[j+2],M.SmoothPlastic).Shape=Enum.PartType.Ball
+            end end
+            box(g,"Canvas",0,6.8,0,2.6,.18,5,j==0 and cream or roofs[i],M.Fabric)
+            if j~=0 then box(g,"Pole",j,3.37,1,.18,6.8,.18,timber,M.Wood) end
+        end
+    end
+    for i,k in ipairs({48,72,96,120,144}) do
+        local f=C(points[k]+V(k==144 and 22 or 16,0,k==144 and 16 or 0))*R(0,math.pi/2,0)
+        person(f,roofs[i%3+1],brass)
+        for j=1,3 do
+            box(f,"Rolled blankets",1.5,.42+(j-1)*.77,1.6,2.85,.79,.79,roofs[j],M.Fabric).Shape=Enum.PartType.Cylinder
+        end
+    end
     -- Shelter and tea house occupy the level approach before the bridge.
     lodge(C(points[23]+V(-24,0,0))*R(0,-math.pi/2,0),"FOREST REST",1,1,"rest")
     lodge(C(points[23]+V(25,0,0))*R(0,math.pi/2,0),"JUNGLE CHATTI  •  CHAI",1,2,"food")

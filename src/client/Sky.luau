@@ -34,8 +34,14 @@ return function(player)
         local row=palette[sky] or palette.Clear
         atmosphere=atmosphere or lighting:FindFirstChildOfClass("Atmosphere")
         local mist=atmosphere
+        local ridge=player:GetAttribute("RidgeStorm")
         local dense=sky=="Fog" or sky=="Blizzard"
-        if dense then
+        if ridge and ridge~="entry" then
+            if mist then mist.Parent=nil end
+            lighting.FogColor=night and rgb(94,109,139) or rgb(207,222,236)
+            lighting.FogStart=8
+            lighting.FogEnd=ridge=="gust" and 47 or (ridge=="warn" and 87 or 155)
+        elseif dense then
             if mist then mist.Parent=nil end
             lighting.FogColor=night and rgb(62,76,102) or rgb(199,213,221)
             lighting.FogStart=18
@@ -67,6 +73,7 @@ return function(player)
             p.Parent=active and i<=limit and workspace or nil
         end
     end
+    player:GetAttributeChangedSignal("RidgeStorm"):Connect(refresh)
     player:GetAttributeChangedSignal("Weather"):Connect(refresh)
     player:GetAttributeChangedSignal("Night"):Connect(refresh)
     player:GetAttributeChangedSignal("YatraDetail"):Connect(refresh)

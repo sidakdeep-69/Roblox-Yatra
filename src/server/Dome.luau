@@ -50,11 +50,20 @@ end
 function D.ice(d)
     return (d>1660 and d<1750) or (d>3090 and d<3220) or (d>4480 and d<4610)
 end
+-- Server clock shared by the whole party. The cairn is a photo refuge.
+function D.ridge(d,clock)
+    if d<4490 or d>=4946 then return end
+    local t=clock%25
+    if t<15 then return "lull",math.ceil(15-t) end
+    if t<21 then return "warn",math.ceil(21-t) end
+    return "gust",math.floor(clock/25)%2==0 and 1 or -1
+end
 function D.exposure(d,clock)
-    if d<280 or d>4920 or math.abs(d-1535)<76 or math.abs(d-4400)<25 then return end
+    if d<280 or d>=4946 or math.abs(d-1535)<76 or math.abs(d-4400)<25 then return end
     for _,camp in ipairs(D.camps) do if math.abs(d-camp)<34 then return end end
     for _,wall in ipairs(D.walls) do if d>wall[1]-30 and d<wall[2]+30 then return end end
     for _,v in ipairs(D.faults) do if math.abs(d-v[1])<v[2]+36 then return end end
+    if d>=4490 then return D.ridge(d,clock) end
     local t=clock%39
     if t>=30 and t<36 then return "warn",math.ceil(36-t) end
     if t>=36 then return "gust",math.floor(clock/39)%2==0 and 1 or -1 end
@@ -269,7 +278,7 @@ function D.equip(s,id,verified)
     D.refill(s)
     return tier.name.." kit equipped • Ice axe, crampons and harness",true
 end
--- Check progress in both directions. Every rope is a mandatory route gate.
+-- Check progress in both directions. Every wall is a mandatory route gate.
 function D.update(s,d,h,n,now)
     if s.lake==0 then
         if s.k~=7 or s.branch~=0 or d<48 or d>65 or math.abs(n-37)>10 or math.abs(h)>10 then return end

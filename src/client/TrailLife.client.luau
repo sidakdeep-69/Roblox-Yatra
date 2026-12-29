@@ -1,0 +1,239 @@
+-- Shared route clock, local visuals. No NPC physics or remote movement packets.
+local store=game:GetService("ReplicatedStorage")
+local run=game:GetService("RunService")
+local tags=game:GetService("CollectionService")
+local player=game:GetService("Players").LocalPlayer
+local V,C,R,rgb=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromRGB
+local rng=Random.new()
+local spine=store:WaitForChild("YatraSpine")
+local figures=require(store:WaitForChild("Figures"))
+local sounds={
+    Temple=9126005605,Stop=9126005605,MuleBell=17609377078,Hoof=9120906684,
+    Danda=9120906684,Axe=9114858178,Wind=5113213873,Crowd=9114012248
+}
+-- The one uploaded reel uses isolated playback regions in seconds.
+local regions={MuleCall={0,2.65},Temple={3,9.85},Stop={10,13.82},
+    MuleBell={14,15.32},Danda={15.5,15.87},Hoof={16.5,16.92},Axe={17.5,18.55}}
+local reel=Instance.new("Sound")
+local function loadReel()
+    local id=tonumber(workspace:GetAttribute("YatraFoley"))
+    if id and id>0 then
+        reel.SoundId="rbxassetid://"..string.format("%.0f",id)
+        task.spawn(function()
+            game:GetService("ContentProvider"):PreloadAsync({reel})
+            if not reel.IsLoaded then warn("[Yatra F] Check YatraFoley permissions") end
+        end)
+    else reel.SoundId="" end
+end
+workspace:GetAttributeChangedSignal("YatraFoley"):Connect(loadReel)
+loadReel()
+local function play(parent,name,level,range,pitch,duration,loop)
+    local custom=store:FindFirstChild("YatraAudio")
+    local src=custom and custom:FindFirstChild(name)
+    local sound=Instance.new("Sound")
+    sound.Name=name
+    if src and src:IsA("Sound") and src.SoundId~="" then
+        sound.SoundId=src.SoundId
+        pitch=1
+    elseif regions[name] and reel.IsLoaded then
+        local span=regions[name]
+        sound.SoundId=reel.SoundId
+        sound.PlaybackRegionsEnabled=true
+        sound.PlaybackRegion=NumberRange.new(span[1],span[2])
+        sound.TimePosition=span[1]
+        pitch=1
+        duration=span[2]-span[1]+.2
+    elseif sounds[name] then sound.SoundId="rbxassetid://"..sounds[name]
+    else sound:Destroy() return end
+    sound.RollOffMode=Enum.RollOffMode.InverseTapered
+    sound.RollOffMinDistance=math.min(10,range*.15)
+    sound.RollOffMaxDistance=range
+    sound.PlaybackSpeed=pitch*rng:NextNumber(.96,1.04)
+    sound.Volume=level
+    sound.Looped=loop or false
+    sound.Parent=parent
+    sound:Play()
+    if not loop then game:GetService("Debris"):AddItem(sound,duration) end
+    return sound
+end
+local bells={}
+local function bell(p) bells[p]={next=0} end
+for _,p in ipairs(tags:GetTagged("YatraBell")) do bell(p) end
+tags:GetInstanceAddedSignal("YatraBell"):Connect(bell)
+tags:GetInstanceRemovedSignal("YatraBell"):Connect(function(p) bells[p]=nil end)
+local breeze,lastStep,lastPos
+local distance=0
+local function ambience(root,t,dt)
+    local pos=root.Position
+    for p,b in pairs(bells) do
+        local k=p:GetAttribute("Stop")
+        local radius=k==144 and 165 or 85
+        if p:IsDescendantOf(workspace) and (p.Position-pos).Magnitude<radius then
+            if t>=b.next then
+                play(p,k==144 and "Temple" or "Stop",.58,radius,k==144 and 1.12 or 1.65,8)
+                b.next=t+rng:NextNumber(19,38)
+            end
+            if k~=144 and not b.crowd then b.crowd=play(p,"Crowd",k==0 and .22 or .11,76,1,0,true) end
+        elseif b.crowd then b.crowd:Destroy() b.crowd=nil end
+    end
+    local phase=player:GetAttribute("RidgeStorm")
+    local volume=({gust=.84,warn=.47,lull=.24,entry=.1})[phase] or 0
+    if volume>0 and not breeze then breeze=play(game:GetService("SoundService"),"Wind",0,100,1,0,true) end
+    if breeze then
+        breeze.Volume=breeze.Volume+(volume-breeze.Volume)*math.min(1,dt*3)
+        if volume==0 and breeze.Volume<.01 then breeze:Destroy() breeze=nil end
+    end
+    local hum=root.Parent:FindFirstChildOfClass("Humanoid")
+    local delta=lastPos and (pos-lastPos).Magnitude or 0
+    lastPos=pos
+    if player:GetAttribute("danda") and player:GetAttribute("lake")==0 and hum and
+        hum.FloorMaterial~=Enum.Material.Air and hum.MoveDirection.Magnitude>.1 and delta<7 then
+        distance=distance+delta
+        if distance>=7 and t>(lastStep or 0) then
+            distance,lastStep=0,t+.26
+            play(root,"Danda",.31,28,hum.FloorMaterial==Enum.Material.WoodPlanks and .94 or 1.38,.38)
+        end
+    else distance=0 end
+end
+
+-- Pose only during a confirmed pull. Animator writes the underlying pose each frame.
+local pull,shoulder,hip
+player:GetAttributeChangedSignal("AxePull"):Connect(function()
+    local ch=player.Character
+    if not ch or not player:GetAttribute("AxePull") then return end
+    shoulder=ch:FindFirstChild("RightShoulder",true) or ch:FindFirstChild("Right Shoulder",true)
+    hip=ch:FindFirstChild("LeftHip",true) or ch:FindFirstChild("Left Hip",true)
+    pull=time()
+    local root=ch:FindFirstChild("HumanoidRootPart")
+    if root then play(root,"Axe",.46,30,1.3,.63) end
+end)
+run.PreSimulation:Connect(function()
+    if not pull then return end
+    local u=math.min(1,(time()-pull)/.82)
+    if shoulder and shoulder:IsA("Motor6D") then shoulder.Transform=R(2.75*(1-u),0,.13*(1-u)) end
+    if hip and hip:IsA("Motor6D") then hip.Transform=R(math.sin(u*math.pi)*.95,0,0) end
+    if u==1 then pull=nil end
+end)
+
+local coat,brass,wood=rgb(151,63,42),rgb(222,160,54),rgb(81,50,34)
+local body,mesh
+task.spawn(function() body,mesh=figures.caravan() end)
+local function create(kind)
+    local model=kind=="Mule" and body:Clone() or Instance.new("Model")
+    model.Name="Yatra • "..kind
+    local limbs={}
+    local function box(name,pos,size,col,mat)
+        local p=Instance.new("Part")
+        p.Name,p.Size,p.CFrame=name,size,C(pos)
+        p.Anchored,p.CanCollide,p.CanTouch,p.CanQuery=true,false,false,false
+        p.Color,p.Material=col,mat or Enum.Material.Fabric
+        p.Parent=model
+        return p
+    end
+    local function walker(pos,color)
+        local rig=store.YatraAsha:Clone()
+        for _,p in ipairs(rig:GetChildren()) do
+            local leg=p.Name=="Boot" or p.Name=="Trouser"
+            if p.Name=="Wool coat" or p.Name=="Sleeve" then p.Color=color end
+            local cf=p.CFrame
+            if leg or p.Name=="Sleeve" or p.Name=="Hand" then
+                local pivot=C(0,leg and 2.25 or 3.94,0)
+                table.insert(limbs,{p,C(pos)*pivot,pivot:ToObjectSpace(cf),math.sign(cf.X)*(leg and 1 or -1)})
+            end
+            p.CFrame=C(pos)*cf
+            p.CanCollide=false
+            p.Parent=model
+        end
+        rig:Destroy()
+    end
+    local emitter
+    if kind=="Mule" then
+        for _,s in ipairs({-1,1}) do for _,z in ipairs({-1,1}) do
+            local pivot=C(s*.61,2.88,z*1.48)
+            for j,v in ipairs({{2.3,.55,1.52,coat},{1.03,.33,1.26,wood},{.24,.51,.47,wood}}) do
+                local p=box("Leg",V(s*.61,v[1],z*1.48),V(v[2],v[3],v[2]+.15),v[4])
+                table.insert(limbs,{p,pivot,pivot:ToObjectSpace(p.CFrame),s*z})
+            end
+        end end
+        emitter=box("Neck bell",V(0,3.1,-2.1),V(.5,.54,.53),brass,Enum.Material.Metal)
+    elseif kind=="Palki" then
+        for _,s in ipairs({-1,1}) do
+            box("Bamboo",V(s*1.4,3.86,0),V(.21,.22,10.6),wood,Enum.Material.Wood)
+            for _,z in ipairs({-1,1}) do
+                walker(V(s*1.88,0,z*4.2),rgb(45,100,104))
+                box("Canopy post",V(s*1.37,5.25,z*1.73),V(.13,3.2,.13),wood)
+            end
+        end
+        box("Seat",V(0,3.95,0),V(3,.33,3.8),coat)
+        box("Seat back",V(0,4.95,1.63),V(3,2,.23),wood)
+        box("Palki shade",V(0,6.95,0),V(3.65,.32,4.37),coat)
+        for i=-3,3 do box("Fringe",V(i*.53,6.66,-2.12),V(.5,.4,.1),i%2==0 and brass or coat) end
+    else
+        walker(V(),rgb(76,97,143))
+        box("Rucksack",V(0,3,.8),V(1.46,1.86,.89),wood)
+    end
+    model.WorldPivot=C()
+    return {model=model,limbs=limbs,emitter=emitter,hoof=0,bell=0,call=0}
+end
+local traffic={}
+for i,section in ipairs({{0,11},{12,22},{31,46},{49,70},{73,94},{97,118},{121,141}}) do
+    for j,kind in ipairs({"Walker","Mule","Mule","Palki"}) do
+        table.insert(traffic,{kind=kind,a=section[1],b=section[2],speed=({4.3,6,6,3.8})[j],
+            phase=({31,0,2,74})[j]+i*43.61})
+    end
+end
+local function travel(v,t,eye)
+    local duration=(v.b-v.a)*36/v.speed
+    local cycle=(t+v.phase)%(2*duration+12)
+    local back=cycle>=duration+6
+    local u=cycle%(duration+6)
+    local index=v.a+(v.b-v.a)*(back and 1 or 0)+math.min(u,duration)*v.speed/36*(back and -1 or 1)
+    local i=math.floor(index)
+    local a,b=spine:GetAttribute("P"..i),spine:GetAttribute("P"..(i+1))
+    if not a or not b then return end
+    local axis=V(b.X-a.X,0,-36).Unit
+    local pos=a:Lerp(b,index-i)+V(0,.12,0)
+    local dist=(pos-eye).Magnitude
+    if dist>175 then
+        if v.actor then v.actor.model:Destroy() v.actor=nil end
+        return
+    end
+    if not v.actor then
+        v.actor=create(v.kind)
+        v.actor.call=t+rng:NextNumber(9,28)
+    end
+    local actor=v.actor
+    local turn=math.clamp((u-duration-2)/2,0,1)
+    local lane=v.kind=="Palki" and 0 or (v.kind=="Walker" and -3.6 or 2.7)
+    local stride=u<duration and math.sin(u*v.speed*1.42) or 0
+    local cf=CFrame.lookAt(pos,pos+axis)*C(lane,.1*math.abs(stride),0)*R(0,(back and math.pi or 0)+turn*math.pi,0)
+    actor.model:PivotTo(cf)
+    if not actor.model.Parent then actor.model.Parent=workspace end
+    for _,l in ipairs(actor.limbs) do l[1].CFrame=cf*l[2]*R(.33*stride*l[4],0,0)*l[3] end
+    if actor.emitter and dist<77 and u<duration then
+        if t>=actor.hoof then
+            play(actor.emitter,"Hoof",.27,47,.74,.25)
+            actor.hoof=t+rng:NextNumber(.24,.34)
+        end
+        if t>=actor.bell then
+            play(actor.emitter,"MuleBell",.23,77,1.23,1.3)
+            actor.bell=t+rng:NextNumber(.71,1.89)
+        end
+        if t>=actor.call then
+            play(actor.emitter,"MuleCall",.32,62,1,3)
+            actor.call=t+rng:NextNumber(24,52)
+        end
+    end
+end
+local elapsed=0
+run.Heartbeat:Connect(function(dt)
+    elapsed=elapsed+dt
+    if elapsed<.05 then return end
+    local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    local t=workspace:GetServerTimeNow()
+    ambience(root,t,elapsed)
+    elapsed=0
+    if not body or not store:FindFirstChild("YatraAsha") then return end
+    for _,v in ipairs(traffic) do travel(v,t,root.Position) end
+end)
