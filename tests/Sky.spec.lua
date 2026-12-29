@@ -3,13 +3,13 @@ local mist={}
 local lighting={FindFirstChildOfClass=function() return mist end}
 local function noop() end
 local services={
-    Lighting=lighting,RunService={RenderStepped={Connect=noop}},
+    Lighting=lighting,RunService={BindToRenderStep=noop,RenderStepped={Connect=noop}},
     UserInputService={TouchEnabled=true},
     TweenService={Create=function()return {Play=noop} end}
 }
 local env=setmetatable({
     game={GetService=function(_,name)return services[name] end},
-    Color3={fromRGB=noop},TweenInfo={new=noop},Enum={PartType={}},
+    Color3={fromRGB=noop},TweenInfo={new=noop},Enum={RenderPriority={Camera={Value=200}},PartType={}},
     Instance={new=function()return {} end},
     Random={new=function()return {NextNumber=function()return 1 end} end},
     Vector3={new=function()return 1 end}
@@ -39,3 +39,9 @@ for _,height in ipairs({3583,6831}) do
     end
 end
 print("Skyline failure and recovery leave weather visibility intact")
+set("RidgeStorm","warn")
+assert(lighting.FogEnd==87)
+set("RidgeStorm","gust")
+assert(lighting.FogEnd==47)
+set("RidgeStorm",nil)
+assert(lighting.FogEnd==100000)

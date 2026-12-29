@@ -155,8 +155,24 @@ return function(char,s)
         end
     elseif hand and s.danda then
         local grip=C(0,hand.Name=="Right Arm" and -hand.Size.Y*.38 or 0,-hand.Size.Z*.22)*R(.1,0,.09)
-        attach(hand,grip*C(0,-.43,0),V(.14,4.42,.14),tools and trim or rgb(127,86,48),M.Wood)
-        attach(hand,grip*C(0,.57,0),V(.18,.84,.18),ochre)
+        local length=math.clamp((char:FindFirstChildOfClass("Humanoid").HipHeight+2.9)*.54,2.3,3)
+        local function ring(y,h,w,tint,mat)
+            local p=attach(hand,grip*C(0,y,0)*R(0,0,math.pi/2),V(h,w,w),tint,mat)
+            p.Shape=Enum.PartType.Cylinder
+            p.Name="Danda"
+        end
+        local metal=tools and trim or rgb(159,122,70)
+        ring(-length/2,length,.155,tools and rgb(46,41,50) or rgb(137,84,46),tools and M.Metal or M.Wood)
+        ring(.19,1.05,.23,rgb(67,44,31),M.Fabric)
+        for j=-3,6 do ring(j*.092,.033,.245,j%3==0 and metal or ochre,M.Fabric) end
+        ring(.77,.14,.3,metal,M.Metal)
+        ring(-length+.08,.23,.19,rgb(158,176,188),M.Metal)
+        ring(-length,.11,.23,dark,M.SmoothPlastic)
+        if tools then
+            for j=1,3 do ring(-j*.56,.12,.19,metal,M.Metal) end
+            ring(-length+.23,.06,.47,metal,M.Metal)
+        end
+        if vip then attach(hand,grip*C(0,.94,0),V(.36,.4,.36),trim,M.Metal).Shape=Enum.PartType.Ball end
     elseif not s.danda then
         attach(torso,pack*C(-.97,0,0),V(.14,3.85,.14),tools and trim or rgb(127,86,48),M.Wood)
     end

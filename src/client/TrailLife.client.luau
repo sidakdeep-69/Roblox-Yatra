@@ -41,8 +41,8 @@ local function play(parent,name,level,range,pitch,duration,loop)
         sound.PlaybackRegionsEnabled=true
         sound.PlaybackRegion=NumberRange.new(span[1],span[2])
         sound.TimePosition=span[1]
-        pitch=1
-        duration=span[2]-span[1]+.2
+        pitch=name=="Danda" and pitch or 1
+        duration=(span[2]-span[1])/pitch+.25
     elseif sounds[name] then sound.SoundId="rbxassetid://"..sounds[name]
     else sound:Destroy() return end
     sound.RollOffMode=Enum.RollOffMode.InverseTapered
@@ -61,7 +61,7 @@ local function bell(p) bells[p]={next=0} end
 for _,p in ipairs(tags:GetTagged("YatraBell")) do bell(p) end
 tags:GetInstanceAddedSignal("YatraBell"):Connect(bell)
 tags:GetInstanceRemovedSignal("YatraBell"):Connect(function(p) bells[p]=nil end)
-local breeze,lastStep,lastPos
+local breeze,lastStep,lastPos,plant
 local distance=0
 local function ambience(root,t,dt)
     local pos=root.Position
@@ -71,7 +71,7 @@ local function ambience(root,t,dt)
         if p:IsDescendantOf(workspace) and (p.Position-pos).Magnitude<radius then
             if t>=b.next then
                 play(p,k==144 and "Temple" or "Stop",.58,radius,k==144 and 1.12 or 1.65,8)
-                b.next=t+rng:NextNumber(19,38)
+                b.next=t+rng:NextNumber(9,18)
             end
             if k~=144 and not b.crowd then b.crowd=play(p,"Crowd",k==0 and .22 or .11,76,1,0,true) end
         elseif b.crowd then b.crowd:Destroy() b.crowd=nil end
@@ -91,7 +91,9 @@ local function ambience(root,t,dt)
         distance=distance+delta
         if distance>=7 and t>(lastStep or 0) then
             distance,lastStep=0,t+.26
-            play(root,"Danda",.31,28,hum.FloorMaterial==Enum.Material.WoodPlanks and .94 or 1.38,.38)
+            plant=time()
+            local pitch=({WoodPlanks=.82,Wood=.85,Ice=1.38,Snow=.73})[hum.FloorMaterial.Name] or 1.06
+            play(root,"Danda",hum.FloorMaterial==Enum.Material.Snow and .14 or .31,28,pitch,.55)
         end
     else distance=0 end
 end
@@ -108,6 +110,12 @@ player:GetAttributeChangedSignal("AxePull"):Connect(function()
     if root then play(root,"Axe",.46,30,1.3,.63) end
 end)
 run.PreSimulation:Connect(function()
+    if plant and player.Character then
+        local arm=player.Character:FindFirstChild("RightShoulder",true) or player.Character:FindFirstChild("Right Shoulder",true)
+        local u=math.min(1,(time()-plant)/.36)
+        if arm and arm:IsA("Motor6D") then arm.Transform=R(.22+.38*math.sin(u*math.pi),0,.13) end
+        if u>=1 then plant=nil end
+    end
     if not pull then return end
     local u=math.min(1,(time()-pull)/.82)
     if shoulder and shoulder:IsA("Motor6D") then shoulder.Transform=R(2.75*(1-u),0,.13*(1-u)) end
@@ -164,7 +172,7 @@ local function create(kind)
                 box("Canopy post",V(s*1.37,5.25,z*1.73),V(.13,3.2,.13),wood)
             end
         end
-        box("Seat",V(0,3.95,0),V(3,.33,3.8),coat)
+        emitter=box("Seat",V(0,3.95,0),V(3,.33,3.8),coat)
         box("Seat back",V(0,4.95,1.63),V(3,2,.23),wood)
         box("Palki shade",V(0,6.95,0),V(3.65,.32,4.37),coat)
         for i=-3,3 do box("Fringe",V(i*.53,6.66,-2.12),V(.5,.4,.1),i%2==0 and brass or coat) end
@@ -177,11 +185,12 @@ local function create(kind)
 end
 local traffic={}
 for i,section in ipairs({{0,11},{12,22},{31,46},{49,70},{73,94},{97,118},{121,141}}) do
-    for j,kind in ipairs({"Walker","Mule","Mule","Palki"}) do
-        table.insert(traffic,{kind=kind,a=section[1],b=section[2],speed=({4.3,6,6,3.8})[j],
-            phase=({31,0,2,74})[j]+i*43.61})
+    for j,kind in ipairs({"Walker","Mule","Mule","Palki","Walker","Mule","Mule","Walker"}) do
+        table.insert(traffic,{kind=kind,a=section[1],b=section[2],speed=({4.3,6,6,3.8,4.3,6,6,4.3})[j],
+            phase=({31,0,2,74,33,(section[2]-section[1])*6+6,(section[2]-section[1])*6+8,36})[j]+i*43.61})
     end
 end
+local nextChant=0
 local function travel(v,t,eye)
     local duration=(v.b-v.a)*36/v.speed
     local cycle=(t+v.phase)%(2*duration+12)
@@ -200,7 +209,7 @@ local function travel(v,t,eye)
     end
     if not v.actor then
         v.actor=create(v.kind)
-        v.actor.call=t+rng:NextNumber(9,28)
+        v.actor.call=t+rng:NextNumber(5,16)
     end
     local actor=v.actor
     local turn=math.clamp((u-duration-2)/2,0,1)
@@ -210,6 +219,13 @@ local function travel(v,t,eye)
     actor.model:PivotTo(cf)
     if not actor.model.Parent then actor.model.Parent=workspace end
     for _,l in ipairs(actor.limbs) do l[1].CFrame=cf*l[2]*R(.33*stride*l[4],0,0)*l[3] end
+    if v.kind=="Palki" then
+        if dist<50 and t>nextChant and u<duration then
+            play(actor.emitter,"Palki"..rng:NextInteger(1,3),.56,74,1,5)
+            nextChant=t+rng:NextNumber(18,32)
+        end
+        return
+    end
     if actor.emitter and dist<77 and u<duration then
         if t>=actor.hoof then
             play(actor.emitter,"Hoof",.27,47,.74,.25)
@@ -217,11 +233,11 @@ local function travel(v,t,eye)
         end
         if t>=actor.bell then
             play(actor.emitter,"MuleBell",.23,77,1.23,1.3)
-            actor.bell=t+rng:NextNumber(.71,1.89)
+            actor.bell=t+rng:NextNumber(.48,1.04)
         end
         if t>=actor.call then
             play(actor.emitter,"MuleCall",.32,62,1,3)
-            actor.call=t+rng:NextNumber(24,52)
+            actor.call=t+rng:NextNumber(18,35)
         end
     end
 end

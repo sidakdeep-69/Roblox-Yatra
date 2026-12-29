@@ -23,7 +23,8 @@ local function text(parent,str,x,y,w,h,fn)
     local o=make(parent,fn and "TextButton" or "TextLabel",x,y,w,h,fn and teal or dark)
     o.Text=str
     o.TextColor3=fn and Color3.new(1,1,1) or gold
-    o.TextSize=14
+    o.TextScaled=true
+    Instance.new("UITextSizeConstraint",o).MaxTextSize=15
     o.TextWrapped=true
     o.Font=Enum.Font.GothamMedium
     if fn then o.Activated:Connect(fn) end
@@ -48,6 +49,7 @@ end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
 resize()
 local title=text(panel,"",8,4,279,42)
+title.BackgroundColor3,title.TextColor3,title.Font=gold,dark,Enum.Font.GothamBlack
 text(panel,"Close",290,5,72,40,function() panel.Visible=false end)
 local list=make(panel,"ScrollingFrame",9,52,352,294)
 list.ScrollBarThickness=5
@@ -90,6 +92,7 @@ render=function()
                 bars[q]=make(track,"Frame",0,0,322,4,rgb(107,222,172))
             end
         end
+        if group[1]==me then row("Disband party",function() send("Disband") end) end
         row("Leave party",function() send("Leave") end)
     end
     row("Stay close for warmth. Help at Meena’s parcel desk or Asha’s booth together for +30 coins.")
@@ -156,7 +159,7 @@ while gui.Parent do
             local where=q:GetAttribute("lake")==1 and ("Dome "..(q:GetAttribute("LakePercent") or 0).."%") or ((q:GetAttribute("Km") or 0).." km")
             bars[q].Size=UDim2.fromScale(math.clamp(hp/100,0,1),1)
             bars[q].BackgroundColor3=hp<30 and rgb(255,135,90) or rgb(107,222,172)
-            stats[q].Text=(group[1]==q and "Lead • " or "").."@"..q.Name.."   "..where.."   HP "..hp.."%"
+            stats[q].Text=(group[1]==q and "Lead • " or "").."@"..q.Name.."   "..where.." • "..(q:GetAttribute("Altitude") or 0).." m   HP "..hp.."%"
         end
     end
     task.wait(.5)

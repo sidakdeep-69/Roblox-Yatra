@@ -56,6 +56,11 @@ function Party.new(states,send,save)
         end
         if t<(cool[p] or 0) then return end
         cool[p]=t+.25
+        if key=="Disband" and g and g[1]==p then
+            for _,member in ipairs(g) do groups[member]=nil send(member,"Roster",{}) end
+            for target,offer in pairs(pending) do if offer.from==p then pending[target]=nil end end
+            return
+        end
         if key=="Leave" then leave(p) return end
         if key=="Decline" then pending[p]=nil blocked[p]=t+15 return end
         if key=="Accept" then

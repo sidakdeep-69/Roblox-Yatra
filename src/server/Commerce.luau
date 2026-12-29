@@ -4,7 +4,7 @@ local config=require(script.Parent:WaitForChild("CommerceConfig"))
 local Commerce={}
 local fields={"","ownsRed","ownsBlack","ownsGreen","ownsBlue","ownsWhite","ownsPack","ownsTools","ownsJacket"}
 local prices={0,80,149,39,59,109,49,39,79,299}
-local coins={0,1600,3000,780,1180,2180,980,780,1580}
+local coins={0,1600,3000,780,1180,2180,980,nil,1580}
 local tips={10,50,100}
 
 local function validId(id)

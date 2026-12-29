@@ -7,7 +7,7 @@ local limits={coins=1000000000,meds=4,bottles=4,snacks=4,k=7,delivery=3,album=7,
 -- v1 has no field journal. Keep reading it and upgrade on the next write.
 local journal={mode=2,charge=150,guide=3,cleanup=7,spring=1,photoFalls=1,photoPeak=1,
     photoChora=1,photoVasuki=1,lake=2,lakeStage=3,hardWins=1000000,nightWins=1000000}
-local optional={lookChoice=10,ownsPack=1,ownsTools=1,ownsJacket=1,passStyle=6,style=6,ownsGreen=1,ownsBlue=1,ownsWhite=1}
+local optional={giftIndex=7,questDay=1000000,weekStart=200000,weekCount=3,lookChoice=10,ownsPack=1,ownsTools=1,ownsJacket=1,passStyle=6,style=6,ownsGreen=1,ownsBlue=1,ownsWhite=1}
 local climb={suit=3,ownsRed=1,ownsBlack=1,down=1,summits=1000000,returns=1000000,mirror=1}
 local function default(k) return k=="charge" and 150 or 0 end
 function Progress.init(s)
@@ -142,10 +142,23 @@ function Progress.finish(s)
     Progress.record(s)
     return true
 end
+Progress.gifts={50,75,100,125,150,200,350}
+function Progress.quest(s,utc)
+    local day=math.floor(utc/86400)
+    if s.preview or s.day~=day or (s.questDay or 0)>=day then return 0 end
+    s.questDay=day
+    local bonus=s.weekCount==2 and 250 or 0
+    s.weekCount=math.min(3,s.weekCount+1)
+    s.coins=math.min(1000000000,s.coins+100+bonus)
+    return 100+bonus
+end
 function Progress.daily(s,utc)
     local day=math.floor(utc/86400)
     if day<=s.day then return false end
-    s.coins=s.coins+50
+    s.giftIndex=(s.giftIndex or 0)%7+1
+    local week=math.floor((day+3)/7)
+    if s.weekStart~=week then s.weekStart,s.weekCount=week,0 end
+    s.coins=math.min(1000000000,s.coins+Progress.gifts[s.giftIndex])
     s.day=day
     return true
 end

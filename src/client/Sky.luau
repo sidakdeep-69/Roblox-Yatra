@@ -110,18 +110,30 @@ return function(player)
             tether.FaceCamera=true
             tether.Color=ColorSequence.new(rgb(246,172,50))
         end
+        local tight=player:GetAttribute("RidgeStorm")=="gust"
+        tether.Width0=tight and .22 or .11
+        tether.Width1=tether.Width0
+        tether.CurveSize0=tight and 0 or .62
     end
     local elapsed,check=0,0
+    run:BindToRenderStep("YatraCrosswind",Enum.RenderPriority.Camera.Value+1,function()
+        local cam=workspace.CurrentCamera
+        local dir=player:GetAttribute("GustDirection") or 0
+        if dir==0 or not cam or cam.CameraType~=Enum.CameraType.Custom then return end
+        local force=player:GetAttribute("Tethered") and .2 or 1
+        cam.CFrame=cam.CFrame*CFrame.Angles(.004*math.noise(time()*9,2)*force,0,dir*force*(.024+.016*math.noise(time()*7,1)))
+    end)
     run.RenderStepped:Connect(function(dt)
         check=check+dt
         if check>.2 then check=0 drawLine() end
         if not active or not workspace.CurrentCamera then return end
         elapsed=elapsed+dt
         local pos=workspace.CurrentCamera.CFrame.Position
+        local gust=player:GetAttribute("GustDirection") or 0
         for i=1,limit do
             local d=drops[i]
             d[3]=(d[3]-dt*(snow and 12 or 61)*d[5])%38
-            local x=d[2]-wind*(d[3]-19)+(snow and math.sin(elapsed+d[4]) or 0)
+            local x=(d[2]+gust*elapsed*45+23)%46-23-wind*(d[3]-19)+(snow and math.sin(elapsed+d[4]) or 0)
             d[1].CFrame=CFrame.new(pos+Vector3.new(x,d[3]-19,d[4]))*CFrame.Angles(0,0,wind)
         end
     end)

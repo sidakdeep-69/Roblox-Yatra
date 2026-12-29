@@ -11,6 +11,7 @@ local ink,cream,gold=rgb(17,39,43),rgb(245,237,210),rgb(249,179,73)
 local gui=Instance.new("ScreenGui")
 gui.Name="YatraHUD"
 gui.ResetOnSpawn=false
+gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
 gui.Parent=player:WaitForChild("PlayerGui")
 local function get(k) return player:GetAttribute(k) end
 local function widget(parent,kind,name,x,y,w,h,fill,words)
@@ -37,7 +38,17 @@ local function label(parent,x,y,w,h,words)
     return widget(parent,"TextLabel","Caption",x,y,w,h,nil,words)
 end
 local function button(parent,x,y,w,h,text,callback)
-    local b=widget(parent,"TextButton",text,x,y,w,h,ink,text)
+    local b=widget(parent,"TextButton",text,x,y,w,h,rgb(34,80,81),text)
+    local stroke=Instance.new("UIStroke",b)
+    stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+    stroke.Color=rgb(69,115,111)
+    stroke.Thickness=1.4
+    local pop=Instance.new("UIScale",b)
+    b.MouseButton1Down:Connect(function() pop.Scale=.96 end)
+    local function release() tween:Create(pop,TweenInfo.new(.15,Enum.EasingStyle.Back),{Scale=1}):Play() end
+    b.MouseLeave:Connect(release)
+    b.Activated:Connect(release)
+    b.MouseButton1Up:Connect(release)
     b.Activated:Connect(callback)
     return b
 end
@@ -67,6 +78,43 @@ for i,v in ipairs({{"Energy","Stamina",rgb(116,220,164)},{"Food","Food",gold},{"
     if key=="Weight" then player:GetAttributeChangedSignal("suit"):Connect(update) end
     update()
 end
+do
+    local splash=Instance.new("ScreenGui",gui.Parent)
+    splash.DisplayOrder=50
+    splash.IgnoreGuiInset=true
+    splash.ResetOnSpawn=false
+    local bg=widget(splash,"Frame","Arrival",0,0,0,0,ink)
+    bg.Size=UDim2.fromScale(1,1)
+    bg.BackgroundTransparency=.22
+    local box=widget(bg,"Frame","Route",0,0,308,154,ink)
+    corner(box,.5,.5,0,0)
+    local banner=widget(box,"TextLabel","Title",0,0,308,43,gold,"Y A T R A    /    केदारनाथ")
+    banner.TextColor3=ink
+    local status=label(box,8,49,292,30,"Opening trail…")
+    local track=widget(box,"Frame","Progress",14,83,280,8,rgb(53,85,88))
+    local fill=widget(track,"Frame","Ready",0,0,1,8,gold)
+    local tip=label(box,10,97,288,47,"Walk to save stamina. Sprint only when you need it.")
+    task.spawn(function()
+        local start=time()
+        repeat
+            local ch=player.Character
+            local root=ch and ch:FindFirstChild("HumanoidRootPart")
+            local stage=not storage:FindFirstChild("YatraSpine") and 0 or not root and 1 or not get("Health") and 2 or 3
+            if stage==3 then
+                local params=RaycastParams.new()
+                params.FilterDescendantsInstances={ch}
+                if workspace:Raycast(root.Position,Vector3.new(0,-15,0),params) then stage=4 end
+            end
+            fill.Size=xy(70*stage,8)
+            status.Text=({"Preparing valley","Finding camp","Opening passport","Checking ground","Ready"})[stage+1]
+            if stage==4 then break end
+            if time()-start>4 then tip.Text="Open your passport to take a photo on any page." end
+            task.wait(.15)
+        until time()-start>25
+        task.wait(.25)
+        splash:Destroy()
+    end)
+end
 local guide=widget(gui,"Frame","Journey",0,0,286,66,ink)
 corner(guide,1,0,-9,6)
 local goal=label(guide,7,5,272,20,"KEDARNATH YATRA")
@@ -84,7 +132,7 @@ local function setDetail(v)
     player:SetAttribute("YatraDetail",v)
     quality.Text="Scenery  •  "..({"Low","Medium","High"})[v].."   ›"
 end
-quality=button(menu,10,299,293,44,"Scenery",function() setDetail(detail%3+1) end)
+quality=button(menu,10,299,142,44,"Scenery",function() setDetail(detail%3+1) end)
 quality.TextColor3=gold
 quality.BackgroundColor3=rgb(38,84,87)
 setDetail(detail)
@@ -132,9 +180,36 @@ local function openPassport()
     menu.Visible=false
     passport.Visible=true
 end
-local title=label(menu,12,7,234,35,"TREK KIT")
-title.TextColor3=gold
+local title=label(menu,12,7,166,32,"TREK KIT")
+title.TextColor3=ink
+title.BackgroundColor3=gold
+title.BackgroundTransparency=0
+Instance.new("UICorner",title)
 button(menu,261,5,45,41,"Close",toggle)
+button(menu,158,299,146,44,"★ Daily gifts",function()
+    openPassport()
+    passport:SetAttribute("Gifts",true)
+end)
+do
+    local styles=widget(menu,"Frame","Walking sticks",4,43,306,303,ink)
+    styles.BackgroundTransparency=0
+    styles.ZIndex=5
+    styles.Visible=false
+    local h=widget(styles,"TextLabel","Styles",5,5,296,40,gold,"DANDA   /   Select a finish")
+    h.TextColor3=ink
+    for j,row in ipairs({{0,"Cedar • Free"},{8,"Copper • Tools pass"},{10,"Royal • VIP pass"}}) do
+        local pick=button(styles,9,49+(j-1)*49,288,44,row[2],function()
+            actions:FireServer("Pole",row[1])
+            styles.Visible=false
+            menu.Visible=false
+        end)
+        pick.TextColor3=({cream,rgb(255,178,117),gold})[j]
+    end
+    label(styles,8,198,290,46,"Paid finishes unlock at the kit desk. Selecting a finish replaces your active outfit accent.")
+    button(styles,8,250,290,44,"Back",function() styles.Visible=false end)
+    button(menu,184,7,67,32,"Poles",function() styles.Visible=true end)
+    menu:GetPropertyChangedSignal("Visible"):Connect(function() styles.Visible=false end)
+end
 local stamps=button(menu,10,42,180,37,"Passport",openPassport)
 stamps.BackgroundColor3=rgb(40,75,76)
 stamps.TextColor3=gold
@@ -158,8 +233,9 @@ local tips={"Food +48","Water +55","Health +45","Rain protection","Cold protecti
 kits=widget(gui,"Frame","Field counter",0,0,460,360,ink)
 corner(kits,.5,.5,0,0)
 kits.Visible=false
+widget(kits,"Frame","Counter banner",0,0,460,41,gold)
 local heading=label(kits,14,5,360,32,"")
-heading.TextColor3=gold
+heading.TextColor3=ink
 button(kits,382,4,70,36,"Close",function() kits.Visible=false end)
 local search=widget(kits,"TextBox","Search",12,42,436,34,rgb(42,68,69),"")
 search.PlaceholderText="Search kits or supplies"
@@ -249,7 +325,7 @@ coin.BackgroundColor3=rgb(46,98,89)
 tab.BackgroundColor3=rgb(56,78,84)
 local styles={
     [7]={"Buransh","Rose pack","Rhododendron red pack panels",rgb(195,46,92)},
-    [8]={"Tamba","Copper tools","Copper danda and ice axe grips",rgb(188,103,59)},
+    [8]={"Tamba","Copper tools","Expedition danda and copper axe grips",rgb(188,103,59)},
     [9]={"Glacier mist","Jacket","Turquoise shell • Visible without a rain layer",rgb(43,179,192)},
     [10]={"Summit Club","VIP","Violet shell, gold pack and tools, VIP tag and personal tent colours",rgb(245,192,83)}
 }
@@ -330,7 +406,7 @@ counter=function(event,data)
         kind="ConfirmPage"
         verb="ConfirmPage"
         confirm.BackgroundColor3=gold
-        heading.Text=data[1]
+        heading.Text=string.find(data[1],"passport") and "REGISTRATION  •  GAURIKUND" or data[1]
         details.Text=data[2]
         selected=1
         confirm.Text=data[3]
@@ -340,7 +416,7 @@ counter=function(event,data)
         local changed=updater(entries)
         if event=="Kits" then
             kind="ChooseSuit"
-            heading.Text=(data.tab and "STYLES" or "KITS").."  /  "..(get("coins") or 0).." coins"
+            heading.Text=(data.tab and "STYLES" or "FREE KIT  +  UPGRADES").."  /  "..(get("coins") or 0).." coins"
             if data.tab then
                 for id=7,10 do
                     local row=styles[id]
@@ -588,7 +664,9 @@ do
     local panel=widget(overlay,"Frame","Mountain rescue",0,0,310,228,ink)
     corner(panel,.5,.5,0,0)
     local caption=label(panel,12,9,286,31,"MOUNTAIN RESCUE")
-    caption.TextColor3=gold
+    caption.TextColor3=ink
+    caption.BackgroundColor3=gold
+    caption.BackgroundTransparency=0
     local explanation=label(panel,14,42,282,48,"")
     local free=button(panel,14,97,282,51,"Last camp  •  FREE",function() actions:FireServer("FreeCamp") end)
     free.BackgroundColor3=rgb(38,112,92)
