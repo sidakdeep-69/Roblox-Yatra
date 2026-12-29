@@ -471,8 +471,9 @@ function A1.new(ctx)
         local pivot=origin("Mandakini tributary",V(137,fallY+46,fallZ))
         local function pin(parent,p,axis)
             local a=Instance.new("Attachment")
-            a.Position=p-parent.Position
-            a.Axis=axis
+            -- Keep the downstream point in world space on tilted boulders.
+            a.Position=parent.CFrame:PointToObjectSpace(p)
+            a.Axis=parent.CFrame:VectorToObjectSpace(axis)
             a.Parent=parent
             return a
         end
@@ -640,7 +641,19 @@ function A1.new(ctx)
                     local q=V(x,level,-36*t)
                     local stone=part("Glacial erratic",V(2.4*r,1.56*r,2.91*r),
                         C(q-V(0,.45*r,0)),rgb(87,99,102),M.Rock,false)
-                    stone.Shape=Enum.PartType.Ball
+                    -- The upstream face catches spray, the downstream edge lies low.
+                    local tilt=rot(.18+j*.062,t*.93,.21*side)
+                    stone.CFrame=stone.CFrame*tilt
+                    if j%2==0 then
+                        stone.Shape=Enum.PartType.Ball
+                        part("Schist seam",V(1.83*r,.73*r,2.01*r),
+                            stone.CFrame*C(.15*r,.48*r,0)*rot(.09,.17,0),
+                            rgb(96,107,106),M.Slate,false)
+                    end
+                    if j==0 and u>30 then
+                        -- Localized rapids recede as the trail leaves the river.
+                        soundAt(stone,9116496231,.105,186)
+                    end
                     if j==0 or j==2 then
                         local tx,ty,tw=ctx.river(t-.39)
                         tx=tx+tw*lane*.84
