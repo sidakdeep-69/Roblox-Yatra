@@ -2,7 +2,9 @@
 local D=require(script.Parent:WaitForChild("Dome"))
 local V,C,R,rgb=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromRGB
 local M=Enum.Material
-return function(map,base,station)
+return function(map,base,register)
+    local frame=C(base+V(-115,0,41))*R(0,-math.pi/2,0)*C(V(0,0,0)-base)
+    local function station(pos,...) return register(frame*pos,...) end
     local f=Instance.new("Folder",map)
     f.Name="Kedar Dome"
     local gold,red,coal,steel=rgb(248,174,28),rgb(185,48,32),rgb(44,53,62),rgb(156,171,175)
@@ -11,7 +13,7 @@ return function(map,base,station)
         b.Name=name
         b.Size=size
         b.Anchored=true
-        b.CFrame=C(pos)*(rot or C())
+        b.CFrame=frame*C(pos)*(rot or C())
         b.Material=mat
         b.Color=col
         b.CanCollide=solid==true
@@ -30,7 +32,7 @@ return function(map,base,station)
     local function flag(a,tint)
         p("Bamboo wand",a+V(0,1,0),V(.19,8,.19),M.Wood,coal)
         local flagPart=p("Wind marker",a+V(1.31,4.3,0),V(2.62,1.17,.09),M.Fabric,tint,false,R(0,.18,-.16))
-        flagPart:SetAttribute("Pole",a+V(0,4.3,0))
+        flagPart:SetAttribute("Pole",frame*(a+V(0,4.3,0)))
         game:GetService("CollectionService"):AddTag(flagPart,"YatraPennant")
     end
     local function tent(a,tint)
@@ -57,6 +59,7 @@ return function(map,base,station)
         p("Vent",a+V(5.94,1.46,0),V(.12,2.88,2.45),M.Fabric,rgb(255,201,103))
         line(a+V(-6,5.46,0),a+V(6,5.46,0),.21,coal)
     end
+    p("West gate link",base+V(-78,-2,-56),V(12,4,16),M.Cobblestone,steel,true)
     for i,d in ipairs(D.camps) do
         local q=at(d)
         if i<8 then
@@ -65,7 +68,7 @@ return function(map,base,station)
         flag(q+V(0,0,6),gold)
         if i<8 then
             tent(q+V(-5,0,10),gold)
-            if i~=6 and i~=7 then tent(q+V(4,0,-10),red) end
+            if i~=1 and i~=6 and i~=7 then tent(q+V(4,0,-10),red) end
             for j=1,3 do
                 p("Oxygen",q+V(4,1.58,5+j),V(3.25,.95,.95),M.Metal,j==1 and red or steel,false,R(0,0,1.57)).Shape=Enum.PartType.Cylinder
             end
@@ -120,7 +123,6 @@ return function(map,base,station)
             station(q+V(1,3,-3),"DomeTop","Kedar Dome • 6,831 m","Stamp & descend",10)
         end
     end
-    p("West approach",at(58.25)-V(0,3,0),V(8.5,6,12),M.Slate,steel,true)
     for _,fault in ipairs(D.faults) do
         for _,dir in ipairs({-1,1}) do
             local pos=at(fault[1]+dir*(fault[2]+6))
@@ -213,7 +215,7 @@ return function(map,base,station)
     -- the sampled slope down to the water instead of a free-standing sheet.
     for j=-5,5 do
         local lastIce
-        for n=710-math.abs(j)*9,516,-8 do
+        for n=-694-math.abs(j)*9,-888,-8 do
             local d=2244+j*3.8+9*math.sin(n/49)+rng:NextNumber(-1,1)
             local height,level=D.surface(d,n,0)
             local pos=base+V(-d,(level or height)+1.5,-n)
@@ -221,7 +223,7 @@ return function(map,base,station)
                 local span=pos-lastIce
                 local tint=j%3==0 and rgb(137,181,204) or rgb(202,224,235)
                 p("Icefall rib",(lastIce+pos)/2,V(4.4+rng:NextNumber(0,2),5,span.Magnitude+3),
-                    M.Ice,tint,false,CFrame.lookAt(lastIce,pos))
+                    M.Ice,tint,false,CFrame.lookAt(Vector3.zero,span))
                 if span.Magnitude>18 then
                     p("Fracture",pos,V(6,9,7),M.Snow,rgb(229,238,245),false,R(.42,j,.31))
                 end
@@ -241,18 +243,18 @@ return function(map,base,station)
     -- Broken bands of moraine mark the shallow side of the lake.
     for i=1,64 do
         local theta=i*2.4
-        local d,n=2270+240*math.cos(theta),409+158*math.sin(theta)
+        local d,n=2270+240*math.cos(theta),-995+158*math.sin(theta)
         local y,water=D.surface(d,n,0)
-        if not water and y>818 and y<832 and n>266 and math.abs(n-select(2,D.sample(d)))>32 then
+        if not water and y>818 and y<832 and n> -1138 and math.abs(n-select(2,D.sample(d)))>32 then
             p("Lakeshore shale",base+V(-d,y-.8,-n),V(6+i%9,3+i%4,4+i%7),
                 M.Slate,rgb(85,102,118),false,R(.13,theta,.16)).Shape=Enum.PartType.Ball
         end
     end
     for i=1,36 do
         local theta=i*2.4
-        local d,n=2270+202*math.cos(theta),409+126*math.sin(theta)
+        local d,n=2270+202*math.cos(theta),-995+126*math.sin(theta)
         local _,w=D.surface(d,n,0)
-        if w and n>464 then
+        if w and n> -940 then
             local loc=base+V(-d,w,-n)
             for j=0,2 do
                 local yaw=theta+j*.32

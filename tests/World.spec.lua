@@ -16,6 +16,7 @@ function mt.__div(a,b) return obj.new(a.X/b,a.Y/b,a.Z/b) end
 mt.__mul=function(a,b)return a end
 function obj:Lerp(b,t)return obj.new(self.X+(b.X-self.X)*t,self.Y+(b.Y-self.Y)*t,self.Z+(b.Z-self.Z)*t) end
 obj.Position=obj.new(0,1,2)
+obj.FindFirstChild=function()end
 obj.FindFirstChildOfClass=function()end
 obj.Parent=obj
 script=obj
@@ -47,6 +48,7 @@ math.clamp=function(a,b,c)return math.min(c,math.max(a,b))end
 local tiles,visited,cells=0,{},0
 Region3={new=function(a,b) return {min=a,max=b} end}
 function obj:WriteVoxels(r,res,m,o)
+ assert(r.min.Y%4==0 and r.max.Y%4==0,"off-grid voxel write")
  assert(#m==16 and #m[1][1]==16 and #m[1]>0)
  local key=r.min.X..","..r.min.Z
  assert(not visited[key],"duplicate tile "..key)
@@ -123,15 +125,27 @@ do
 end
 for i=1,8 do assert(status.landings[i]) end
 assert(status.summitReady and status.built>=5600)
-assert(tiles==3516 and #rises==144 and #bends==145)
+assert(tiles==4952 and #rises==144 and #bends==145)
 print("Voxel buffer entries written",cells)
+-- Check the actual southern line of sight. Fog should hide the temple,
+-- while the nearby terrain must leave the valley open.
+local _,axis=Dome.sample(4980)
+local dx,dz=Dome.offset(4980,axis)
+for run=10,3700,2 do
+    local t=run/(-dz)
+    local x,z=points[N].X+dx*(1-t),points[N].Z+dz*(1-t)
+    local ground=surface(x,z)
+    local ray=points[N].Y+2196*(1-t)
+    assert(ground<ray,"south view blocked "..run.." "..ground.." "..ray)
+end
 local function covered(x,z)
     assert(visited[(math.floor(x/64)*64)..","..(math.floor(z/64)*64)],"missing tile at "..x..","..z)
 end
 for d=55,5020 do
     local y,n=Dome.sample(d)
-    local x,z=points[N].X-d,points[N].Z-n
-    for _,side in ipairs({-36,0,36}) do covered(x,z+side) end
+    local dx,dz=Dome.offset(d,n)
+    local x,z=points[N].X+dx,points[N].Z+dz
+    for _,side in ipairs({-36,0,36}) do covered(x+side,z) end
     local h,_,w=surface(x,z)
     assert(not w and (math.abs(h-y-points[N].Y)<6 or (d>=1516 and d<=1556)),"expedition "..d)
 end
@@ -148,6 +162,7 @@ for _,i in ipairs({0,23,47,48,119,120}) do
     end
 end
 print("Main settlements, eight landings, Bhairavnath and full Dome centreline passed")
+assert(gola and shops[golaPrompt]==gola)
 assert(opening.teaCounter and shops[opening.teaPrompt]==opening.teaCounter)
 for i=1,144 do
  assert(rises[i]/math.max(6,math.ceil(rises[i]/.65))<=.65)
@@ -201,7 +216,7 @@ for j=0,144 do
  local p=points[15]:Lerp(points[19],j/144)
  assert(surface(p.X,p.Z)<p.Y-2)
 end
-print(samples,"paving samples, 5113 channel points, 145 timber samples, 3516 voxel tiles passed")
+print(samples,"paving samples, 5113 channel points, 145 timber samples, 4952 voxel tiles passed")
 
 -- Inspect neighboring terrain sample heights at the outer tread edges.
 local lowest=100

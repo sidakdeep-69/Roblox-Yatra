@@ -1,15 +1,21 @@
--- Edit mode, Studio Command Bar. No writes. Check the exact model Rojo keeps.
-local pack=assert(game.ReplicatedStorage:FindFirstChild("MandakiniRanges"),"Move MandakiniRanges to ReplicatedStorage first")
-local found={}
-for _,p in ipairs(pack:GetDescendants()) do
-    if p:IsA("MeshPart") then
-        assert(not found[p.Name],"Duplicate mesh "..p.Name)
-        found[p.Name]=true
-        assert(math.abs(p.Size.X-p.Size.Z)<.01*p.Size.X,"Check import axes on "..p.Name)
+-- Edit mode. Validate the Studio imports without moving or modifying them.
+local storage=game:GetService("ReplicatedStorage")
+for _,spec in ipairs({{"YatraValley","Cota",39},{"YatraBazaar","Shop",12}}) do
+    local name,prefix,count=table.unpack(spec)
+    local pack=storage:FindFirstChild(name) or workspace:FindFirstChild(name)
+    if not pack then
+        warn("Missing "..name.." • place this model directly in ReplicatedStorage")
+    else
+        local found={}
+        for _,p in ipairs(pack:GetDescendants()) do
+            if p:IsA("BasePart") then
+                local id=tonumber(p.Name:match("^"..prefix.."(%d%d)$"))
+                assert(p:IsA("MeshPart") and id and id>=1 and id<=count and not found[id],
+                    "Check "..p:GetFullName().." and import with Merge Meshes off")
+                found[id]=true
+            end
+        end
+        for i=1,count do assert(found[i],string.format("Missing %s%02d",prefix,i)) end
+        print("[Yatra] "..name.." ready",count)
     end
 end
-for i=1,25 do
-    local name=string.format("Garhwal%02d",i)
-    assert(found[name],"Missing "..name.." • turn off Merge Meshes")
-end
-print("MandakiniRanges has all 25 uniquely named mountain tiles.")

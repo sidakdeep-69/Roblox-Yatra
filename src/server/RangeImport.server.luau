@@ -1,7 +1,7 @@
 -- At server start, move only recognized Studio imports out of the physical
 -- world. Changes last for the session and leave the Edit-mode backup intact.
 local storage=game:GetService("ReplicatedStorage")
-for _,spec in ipairs({{"MandakiniRim","Rim",44},{"MandakiniRanges","Garhwal",25}}) do
+for _,spec in ipairs({{"YatraBazaar","Shop",12},{"YatraValley","Cota",39},{"MandakiniRim","Rim",44},{"MandakiniRanges","Garhwal",25}}) do
     local name,prefix,count=table.unpack(spec)
     for _,pack in ipairs(workspace:GetChildren()) do
         if pack.Name==name and (pack:IsA("Model") or pack:IsA("Folder")) then

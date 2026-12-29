@@ -1,17 +1,18 @@
--- Westward distance, local height, north offset. This is a fictional map.
+-- Chainage, climb above Kedarnath, lateral offset. The gate faces west,
+-- then the glacier bends northwest and the final ridge turns northeast.
 local survey=script and require(script.Parent:WaitForChild("Garhwal")) or dofile("src/server/Garhwal.luau")
 local D={survey=survey}
 D.nodes={
- {43,0,37},{110,0,37},{252,55,172},{365,87,175},{524,146,389},
- {730,241,559},{864,327,600},{899,327,600},{1070,398,686},{1170,437,609},
- {1320,497,356},{1430,546,454},{1480,546,454},{1670,626,569},
- {1810,698,431},{1930,761,290},{2150,832,204},{2320,832,204},
- {2470,856,183},{2670,962,296},{2846,1048,346},{2886,1048,346},
- {3100,1132,183},{3280,1228,117},{3442,1291,202},{3480,1291,202},{3512,1427,202},
- {3540,1427,202},{3660,1488,329},{3810,1552,187},{3970,1632,236},
- {4057,1670,354},{4090,1670,354},{4122,1792,354},{4160,1792,354},
- {4270,1868,567},{4388,1909,746},{4412,1909,746},{4560,1940,1054},
- {4710,2017,1255},{4810,2073,1349},{4910,2148,1481},{4960,2190,1500},{5020,2190,1500}}
+ {43,0,37},{110,0,37},{252,55,-75},{365,87,-288},{524,146,-360},
+ {730,241,-680},{864,327,-850},{899,327,-850},{1070,398,-916},{1170,437,-839},
+ {1320,497,-1012},{1430,546,-1070},{1480,546,-1070},{1670,626,-1030},
+ {1810,698,-976},{1930,761,-1090},{2150,832,-1200},{2320,832,-1200},
+ {2470,856,-1350},{2670,962,-1261},{2846,1048,-1100},{2886,1048,-1100},
+ {3100,1132,-977},{3280,1228,-1130},{3442,1291,-1010},{3480,1291,-1010},{3512,1427,-1010},
+ {3540,1427,-1010},{3660,1488,-830},{3810,1552,-664},{3970,1632,-463},
+ {4057,1670,-335},{4090,1670,-335},{4122,1792,-335},{4160,1792,-335},
+ {4270,1868,-147},{4388,1909,-8},{4412,1909,-8},{4560,1940,200},
+ {4710,2017,365},{4810,2073,515},{4910,2147,633},{4960,2180,701},{4975,2190,717},{5020,2190,717}}
 D.camps={78,881,1455,2260,2865,3460,4075,4980}
 D.names={"Outfitter","Base camp","Glacier","Mirror Lake","High camp","Blue wall","Upper pitch","Kedar Dome"}
 D.walls={{3480,3512},{4090,4122}}
@@ -101,41 +102,12 @@ function D.cover(d,n,axis,h,east,north,original,water)
     if h<386 and grade>.24 then return m.Pebble end
     return m.Snow
 end
--- Survey heights are absolute. Expedition game coordinates remain relative to the gate.
--- Cross sections of three connected arêtes. Coordinates are west, north
--- and lift above the existing survey. Interpolate saddles along each spine.
-local function spine(knots)
-    local rows={}
-    for i=2,#knots do
-        local a,b=knots[i-1],knots[i]
-        for x=a[1],b[1],2 do
-            local t=(x-a[1])/(b[1]-a[1])
-            rows[x]={a[2]+t*(b[2]-a[2]),a[3]+t*(b[3]-a[3])}
-        end
-    end
-    return rows
-end
-local south=spine({
-    {3730,-4,0},{3980,16,101},{4160,65,68},{4320,171,175},
-    {4510,232,242},{4600,295,208},{4790,424,338},{4910,408,244},
-    {5050,457,218},{5160,550,296},{5370,487,88},{5590,385,0}})
-local north=spine({
-    {3360,1430,0},{3600,1420,155},{3760,1510,273},{3980,1550,207},
-    {4070,1580,288},{4270,1670,430},{4330,1680,394},{4410,1690,443},
-    {4570,1780,277},{4800,1810,110},{5050,1840,0}})
-local cirque=spine({
-    {560,820,0},{840,928,104},{1070,954,70},{1300,870,173},
-    {1440,890,119},{1700,811,194},{1940,908,79},{2160,932,145},
-    {2330,960,103},{2590,897,191},{2880,790,0}})
-local function rib(row,d,n,width)
-    if not row or math.abs(n-row[1])>width+48 then return 0 end
-    local across=n-row[1]-32*math.noise(d/116,1,6)
-    local r=math.abs(across)/width
-    local grain=d+.32*across
-    local channel=math.abs(math.noise(grain/69,n/240,8))
-    local tooth=math.noise(d/51,n/59,4)*24+math.noise(grain/18,n/65,3)*7
-    local shape=math.max(0,1.01119-math.sqrt(r*r+.0225))/.86119
-    return shape*shape*(row[2]*(1+.38*r)+(tooth-69*channel*smooth(r*6))*smooth(row[2]/80))
+-- All local frames rotate about the outfitter, including the ropes and tents.
+function D.offset(d,n) return n-115,41-d end
+function D.project(x,z)
+    -- The paved west gate still leads straight to the outfitter.
+    if x> -78 and math.abs(z+37)<=12 then return -x,-z end
+    return 41-z,x+115
 end
 function D.surface(d,n,original,measured)
     if d<55 then return original end
@@ -143,24 +115,9 @@ function D.surface(d,n,original,measured)
     local side=n-center
     local edge=math.abs(side)
     local noise=math.noise
-
-    local terrain=measured or (survey(-8-d,5184+n)-800)
-    -- Retain the surveyed outer edge, camp platforms and all route hazards.
-    if d>=560 and edge>125 and ((d<=2880 and n>600) or d>=3360) then
-        local key=math.floor(d*.5+.5)*2
-        local uplift
-        if d<2900 then
-            uplift=rib(cirque[key],d,n,248)*smooth((n-600)/145)*smooth((1152-n)/145)
-        elseif d>3350 then
-            uplift=(rib(south[key],d,n,468)*.69+rib(north[key],d,n,560)*.58)
-                *smooth((n+192)/165)*smooth((2048-n)/210)
-        end
-        if uplift and uplift~=0 then terrain=terrain+uplift*smooth((edge-125)/170) end
-    end
-    -- Outside the walkable cut all weights have converged to the measured
-    -- surface. Skip route-only noise, camp, fault and pitch work there.
+    local terrain=measured or (survey(n-123,5143+d)-800)
     if edge>=182 and d>=375 and not (d>1110 and d<1850 and side>0 and side<436)
-        and not (d>1860 and d<2680 and n>230) then return terrain end
+        and not (d>1860 and d<2680 and n>-1174 and n< -650) then return terrain end
     local rough=noise(d/114,n/78,7)*6+noise(d/32,n/17,3)*2
     local reach=math.max(edge,d-5020)
     local crest=smooth((d-4120)/370)
@@ -194,7 +151,7 @@ function D.surface(d,n,original,measured)
     end
     if d>1110 and d<1850 then
         local fan=bump((d-1480)/370)*smooth((side-24)/85)*smooth((436-side)/121)
-        route=route+fan*(11*math.sin((d+.35*n)/22)+7*math.sin((d+.31*n)/8))
+        route=route+fan*(12*noise(d/73,n/97,1)+5*noise(d/21,n/27,2))
     end
     for _,v in ipairs(D.faults) do
         local offset=d-v[1]
@@ -215,7 +172,7 @@ function D.surface(d,n,original,measured)
             local floor,z=D.sample(mark)
             local dist=math.sqrt((d-mark)^2+(n-z)^2)
             if mark==4980 then
-                h=h+(floor-h)*(1-smooth((dist-17)/35))
+                h=h+(floor-h)*(1-smooth((dist-8)/12))
             else
                 -- Rejoin the walking surface at either end of the deck.
                 local dx,dz=math.abs(d-mark),math.abs(n-z)
@@ -230,8 +187,15 @@ function D.surface(d,n,original,measured)
             end
         end
     end
+    -- Drop the south-facing cornice beyond the small stamping platform.
+    if d>4750 and d<4972 then
+        local t=4972-d
+        local limit=2190-t*.64
+        h=h-math.max(0,h-limit)*smooth((d-4750)/96)*smooth((192-edge)/36)
+    end
     if d>1860 and d<2680 then
         -- Glacial cirque, an eroded gravel lip and a deep central bowl.
+        local n=n+1404
         local east=(d-2270)/241
         local north=(n-409)/158
         local bay=east+.18*math.sin(north*3.7)+.09*noise(n/67,d/71,2)
@@ -251,6 +215,7 @@ function D.surface(d,n,original,measured)
         h=h-(78+12*math.sin(n/19))*f*smooth((127-edge)/48)
     end
     if d>1170 and d<1810 and edge>24 then
+        local n=n+1540
         local cut=math.abs(d-1332-.48*(n-490)+5*math.sin(n/24))
         h=h-39*bump(cut/15)*smooth((edge-24)/26)*bump((n-525)/258)
     end

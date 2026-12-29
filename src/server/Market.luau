@@ -145,4 +145,44 @@ function Market.dress(f,kind,k,part,sign)
         for i=0,4 do put("Folded blanket",8,1.15+i*.45,-4,4,.42,2.5,spice[i+1]) end
     end
 end
+-- Shop01 is the chai stand, 02–11 form one cart. Bounds come from
+-- tools/bazaar.py, so a Studio import scale or pivot change is harmless.
+local bounds={
+    {0.00000,3.82500,0.00000,7.22478,7.65000,5.56642},
+    {-0.06308,3.69792,-1.08652,0.35522,0.35644,0.86887},
+    {0.00000,3.67500,-0.00000,7.33793,7.35000,4.96061},
+    {-0.04999,3.48392,1.38935,6.67611,1.22859,1.52383},
+    {-0.04999,3.48392,1.21263,6.67611,1.22859,1.87727},
+    {-0.04999,3.48392,1.04072,6.67611,1.22859,2.22108},
+    {-0.04999,3.48392,0.86664,6.67611,1.22859,2.56925},
+    {-0.04999,3.48392,0.69217,6.67611,1.22859,2.91820},
+    {-0.04999,3.48410,0.51599,6.67611,1.22895,3.27055},
+    {-0.06903,3.48397,0.33830,6.71420,1.22869,3.62594},
+    {-0.07446,3.13154,-1.00776,0.41766,0.79196,1.94875},
+}
+function Market.install(f,kind,parent)
+    local pack=game:GetService("ReplicatedStorage"):FindFirstChild("YatraBazaar")
+        or workspace:FindFirstChild("YatraBazaar")
+    if not pack then return false end
+    local first,last=1,1
+    if kind=="Gola" then first,last=2,11 end
+    local parts={}
+    for i=first,last do
+        local part=pack:FindFirstChild(string.format("Shop%02d",i),true)
+        if not part or not part:IsA("MeshPart") then return false end
+        parts[i]=part
+    end
+    for i=first,last do
+        local p=parts[i]:Clone()
+        local b=bounds[i]
+        p.Anchored=true
+        p.CanCollide=false
+        p.CanTouch=false
+        p.CanQuery=false
+        p.Size=V(b[4],b[5],b[6])
+        p.CFrame=f*C(b[1],b[2],b[3])
+        p.Parent=parent
+    end
+    return true
+end
 return Market

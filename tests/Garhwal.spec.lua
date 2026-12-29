@@ -1,7 +1,7 @@
 math.clamp=function(x,a,b) return math.min(b,math.max(x,a)) end
 math.noise=function(x,y,z) return .24*math.sin(x+y*.65+z)*math.cos(y-x*.53) end
 local d=dofile('src/server/Dome.luau')
-for x=-5600,464,16 do
+for x=-2048,464,16 do
     local a,b,c=d.survey(x,5200),d.survey(x+8,5200),d.survey(x+16,5200)
     assert(math.abs(b-(a+c)*.5)<1e-6)
     assert(b>100 and b<3240)
@@ -14,7 +14,7 @@ local y,n=d.sample(1536)
 assert(d.surface(1536,n,0)<y-61)
 for _,path in ipairs({'src/server/Trail.server.luau','tools/BakeTerrain.luau'}) do
     local f=assert(io.open(path))
-    assert(f:read('*a'):match('YatraBaked"[^\n]*"Mandakini%-2"'))
+    assert(f:read('*a'):match('YatraBaked"[^\n]*"Cota%-1"'))
     f:close()
 end
 print('Garhwal sample interpolation, route mask, ladder gap and bake version passed')

@@ -27,7 +27,7 @@ for x=1860,2680,4 do
         local h,w=D.surface(x,center+d,0)
         assert(not w and math.abs(h-y)<9,"lake approach at "..x)
     end
-    for z=245,650,4 do
+    for z=-1159,-754,4 do
         local h,w=D.surface(x,z,0)
         if w then
             assert(w==819 and h<w)

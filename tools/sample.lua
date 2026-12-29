@@ -26,9 +26,9 @@ for n=-2048,10240,8 do
  local row={}
  for x=-8192,4096,8 do
     local h=-999
-    if (x>=-384 and x<=384 and n>=-320 and n<=5824)
-        or (x>=-3328 and x<=-384 and n>=4800 and n<=6336)
-        or (x>=-5632 and x<=-3328 and n>=4992 and n<=7232) then
+    if (x>=-384 and x<=384 and n>=-320 and n<=5184)
+        or (x>=-2048 and x<=512 and n>=5184 and n<=8960)
+        or (x>=-2048 and x<=1280 and n>=8960 and n<=10880) then
         local y,m,w=surface(x,-n)
         h=w or y
         if w then h=-10000-w end

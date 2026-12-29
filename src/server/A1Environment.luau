@@ -208,13 +208,37 @@ function A1.new(ctx)
         text.Font=Enum.Font.GothamBold
         text.TextColor3=rgb(245,228,186)
     end
-    function first.stall(pos,name)
+    function first.stall(pos,name,bazaar)
         local f=C(pos)*rot(0,math.pi/2,0)
         local function b(n,x,y,z,w,h,d,col,m,solid)
             return part(n,V(w,h,d),f*C(x,y,z),col,m,solid)
         end
         local teak=rgb(110,75,49)
         b("Stall stone plinth",0,-.56,0,12,1.15,7,rgb(118,122,116),M.Cobblestone,true)
+        if bazaar and Villages.install(f*C(0,.02,0),name,folder) then
+            -- One invisible solid and one prompt per stand, regardless of mesh count.
+            local proxy=b(name,0,1.58,0,6.95,3.16,4.28,teak,M.Wood,true)
+            proxy.Transparency=1
+            return proxy
+        end
+        if name=="Gola" then
+            local cart=b("Gola",0,2,0,7.5,2.45,4,rgb(184,47,34),M.Wood,true)
+            for _,x in ipairs({-3,3}) do
+                b("Canopy upright",x,4.75,1.6,.18,5,.18,teak,M.Metal)
+                local wheel=b("Cart wheel",x,1,-1.98,.26,2,2,teak,M.Metal)
+                wheel.Shape=Enum.PartType.Cylinder
+                wheel.CFrame=f*C(x,1,-1.98)*rot(0,math.pi/2,0)
+            end
+            b("Red canopy",0,7,0,8.2,.34,4.8,rgb(194,51,38),M.Fabric)
+            sign(f*C(0,6.6,-2.45),"बर्फ़ गोला   •   GOLA",8.2,1.15)
+            for j=-4,4 do
+                local tone=({rgb(186,45,28),rgb(72,131,58),rgb(228,146,29)})[j%3+1]
+                local bottle=b("Syrup",j*.7,3.88,0,1.3,.44,.44,tone,M.Glass)
+                bottle.Shape=Enum.PartType.Cylinder
+                bottle.CFrame=bottle.CFrame*rot(0,0,math.pi/2)
+            end
+            return cart
+        end
         b("Rear boards",0,3.9,3.1,11.6,7.6,.45,teak,M.WoodPlanks,true)
         for _,x in ipairs({-5.5,5.5}) do
             for _,z in ipairs({-3,3}) do

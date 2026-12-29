@@ -1,6 +1,6 @@
 -- A1.2. Generated in Play only. Local -Z is the open street frontage.
 local Market=require(script.Parent:WaitForChild("Market"))
-local Village={tea=Market.tea}
+local Village={tea=Market.tea,install=Market.install}
 local V,C,R,rgb=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromRGB
 local M=Enum.Material
 local timber=rgb(91,61,41)
