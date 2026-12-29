@@ -22,11 +22,15 @@ obj.Parent=obj
 script=obj
 for _,k in ipairs({'NumberRange','ColorSequence','NumberSequence','NumberSequenceKeypoint'}) do _G[k]=obj end
 obj.IsStudio=function()return true end
-obj.SetAttribute=function()end
+obj.SetAttribute=function(self,key,val)
+ if self.Name=="YatraSpine" then self[key]=val end
+end
 obj.Create=obj.new
 obj.Play=function()end
 obj.RenderStepped=obj
 TweenInfo=obj
+function obj:PointToObjectSpace(p)return p-self end
+function obj:VectorToObjectSpace(p)return p end
 obj.Angles=obj.new
 obj.fromRGB=obj.new
 obj.lookAt=obj.new
@@ -86,6 +90,48 @@ local src=read("src/server/Trail.server.luau")
 local loop=assert(src:find("while true do\n    local dt",1,true))
 src=src:sub(1,loop-1):gsub("task%.spawn%(function%(%)%s+local ok,reason=pcall%(valley%).-\n    end%)","valley()")
 local checks=[==[
+do
+ for i=0,99 do
+    local d=41+50*i
+    local h,n=Dome.sample(d)
+    local x,z=Dome.offset(d,n)
+    local p=spine["A"..i]
+    assert(p.X==points[N].X+x and p.Y==points[N].Y+h and p.Z==points[N].Z+z)
+ end
+ local oldPoints={}
+ local previous,oldSurface=require("Relief")(map,terrain,N,oldPoints,true)
+ local changed,banks=0,0
+ for i=0,N do
+    local x,y,r=opening.river(i)
+    local p=spine["R"..i]
+    assert(p.X==x and p.Y==y and p.Z==r and r>8)
+    local ox,oy,ow=previous.river(i)
+    assert(x==ox and y==oy)
+    if ow~=r then changed=changed+1 end
+    local q=points[i]
+    assert(surface(q.X,q.Z)==oldSurface(q.X,q.Z))
+    if surface(x+r,q.Z)~=oldSurface(x+r,q.Z) then banks=banks+1 end
+ end
+ for _,rows in pairs(dofile("src/client/Groves.luau")) do
+    for _,row in ipairs(rows) do
+        local h,_,wet=surface(row[1],-row[3])
+        assert(not wet and row[2]<=h and h-row[2]<9,"grove base")
+    end
+ end
+ local cuts=0
+ for d=600,4980,10 do
+    local _,n=Dome.sample(d)
+    local dx,dz=Dome.offset(d,n)
+    local x,z=points[N].X+dx,points[N].Z+dz
+    for side=-60,60,20 do
+        assert(surface(x+side,z)==oldSurface(x+side,z),"changed protected climb "..d)
+    end
+    if surface(x+300,z)<oldSurface(x+300,z) then cuts=cuts+1 end
+ end
+ assert(cuts>200)
+ assert(changed>50 and banks>40)
+ print("Survey matches, changed widths and banks",changed,banks)
+end
 do
  local old=task
  local jobs={}
@@ -241,6 +287,21 @@ for i=34,141 do
         end
     end
 end
+assert(lowest>1,"outer tread clearance")
 print("Outer tread grid clearance",lowest)
+-- Check both bird orbits including a five-stud wingtip margin.
+for _,i in ipairs({7,31,55,79,103,127}) do
+    for k=1,2 do
+        for deg=0,359 do
+            local phase=math.rad(deg)
+            local p=points[i]
+            for offset=-5,5,5 do
+                local r=33+k*9+offset
+                local h=surface(p.X+math.cos(phase)*r,p.Z+math.sin(phase)*r*1.26)
+                assert(h+30<p.Y+117+17*k+6*math.sin(phase*2),"low orbit "..i)
+            end
+        end
+    end
+end
 ]==]
 assert(load(stub..src..checks,"world"))()

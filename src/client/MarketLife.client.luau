@@ -255,6 +255,23 @@ local function canopy(mesh)
             end
         end
     end
+    -- The hillside clones have no separate server trunk. Bake a narrow
+    -- tapered stem into the shared geometry to tie every crown to the soil.
+    local bark=mesh:AddColor(Color3.fromRGB(98,73,52),1)
+    local low,high={},{}
+    for j=1,6 do
+        local angle=j*math.pi/3
+        local dx,dz=math.cos(angle),math.sin(angle)
+        low[j]=mesh:AddVertex(V(dx*.66,-1,dz*.66))
+        high[j]=mesh:AddVertex(V(dx*.14,26,dz*.14))
+    end
+    for j=1,6 do
+        local k=j%6+1
+        local a=mesh:AddTriangle(low[j],high[j],low[k])
+        local b=mesh:AddTriangle(low[k],high[j],high[k])
+        mesh:SetFaceColors(a,{bark,bark,bark})
+        mesh:SetFaceColors(b,{bark,bark,bark})
+    end
     local center=mesh:GetCenter()
     for _,i in ipairs(mesh:GetVertices()) do mesh:SetPosition(i,mesh:GetPosition(i)-center) end
     local part=game:GetService("AssetService"):CreateMeshPartAsync(Content.fromObject(mesh),
@@ -269,7 +286,23 @@ end
 -- Hillside forest is streamed by trail band. No replicated tree parts,
 -- physics, per-frame movement, or per-tree mesh creation.
 local function hillside(tree,offset)
-    local groves=require(script.Parent:WaitForChild("Groves"))
+    local sourceRows=require(script.Parent:WaitForChild("Groves"))
+    -- Thin duplicate survey samples once. Keep the original elevations
+    -- and rank both sides together below, independent of camera direction.
+    local groves,seen,order={},{},{}
+    for band in pairs(sourceRows) do order[#order+1]=band end
+    table.sort(order)
+    for _,band in ipairs(order) do
+        local rows,unique=sourceRows[band],{}
+        for _,row in ipairs(rows) do
+            local key=row[1]*65536+row[3]
+            if not seen[key] then
+                seen[key]=true
+                unique[#unique+1]=row
+            end
+        end
+        groves[band]=unique
+    end
     local mobile=game:GetService("UserInputService").TouchEnabled
     local player=game:GetService("Players").LocalPlayer
     local pool={}
@@ -303,9 +336,9 @@ local function hillside(tree,offset)
                 slot.crown=crown
             else
                 -- Native tapered sprays for devices without mesh access.
-                for j=1,4 do
-                    local p=Instance.new("WedgePart")
-                    p.Material=Enum.Material.Grass
+                for j=1,7 do
+                    local p=Instance.new(j==1 and "Part" or "WedgePart")
+                    p.Material=j==1 and Enum.Material.Wood or Enum.Material.Grass
                     p.Anchored=true
                     p.CanCollide=false
                     p.CanQuery=false
@@ -332,47 +365,100 @@ local function hillside(tree,offset)
         else
             for j,p in ipairs(slot) do
                 local t=row[5]%16
-                p.Color=Color3.fromRGB(32+t,67+t,55+t)
-                p.Size=V(8+t*.22,26-t*.45,10)*scale
-                p.CFrame=frame*CFrame.Angles(0,math.pi*.5*j,0)*C(0,(11-t*.225)*scale,-4*scale)
+                local height=(26-t*.45)*scale
+                if j==1 then
+                    p.Color=Color3.fromRGB(85,66,48)
+                    p.Size=V(.95*scale,height*.76,.95*scale)
+                    p.CFrame=frame*C(0,height*.34,0)
+                else
+                    local tier=math.floor((j-2)/2)
+                    local radius=(6.6+t*.12-tier*1.45)*scale
+                    p.Color=Color3.fromRGB(31+t+4*tier,64+t+7*tier,51+t+4*tier)
+                    p.Size=V(radius*1.18,height*.45,radius)
+                    p.CFrame=frame*CFrame.Angles(0,math.pi*j+tier*1.31,0)
+                        *C(0,height*(.325+tier*.223),-radius*.49)
+                end
                 p.Parent=workspace
             end
         end
     end
-    local last,detail,maple
+    -- Update only after crossing a 40-stud cell. Distance and a stable
+    -- priority distribute the budget across the slope. Retained rows keep
+    -- their slots, so no mass relocation when crossing a band boundary.
+    local function selectTrees(x,z,level,cap)
+        local band=math.floor(z/160)
+        local candidates,scores={},{}
+        for k=band-3,band+3 do
+            for _,row in ipairs(groves[k] or {}) do
+                local dx,dz=row[1]-x,row[3]-z
+                local distance=dx*dx+dz*dz
+                local weight=.65+((row[1]*37+row[3]*11+row[5]*13)%257)/135
+                if distance<(310+level*75)^2 then
+                    scores[row]=distance*weight
+                    candidates[#candidates+1]=row
+                end
+            end
+        end
+        table.sort(candidates,function(a,b)
+            if scores[a]~=scores[b] then return scores[a]<scores[b] end
+            if a[3]~=b[3] then return a[3]<b[3] end
+            return a[1]<b[1]
+        end)
+        local selected={}
+        for i=1,math.min(cap,#candidates) do selected[i]=candidates[i] end
+        return selected
+    end
+    local lastX,lastZ,detail,maple
     while player.Parent do
         local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-        local band=root and math.floor(-root.Position.Z/160) or -12
+        local x=root and math.floor(root.Position.X/40)*40+20 or 0
+        local z=root and math.floor(-root.Position.Z/40)*40+20 or -2000
         local level=player:GetAttribute("YatraDetail") or (mobile and 1 or 2)
         local pack=storage:FindFirstChild("YatraBazaar")
         local source=pack and pack:FindFirstChild("Shop12",true)
         if source and not source:IsA("MeshPart") then source=nil end
-        if last~=band or level~=detail or maple~=source then
+        if lastX~=x or lastZ~=z or level~=detail or maple~=source then
+            if maple~=source then
+                for _,p in ipairs(maples) do p:Destroy() end
+                maples={}
+            end
             maple=source
-            last,detail=band,level
-            local cap=({145,330,530})[level] or 330
-            local count,used=0,0
-            for _,delta in ipairs({0,1,-1,2,-2,3,-3,4}) do
-                for i,row in ipairs(groves[band+delta] or {}) do
-                    if count+used>=cap then break end
-                    if level>1 or i%2==1 then
-                        if maple and used<level*5 and row[2]<360 and row[5]%13==0 then
-                            used=used+1
-                            broadleaf(used,row,maple)
-                        else
-                            count=count+1
-                            place(count,row)
-                        end
-                        if (count+used)%28==0 then task.wait() end
-                    end
+            lastX,lastZ,detail=x,z,level
+            local cap=(tree and ({145,330,530}) or ({83,188,300}))[level] or 145
+            local selected=selectTrees(x,z,level,cap)
+            local used,needed=0,{}
+            for _,row in ipairs(selected) do
+                if maple and used<level*5 and row[2]<360 and row[5]%13==0 then
+                    used=used+1
+                    broadleaf(used,row,maple)
+                else
+                    needed[row]=true
                 end
             end
             for i=used+1,#maples do maples[i].Parent=nil end
-            for i=count+1,#pool do
+            local free={}
+            for i,slot in ipairs(pool) do
+                if slot.row and needed[slot.row] then
+                    needed[slot.row]=nil
+                else
+                    free[#free+1]=i
+                end
+            end
+            local moved=0
+            for _,row in ipairs(selected) do
+                if needed[row] then
+                    place(table.remove(free) or #pool+1,row)
+                    moved=moved+1
+                    if moved%28==0 then task.wait() end
+                end
+            end
+            for _,i in ipairs(free) do
                 local slot=pool[i]
-                slot.row=nil
-                if slot.crown then slot.crown.Parent=nil end
-                for _,p in ipairs(slot) do p.Parent=nil end
+                if slot.row then
+                    slot.row=nil
+                    if slot.crown then slot.crown.Parent=nil end
+                    for _,p in ipairs(slot) do p.Parent=nil end
+                end
             end
         end
         task.wait(.6)
@@ -436,3 +522,60 @@ game:GetService("RunService").Heartbeat:Connect(function(dt)
         end
     end
 end)
+
+-- A few occupied rooms rather than a uniform luminous facade. No real
+-- light sources, shadows or server updates are needed for the panes.
+do
+    local player=game:GetService("Players").LocalPlayer
+    local panes,flues={},{}
+    local function seed(p)
+        return math.abs(math.floor(p.Position.X*3.51+p.Position.Y*1.19+p.Position.Z*5.17))
+    end
+    local function window(p)
+        if not panes[p] then panes[p]={p.Color,p.Material} end
+        local lit=player:GetAttribute("Night") and seed(p)%5<3
+        p.Color=lit and Color3.fromRGB(249,175+seed(p)%37,102) or panes[p][1]
+        p.Material=lit and Enum.Material.Neon or panes[p][2]
+    end
+    local function flue(p)
+        if flues[p] or seed(p)%3==0 then return end
+        local plume=Instance.new("ParticleEmitter")
+        plume.Name="Cooking smoke"
+        plume.Texture="rbxasset://textures/particles/smoke_main.dds"
+        plume.Color=ColorSequence.new(Color3.fromRGB(160,159,152),Color3.fromRGB(201,205,208))
+        plume.Transparency=NumberSequence.new({
+            NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.18,.76),
+            NumberSequenceKeypoint.new(.7,.91),NumberSequenceKeypoint.new(1,1)})
+        plume.Size=NumberSequence.new(1.2,7.5)
+        plume.Lifetime=NumberRange.new(3.6,5)
+        plume.Speed=NumberRange.new(2,3.2)
+        plume.RotSpeed=NumberRange.new(-21,18)
+        plume.Rate=2+seed(p)%3
+        plume.Acceleration=Vector3.new(.83,.23,-.56)
+        plume.Enabled=false
+        plume.Parent=p
+        flues[p]=plume
+    end
+    tags:GetInstanceAddedSignal("YatraWindow"):Connect(window)
+    tags:GetInstanceRemovedSignal("YatraWindow"):Connect(function(p) panes[p]=nil end)
+    tags:GetInstanceAddedSignal("YatraFlue"):Connect(flue)
+    tags:GetInstanceRemovedSignal("YatraFlue"):Connect(function(p)
+        if flues[p] then flues[p]:Destroy() flues[p]=nil end
+    end)
+    for _,p in ipairs(tags:GetTagged("YatraWindow")) do window(p) end
+    for _,p in ipairs(tags:GetTagged("YatraFlue")) do flue(p) end
+    player:GetAttributeChangedSignal("Night"):Connect(function()
+        for p in pairs(panes) do window(p) end
+    end)
+    task.spawn(function()
+        while player.Parent do
+            local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+            local detail=player:GetAttribute("YatraDetail") or 1
+            local storm=player:GetAttribute("Weather")=="Thunderstorm"
+            for p,plume in pairs(flues) do
+                plume.Enabled=root~=nil and not storm and (p.Position-root.Position).Magnitude<120+detail*62
+            end
+            task.wait(1)
+        end
+    end)
+end

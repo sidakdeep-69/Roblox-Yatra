@@ -90,6 +90,7 @@
         "HUD": {
           "$path": "src/client/HUD.client.luau"
         },
+        "Landscape": {"$path": "src/client/Landscape.client.luau"},
         "TrailLife": {"$path": "src/client/TrailLife.client.luau"},
         "MarketLife": {
           "$path": "src/client/MarketLife.client.luau"

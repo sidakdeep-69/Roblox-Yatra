@@ -1,5 +1,6 @@
-if workspace:GetAttribute("YatraManualTerrain") or (workspace:GetAttribute("YatraBaked") and workspace:GetAttribute("YatraBaked")~="Cota-2") then
-    warn("[Yatra Cota-2] Older terrain bake detected. Use the unbaked backup for Cota-2.")
+local bake=workspace:GetAttribute("YatraBaked")
+if workspace:GetAttribute("YatraManualTerrain") or (bake and bake~="Cota-2" and bake~="Cota-3") then
+    warn("[Yatra Cota-3] Older terrain bake detected. Use the unbaked backup for Cota-3.")
     return
 end
 -- Yatra | short fictional test route. Generated once per server.
@@ -63,7 +64,7 @@ local function house(pos,side,tint)
     part("Brass pull",-8.48,3.8,1.42,.16,.92,.17,gold,Enum.Material.Metal)
     part("Ridge flashing",0,16,0,20.4,.32,.69,tint,Enum.Material.Metal)
     part("Chimney",3,15.1,4,1.55,6,1.55,stone,Enum.Material.Brick)
-    part("Chimney cap",3,18.16,4,2,.24,2,stone)
+    game:GetService("CollectionService"):AddTag(part("Chimney cap",3,18.16,4,2,.24,2,stone),"YatraFlue")
     for x=-8,8,4 do part("Exposed rafter",x,12,0,.28,.33,24.2,wood) end
     for _,j in ipairs({-1,1}) do
         local roof=part("Tin roof",0,14,6*j,20,.65,13,tint,Enum.Material.Metal)
@@ -73,7 +74,7 @@ local function house(pos,side,tint)
         part("Sill",-8.52,3.67,j*6,.81,.27,5.4,wood)
         part("Transom",-8.6,6,j*6,.2,.22,4,wood)
         part("Shutters",-8,6,j*6,.5,5,5,tint)
-        part("Light",-8.3,6,j*6,.3,3.8,3.8,rgb(90,124,134),Enum.Material.Glass)
+        game:GetService("CollectionService"):AddTag(part("Light",-8.3,6,j*6,.3,3.8,3.8,rgb(90,124,134),Enum.Material.Glass),"YatraWindow")
         part("Frame",-8.6,6,j*6,.2,4,.3,wood)
     end
 end
@@ -87,7 +88,7 @@ local function oval(name,cf,x,y,z,col,mat)
     return p
 end
 local Summit=require(script.Parent:WaitForChild("Summit"))
-local opening,surface,valley,status,rises,bends=require(script.Parent:WaitForChild("Relief"))(map,terrain,N,points)
+local opening,surface,valley,status,rises,bends=require(script.Parent:WaitForChild("Relief"))(map,terrain,N,points,bake=="Cota-2")
 local summitY,summitNorth=Dome.sample(Dome.camps[8])
 local crownX,crownZ=Dome.offset(Dome.camps[8],summitNorth)
 workspace:SetAttribute("DomeCrown",points[N]+V(crownX,summitY,crownZ))
@@ -266,6 +267,24 @@ for _,side in ipairs({-1,1}) do
         prev=top
     end
 end
+-- Stone abutments support the two deck ends. Sloped braces, iron caps
+-- and retaining courses stay outside the clear width between the rails.
+for _,i in ipairs({24,30}) do
+    local a=points[i]
+    local toward=i==24 and 1 or -1
+    block("Bridge sill",V(13.4,8,3.4),C(a-V(0,4.44,0)),stone,M.Cobblestone)
+    for _,s in ipairs({-1,1}) do
+        local pier=a+V(6.8*s,0,0)
+        for j=0,3 do
+            block("Schist pier",V(2.6+j*.67,3.3,5.6+j*1.9),C(pier-V(0,1.9+3.22*j,0)),rgb(95+j*4,102+j*4,103+j*4),M.Slate)
+        end
+        beam(pier+V(0,-6,0),pier+V(0,-.84,-toward*10),.68,.88,wood)
+        beam(pier+V(-s*1.5,21,0),pier+V(s*4,1,toward*14),.29,.29,stone,M.Metal)
+        for _,h in ipairs({4,17,22}) do
+            block("Pylon collar",V(1.45,.52,1.45),C(a+V(5.3*s,h,0)),rgb(69,76,73),M.Metal)
+        end
+    end
+end
 local figures=require(game:GetService("ReplicatedStorage"):WaitForChild("Figures"))
 for _,i in ipairs({0,24,48,72,96,120}) do
     local ground=i==0 and 0 or (i==24 and -.14 or -.18)
@@ -275,7 +294,18 @@ end
 -- Send just the route spine. Travelers use the same clock on all clients.
 local spine=Instance.new("Folder")
 spine.Name="YatraSpine"
-for i=0,N do spine:SetAttribute("P"..i,points[i]) end
+for i=0,N do
+    spine:SetAttribute("P"..i,points[i])
+    local x,y,w=opening.river(i)
+    spine:SetAttribute("R"..i,V(x,y,w))
+end
+-- Sparse survey for grounded off-trail detail, including the upper pitches.
+for i=0,99 do
+    local d=41+50*i
+    local h,n=Dome.sample(d)
+    local x,z=Dome.offset(d,n)
+    spine:SetAttribute("A"..i,points[N]+V(x,h,z))
+end
 spine.Parent=game:GetService("ReplicatedStorage")
 local forecast=Climate.new(os.clock(),random)
 workspace:SetAttribute("Sky","Clear")
@@ -358,19 +388,19 @@ spawnPad.Duration=0
 local again=Instance.new("ProximityPrompt",finish)
 again.ActionText="Trek again"
 again.HoldDuration=1
-if workspace:GetAttribute("YatraManualTerrain")~=true and workspace:GetAttribute("YatraBaked")~="Cota-2" then
+if not bake then
     task.spawn(function()
         local ok,reason=pcall(valley)
         if not ok then
             status.failed=true
-            warn("[Yatra Cota-2] Terrain generation failed",reason)
+            warn("[Yatra Cota-3] Terrain generation failed",reason)
         end
     end)
 else
     status.built=6000
     status.summitReady=true
     for i=1,8 do status.landings[i]=true end
-    print("[Yatra Cota-2] Prebuilt terrain. Voxel generation skipped.")
+    print("[Yatra "..bake.."] Prebuilt terrain. Voxel generation skipped.")
 end
 task.defer(opening.scenery,surface)
 local kit=Instance.new("RemoteEvent")

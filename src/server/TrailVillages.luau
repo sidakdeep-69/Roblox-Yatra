@@ -73,7 +73,7 @@ function Village.build(ctx)
         b("Terraced foundation",0,-5.28,0,26,10,18,slate,M.Cobblestone,true)
         b("Plank floor",0,.05,0,26,.18,18,timber,M.WoodPlanks,true)
         b("Chimney",7,9*floors+2,4,2,7,2,slate,M.Brick)
-        b("Flue cap",7,9*floors+5.6,4,2.55,.38,2.55,timber,M.Metal)
+        game:GetService("CollectionService"):AddTag(b("Flue cap",7,9*floors+5.6,4,2.55,.38,2.55,timber,M.Metal),"YatraFlue")
         for j=-2,2 do
             b("Roof rib",j*5,9*floors+2.9,0,.19,.34,1.55,timber,M.Wood)
             b("Rafter end",j*5,9*floors-.64,-10,.36,.42,2.5,timber,M.Wood)
@@ -111,7 +111,7 @@ function Village.build(ctx)
             end
             for x=-9,9,6 do
                 b("Window frame",x,y+4.5,-8.15,4.15,4.9,.4,roof,M.Wood)
-                b("Window",x,y+4.5,-8.42,3.45,4.2,.1,cream,M.Glass)
+                game:GetService("CollectionService"):AddTag(b("Window",x,y+4.5,-8.42,3.45,4.2,.1,cream,M.Glass),"YatraWindow")
                 b("Mullion",x,y+4.5,-8.55,.18,4.25,.17,timber,M.Wood)
             end
         end
