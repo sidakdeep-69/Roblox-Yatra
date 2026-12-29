@@ -35,11 +35,12 @@ return function(player)
         atmosphere=atmosphere or lighting:FindFirstChildOfClass("Atmosphere")
         local mist=atmosphere
         local dense=sky=="Fog" or sky=="Blizzard"
-        if dense then
+        local limited=player:GetAttribute("HorizonLimited")==true
+        if dense or limited then
             if mist then mist.Parent=nil end
             lighting.FogColor=night and rgb(62,76,102) or rgb(199,213,221)
             lighting.FogStart=18
-            lighting.FogEnd=sky=="Fog" and 134 or 91
+            lighting.FogEnd=dense and (sky=="Fog" and 134 or 91) or (high and 475 or 325)
         else
             lighting.FogEnd=100000
             if mist then mist.Parent=lighting end
@@ -48,10 +49,10 @@ return function(player)
             tween:Create(mist,TweenInfo.new(2.7),{Density=row[1]-(high and .054 or 0),Haze=row[2]*(high and .77 or 1),
                 Color=night and rgb(156,181,222) or (high and rgb(178,205,230) or rgb(204,221,232))}):Play()
         end
-        tween:Create(lighting,TweenInfo.new(5),{ClockTime=night and 21.3 or (high and 8.7 or 7.4)}):Play()
+        tween:Create(lighting,TweenInfo.new(5),{ClockTime=night and 21.3 or (high and 9.35 or 8.65)}):Play()
         tween:Create(lighting,TweenInfo.new(1.4),{Brightness=night and .9 or row[3],
             Ambient=night and rgb(53,62,90) or rgb(98,101,118),
-            OutdoorAmbient=night and rgb(66,79,110) or rgb(133,151,164)}):Play()
+            OutdoorAmbient=night and rgb(66,79,110) or rgb(148,161,171)}):Play()
         snow=sky=="Snow" or sky=="Blizzard"
         active=snow or sky=="Rain" or sky=="Thunderstorm"
         wind=sky=="Blizzard" and .81 or (snow and .26 or .12)
@@ -67,6 +68,7 @@ return function(player)
             p.Parent=active and i<=limit and workspace or nil
         end
     end
+    player:GetAttributeChangedSignal("HorizonLimited"):Connect(refresh)
     player:GetAttributeChangedSignal("Weather"):Connect(refresh)
     player:GetAttributeChangedSignal("Night"):Connect(refresh)
     player:GetAttributeChangedSignal("YatraDetail"):Connect(refresh)

@@ -600,6 +600,35 @@ function A1.new(ctx)
                 end
             end
         end
+        -- Rapids below the bends. Group the stones by gravel bar and put
+        -- a downstream wake only where both endpoints land in open water.
+        local bars=Random.new(837)
+        for _,u in ipairs({-5,-2,35,41,52,59,62,70,78,81,92,103,114,123,131,137}) do
+            local side=math.sin(u*.56)>0 and 1 or -1
+            for j=-2,2 do
+                local t=u+j*.19
+                local x,level,w=ctx.river(t)
+                local lane=side*(.47+.16*math.abs(j)+bars:NextNumber(-.12,.12))
+                x=x+w*lane
+                local _,_,wet=surface(x,-36*t)
+                if wet and math.abs(wet-level)<1 then
+                    local r=bars:NextNumber(2,4.2)*(1.15-.18*math.abs(j))
+                    local q=V(x,level,-36*t)
+                    local stone=part("Glacial erratic",V(2.4*r,1.56*r,2.91*r),
+                        C(q-V(0,.45*r,0)),rgb(87,99,102),M.Rock,false)
+                    stone.Shape=Enum.PartType.Ball
+                    if j==0 or j==2 then
+                        local tx,ty,tw=ctx.river(t-.39)
+                        tx=tx+tw*lane*.84
+                        local _,_,outlet=surface(tx,-36*(t-.39))
+                        if outlet and math.abs(outlet-ty)<1 then
+                            ribbon(stone,q+V(0,.52,0),V(tx,ty+.34,-36*(t-.39)),
+                                2.1*r,.74,.18,rgb(188,224,222),0,1.3)
+                        end
+                    end
+                end
+            end
+        end
         -- Local low cloud, above the channel and below the crest line.
         for i=4,20,4 do
             local pos=points[i]+V(71,-14,0)

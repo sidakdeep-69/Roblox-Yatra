@@ -86,7 +86,13 @@ function D.warning(d,side)
 end
 function D.cover(d,n,axis,h,east,north,original,water)
     local m=Enum.Material
-    if water or math.abs(n-axis)<16 or d<460 then return original end
+    if d<460 or water then return original end
+    -- The painted boot track is narrower than the old exclusion strip.
+    -- Preserve ice and gravel without letting the valley grass reach the crest.
+    if d<5024 and math.abs(n-axis)<16 then
+        if original~=m.Grass then return original end
+        return d<630 and m.Pebble or m.Snow
+    end
     local grade=math.sqrt(east*east+north*north)
     local exposure=math.clamp(-east*.12+north*.07,-.18,.18)
     local line=.81+math.clamp((h-450)/1350,0,1)*.36+exposure
@@ -96,14 +102,66 @@ function D.cover(d,n,axis,h,east,north,original,water)
     return m.Snow
 end
 -- Survey heights are absolute. Expedition game coordinates remain relative to the gate.
-function D.surface(d,n,original)
+-- Cross sections of three connected arêtes. Coordinates are west, north
+-- and lift above the existing survey. Interpolate saddles along each spine.
+local function spine(knots)
+    local rows={}
+    for i=2,#knots do
+        local a,b=knots[i-1],knots[i]
+        for x=a[1],b[1],2 do
+            local t=(x-a[1])/(b[1]-a[1])
+            rows[x]={a[2]+t*(b[2]-a[2]),a[3]+t*(b[3]-a[3])}
+        end
+    end
+    return rows
+end
+local south=spine({
+    {3730,-4,0},{3980,16,101},{4160,65,68},{4320,171,175},
+    {4510,232,242},{4600,295,208},{4790,424,338},{4910,408,244},
+    {5050,457,218},{5160,550,296},{5370,487,88},{5590,385,0}})
+local north=spine({
+    {3360,1430,0},{3600,1420,155},{3760,1510,273},{3980,1550,207},
+    {4070,1580,288},{4270,1670,430},{4330,1680,394},{4410,1690,443},
+    {4570,1780,277},{4800,1810,110},{5050,1840,0}})
+local cirque=spine({
+    {560,820,0},{840,928,104},{1070,954,70},{1300,870,173},
+    {1440,890,119},{1700,811,194},{1940,908,79},{2160,932,145},
+    {2330,960,103},{2590,897,191},{2880,790,0}})
+local function rib(row,d,n,width)
+    if not row or math.abs(n-row[1])>width+48 then return 0 end
+    local across=n-row[1]-32*math.noise(d/116,1,6)
+    local r=math.abs(across)/width
+    local grain=d+.32*across
+    local channel=math.abs(math.noise(grain/69,n/240,8))
+    local tooth=math.noise(d/51,n/59,4)*24+math.noise(grain/18,n/65,3)*7
+    local shape=math.max(0,1.01119-math.sqrt(r*r+.0225))/.86119
+    return shape*shape*(row[2]*(1+.38*r)+(tooth-69*channel*smooth(r*6))*smooth(row[2]/80))
+end
+function D.surface(d,n,original,measured)
     if d<55 then return original end
     local y,center=D.sample(d)
     local side=n-center
     local edge=math.abs(side)
     local noise=math.noise
+
+    local terrain=measured or (survey(-8-d,5184+n)-800)
+    -- Retain the surveyed outer edge, camp platforms and all route hazards.
+    if d>=560 and edge>125 and ((d<=2880 and n>600) or d>=3360) then
+        local key=math.floor(d*.5+.5)*2
+        local uplift
+        if d<2900 then
+            uplift=rib(cirque[key],d,n,248)*smooth((n-600)/145)*smooth((1152-n)/145)
+        elseif d>3350 then
+            uplift=(rib(south[key],d,n,468)*.69+rib(north[key],d,n,560)*.58)
+                *smooth((n+192)/165)*smooth((2048-n)/210)
+        end
+        if uplift and uplift~=0 then terrain=terrain+uplift*smooth((edge-125)/170) end
+    end
+    -- Outside the walkable cut all weights have converged to the measured
+    -- surface. Skip route-only noise, camp, fault and pitch work there.
+    if edge>=182 and d>=375 and not (d>1110 and d<1850 and side>0 and side<436)
+        and not (d>1860 and d<2680 and n>230) then return terrain end
     local rough=noise(d/114,n/78,7)*6+noise(d/32,n/17,3)*2
-    local terrain=survey(-8-d,5184+n)-800
     local reach=math.max(edge,d-5020)
     local crest=smooth((d-4120)/370)
     local width=13-crest*5
@@ -113,8 +171,23 @@ function D.surface(d,n,original)
     local lip=depth*(.026-crest*(side<0 and .74 or .51))
     local angle=math.min(math.abs(d-3496),math.abs(d-4106))
     local pitch=1-smooth((angle-18)/44)
+    -- Wind builds a broad lee shoulder. Oblique runnels descend from the
+    -- crest, leaving the central lane, technical lines and camps intact.
+    local wind=crest*smooth((depth-12)/48)
+    if wind>0 then
+        local flutes=math.abs(noise((d+.44*side)/52,n/157,12))
+        lip=lip+wind*((side<0 and 9 or 18)-28*flutes+noise(d/85,n/87,3)*11)
+    end
     local bench=y+lip*(1-pitch)+rough*smooth(depth/38)
     local route=bench+(terrain-bench)*shoulder
+    if d>4570 and d<5140 and edge>18 and edge<182 then
+        -- Long broken snow ribs descend diagonally from the last saddle.
+        local wave=d+.54*side+12*noise(d/61,n/78,4)
+        local spur=39*bump((wave-4900)/64)+26*bump((wave-4760)/49)
+            -18*bump((wave-4830)/35)+32*bump((wave-5010)/75)
+        route=route+spur*smooth((edge-18)/68)*smooth((182-edge)/57)
+            *smooth((d-4570)/106)*smooth((5140-d)/135)
+    end
     if d>=5020 then
         local tail=smooth((d-5020)/98)
         route=route+(terrain-route)*tail

@@ -301,7 +301,11 @@ local function hillside(tree,offset)
         local scale=row[4]/100
         local frame=C(row[1],row[2],-row[3])*CFrame.Angles(0,row[5]*.017453,0)
         if tree then
-            local size=V(1.18,1,1.18)*scale
+            -- Mix tall, narrow firs with shorter, broader crowns. Stable per anchor
+            -- so turning around or revisiting a band never changes the tree.
+            local seed=(row[1]*13+row[3]*7+row[5])%101
+            local width=.76+seed*.006
+            local size=V(width,1.18-seed*.0034,width*(.88+.21*(row[5]%17)/16))*scale
             slot.crown.Size=tree.Size*size
             slot.crown.CFrame=frame*C(offset*size)
             slot.crown.Color=Color3.fromRGB(194+row[5]%45,212+row[5]%38,207+row[5]%41)
@@ -310,8 +314,8 @@ local function hillside(tree,offset)
             for j,p in ipairs(slot) do
                 local t=row[5]%16
                 p.Color=Color3.fromRGB(32+t,67+t,55+t)
-                p.Size=V(10,22,10)*scale
-                p.CFrame=frame*CFrame.Angles(0,math.pi*.5*j,0)*C(0,9*scale,-4*scale)
+                p.Size=V(8+t*.22,26-t*.45,10)*scale
+                p.CFrame=frame*CFrame.Angles(0,math.pi*.5*j,0)*C(0,(11-t*.225)*scale,-4*scale)
                 p.Parent=workspace
             end
         end

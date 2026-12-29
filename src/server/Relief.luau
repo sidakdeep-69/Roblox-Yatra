@@ -13,6 +13,10 @@ local function river(u)
     local a,b=hydro[j],hydro[j+1]
     local x=a[1]+(b[1]-a[1])*(u-j)
     local y=a[2]+(b[2]-a[2])*(u-j)
+    -- A braided edge at the outwash plain and a bend below the market.
+    -- Leave bridge piers and the cascade outlet on their surveyed axis.
+    x=x-49*smooth((-u-1)/5)*smooth((u+9)/2.8)+smooth((u-32)/6)*smooth((140-u)/6)
+        *(4*math.sin(u*1.61)+3*math.noise(u*.61,4,9))
     local width=18+4*math.sin(u*.42)+3*math.noise(.12*u,1,5)+8*smooth((u-94)/35)
     return x,y,width
 end
@@ -47,20 +51,29 @@ local opening=require(script.Parent:WaitForChild("A1Environment")).new({
 })
 opening.river=river
 local base=points[N]
+-- The watercourse depends only on chainage. Neighboring columns share it.
+local channels={}
 local function surface(x,z)
     local u=-z/36
     local h=Dome.survey(x,-z)
+    local measured=h-base.Y
     local m=M.Grass
     local water
     local d,n=base.X-x,base.Z-z
     -- Outwash deposits and a continuously descending Mandakini. Protect
     -- both banks from the bench pass below, including the gorge crossing.
     if u<144 and math.abs(x)<350 then
-        local rx,level,width=river(u)
+        local channel=channels[z]
+        if not channel then
+            channel={river(u)}
+            if z%4==2 then channels[z]=channel end
+        end
+        local rx,level,width=channel[1],channel[2],channel[3]
         local bank=math.abs(x-rx)-width
         local t=smooth((47-bank)/46)*smooth((144-u)/1.5)
         if t>0 then
-            local shore=level+math.max(-15,bank*.91-3)
+            local gravel=math.noise(x/26,z/36,6)*5+math.noise(x/9,z/12,1)*1.7
+            local shore=level+math.max(-15,bank*.91-3+gravel*smooth((bank+12)/13))
             h=h+(shore-h)*t
             if bank<13 then m=M.Pebble end
             if h<level then water=level end
@@ -70,6 +83,22 @@ local function surface(x,z)
             h,m,pool=opening.cascade(x,z,h,m)
             water=pool or water
         end
+    end
+    -- Continue the lower valley behind spawn instead of ending the river
+    -- against a square cut. A wooded spur hides the final turn.
+    if u< -3.8 and math.abs(x)<345 and not water then
+        local ridge=math.abs(x+68+(u+6)*43)
+        h=h+smooth((-u-3.8)/2.7)*smooth((345-math.abs(x))/65)
+            *smooth((46-x)/89)*smooth((u+8.87)/1.7)*smooth((204-ridge)/176)*(48+18*math.noise(x/81,z/68,4))
+    end
+    -- Raised lateral moraines frame the temple approach, with an open
+    -- central view to the distant range. Stop short of the eastern shrine.
+    if n>211 and n<640 and x>-370 and x<370 then
+        local offset=x-39*math.sin(n/106)
+        local shoulder=math.abs(offset)-92
+        local extent=smooth((n-211)/160)*smooth((640-n)/122)*smooth((370-math.abs(x))/95)
+        local rill=math.abs(math.noise((x+n*.38)/59,n/114,6))
+        h=h+extent*smooth(shoulder/156)*(101+37*math.noise(x/83,n/134,8)-46*rill)
     end
     if u>=-5 and u<=146 and math.abs(x)<230 then
         local i=math.clamp(math.floor(u),0,N-1)
@@ -101,12 +130,14 @@ local function surface(x,z)
         if t>.66 then m=M.Ground end
     end
     if d>=55 and -z>=4480 and (d>282 or n> -42) then
-        local y,lake=Dome.surface(d,n,h-base.Y)
+        -- Keep the western moraine continuous across the expedition mask.
+        if n>211 and n<640 and x>-370 then measured=h-base.Y end
+        local y,lake=Dome.surface(d,n,h-base.Y,measured)
         local mask=math.max(smooth((n+42)/40),smooth((d-282)/56))
         h=h+(base.Y+y-h)*mask
         if lake then water=base.Y+lake end
         local _,axis=Dome.sample(d)
-        if d>113 and math.abs(n-axis)<11 then
+        if d>113 and d<5024 and math.abs(n-axis)<11 then
             m=Dome.ice(d) and M.Ice or (d<630 and M.Pebble or M.Snow)
         end
     end
@@ -123,7 +154,8 @@ local function tile(x0,z0)
     for i=1,16 do
         heights[i],skin[i],water[i]={},{},{}
         for k=1,16 do
-            local h,m,w=surface(x0+i*4-2,z0+k*4-2)
+            local x,z=x0+i*4-2,z0+k*4-2
+            local h,m,w=surface(x,z)
             heights[i][k],skin[i][k],water[i][k]=h,m,w
             lo,hi=math.min(lo,h),math.max(hi,w or h)
         end
@@ -167,20 +199,31 @@ local function tile(x0,z0)
     for i=1,16 do
         mat[i],occ[i]=mat[i] or {},occ[i] or {}
         local size=(hi-lo)/4
-        for j=#mat[i],size+1,-1 do mat[i][j],occ[i][j]=nil,nil end
-        for j=1,size do
-            local mm,oo=mat[i][j] or {},occ[i][j] or {}
-            mat[i][j],occ[i][j]=mm,oo
-            for k=1,16 do
-                local depth=heights[i][k]-lo-(j-1)*4
-                local level=water[i][k]
-                oo[k]=math.clamp(depth*.25,0,1)
-                mm[k]=depth<=0 and M.Air or (depth>24 and skin[i][k]~=M.Snow and M.Rock or skin[i][k])
-                if level and depth<=0 and level>lo+(j-1)*4 then
-                    mm[k]=M.Water
-                    oo[k]=math.clamp((level-lo-(j-1)*4)/4,0,1)
+        local mats,occs=mat[i],occ[i]
+        for j=#mats,size+1,-1 do mats[j],occs[j]=nil,nil end
+        for j=#mats+1,size do mats[j],occs[j]={},{} end
+        -- Material changes only in the last six cells beneath the surface.
+        -- Work bottom-up once per column and avoid clamping millions of
+        -- already solid or completely empty samples.
+        for k=1,16 do
+            local top=(heights[i][k]-lo)*.25
+            local last=math.ceil(top)
+            local coat=skin[i][k]
+            local bed=coat==M.Snow and M.Snow or M.Rock
+            local deep=math.max(0,last-6)
+            for j=1,deep do mats[j][k],occs[j][k]=bed,1 end
+            for j=deep+1,last-1 do mats[j][k],occs[j][k]=coat,1 end
+            mats[last][k],occs[last][k]=coat,top-(last-1)
+            local level=water[i][k]
+            if level then
+                local waterTop=(level-lo)*.25
+                local endWater=math.ceil(waterTop)
+                for j=last+1,endWater do
+                    mats[j][k],occs[j][k]=M.Water,math.min(1,waterTop-j+1)
                 end
+                last=endWater
             end
+            for j=last+1,size do mats[j][k],occs[j][k]=M.Air,0 end
         end
     end
     terrain:WriteVoxels(Region3.new(V(x0,lo,z0),V(x0+64,hi,z0+64)),4,mat,occ)
@@ -211,7 +254,7 @@ local function valley()
         status.landings[stage]=true
         if stage==8 then
             status.summitReady=true
-            print("[Yatra Mandakini-1] Summit landing ready (s)",os.clock()-startTime)
+            print("[Yatra Mandakini-2] Summit landing ready (s)",os.clock()-startTime)
         end
     end
     -- Touch every technically reachable tile before spending time on flanks.
@@ -231,7 +274,7 @@ local function valley()
         end
     end
     status.built=5056
-    print("[Yatra Mandakini-1] Route tiles ready (s)",os.clock()-startTime)
+    print("[Yatra Mandakini-2] Route tiles ready (s)",os.clock()-startTime)
     for ring=0,5 do
         for z=4,-91,-1 do
             write(-1-ring,z)
@@ -245,7 +288,7 @@ local function valley()
         status.built=math.max(status.built,-64*x-16)
     end
     materials,occupancy={},{}
-    print("[Yatra Mandakini-1] Kedar Dome ready",count,"seconds",os.clock()-startTime)
+    print("[Yatra Mandakini-2] Kedar Dome ready",count,"seconds",os.clock()-startTime)
 end
 return opening,surface,valley,status,rises,bends
 end

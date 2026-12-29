@@ -1,5 +1,5 @@
-if workspace:GetAttribute("YatraManualTerrain") or (workspace:GetAttribute("YatraBaked") and workspace:GetAttribute("YatraBaked")~="Mandakini-1") then
-    warn("[Yatra Mandakini-1] Older terrain bake detected. Use the unbaked backup for Mandakini-1.")
+if workspace:GetAttribute("YatraManualTerrain") or (workspace:GetAttribute("YatraBaked") and workspace:GetAttribute("YatraBaked")~="Mandakini-2") then
+    warn("[Yatra Mandakini-2] Older terrain bake detected. Use the unbaked backup for Mandakini-2.")
     return
 end
 -- Yatra | short fictional test route. Generated once per server.
@@ -331,19 +331,19 @@ spawnPad.Duration=0
 local again=Instance.new("ProximityPrompt",finish)
 again.ActionText="Trek again"
 again.HoldDuration=1
-if workspace:GetAttribute("YatraManualTerrain")~=true and workspace:GetAttribute("YatraBaked")~="Mandakini-1" then
+if workspace:GetAttribute("YatraManualTerrain")~=true and workspace:GetAttribute("YatraBaked")~="Mandakini-2" then
     task.spawn(function()
         local ok,reason=pcall(valley)
         if not ok then
             status.failed=true
-            warn("[Yatra Mandakini-1] Terrain generation failed",reason)
+            warn("[Yatra Mandakini-2] Terrain generation failed",reason)
         end
     end)
 else
     status.built=6000
     status.summitReady=true
     for i=1,8 do status.landings[i]=true end
-    print("[Yatra Mandakini-1] Prebuilt terrain. Voxel generation skipped.")
+    print("[Yatra Mandakini-2] Prebuilt terrain. Voxel generation skipped.")
 end
 task.defer(opening.scenery,surface)
 local kit=Instance.new("RemoteEvent")
@@ -1411,7 +1411,7 @@ while true do
             local arrived=s.k==#stops and index>=N-1
             p:SetAttribute("Km",arrived and 17 or math.floor(170*fraction)/10)
             p:SetAttribute("RidgePercent",s.branch>0 and (s.ridge and 100 or math.min(99,Routes.percent(relative.X))) or nil)
-            p:SetAttribute("Goal",s.lake>0 and "Kedar Dome" or s.branch>0 and "Bhairavnath" or arrived and "Kedarnath • Arrived" or names[math.min(#names,math.floor(index/24)+2)])
+            p:SetAttribute("Goal",s.lake>0 and "Kedar Dome" or s.branch>0 and "Bhairavnath" or arrived and "Kedarnath • Arrived" or (index<4 and "Gaurikund" or names[math.min(#names,math.floor(index/24)+2)]))
             end
         end
     end

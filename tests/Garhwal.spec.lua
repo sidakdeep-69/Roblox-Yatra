@@ -14,7 +14,7 @@ local y,n=d.sample(1536)
 assert(d.surface(1536,n,0)<y-61)
 for _,path in ipairs({'src/server/Trail.server.luau','tools/BakeTerrain.luau'}) do
     local f=assert(io.open(path))
-    assert(f:read('*a'):match('YatraBaked"[^\n]*"Mandakini%-1"'))
+    assert(f:read('*a'):match('YatraBaked"[^\n]*"Mandakini%-2"'))
     f:close()
 end
 print('Garhwal sample interpolation, route mask, ladder gap and bake version passed')
