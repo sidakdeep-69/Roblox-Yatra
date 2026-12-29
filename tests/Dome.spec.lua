@@ -61,7 +61,7 @@ for difficulty=0,2 do
     assert(s.energy>12)
 end
 assert(D.altitude(2190)==6831 and D.altitude(832)==5000)
-local bed,w=D.surface(2270,409,0)
+local bed,w=D.surface(2270,-995,0)
 assert(w and w-bed>30)
 local last=0
 local steep=0
@@ -96,7 +96,7 @@ local function roundtrip(tier)
                 state.rope.paused=false
             end
             y=A.step(state,root,base,.1)
-            d=-root.CFrame.X
+            d=D.project(root.CFrame.X,root.CFrame.Z)
         else
             local _,lost=D.update(state,d,y+3,n,t)
             assert(not lost,"unexpected recovery at "..d.." stage "..state.lakeStage.." dir "..dir)

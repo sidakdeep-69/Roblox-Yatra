@@ -6,10 +6,10 @@ local grove=dofile("src/client/Groves.luau")
 local f=assert(io.open("src/client/CloudSea.luau"))
 local data=f:read("*a"):match("%-%- Atlas begin[^\n]*\n(.-)%-%- Atlas end")
 f:close()
-local grid,shades,sizes=assert(load(data.." return grid,shades,sizes"))()
-assert(#grid==81 and #sizes==25)
-for i=1,81 do assert(#grid[i]==162 and #shades[i]==81) end
-for _,p in ipairs(sizes) do assert(p[2]>0 and p[2]<=2048) end
+local grid,shades=assert(load(data.." return grid,shades"))()
+assert(#grid==113)
+for i=1,113 do assert(#grid[i]==130 and #shades[i]==65) end
+
 for x=-384,384 do
     assert(math.abs(D.survey(x,4479.99)-D.survey(x,4480))<.15)
 end
@@ -35,27 +35,17 @@ local function elevation(i,j)
     local a,b=grid[j+1]:byte(i*2+1,i*2+2)
     return (a-40)*64+b-680
 end
-local function horizon(x,n)
-    local u,v=(x+7168)/128,(n+1024)/128
-    local i,j=math.floor(u),math.floor(v)
-    local a,b,c,d=elevation(i,j),elevation(i+1,j),elevation(i,j+1),elevation(i+1,j+1)
-    u,v=u-i,v-j
-    if u+v<=1 then return a+(b-a)*u+(c-a)*v end
-    return d+(b-d)*(1-v)+(c-d)*(1-u)
+-- Exact agreement between the registered terrain and its coarse client grid.
+for x=-2048,1280,128 do
+    for n=4608,10880,128 do assert(elevation((x+4096)/128,(n+1024)/128)==D.survey(x,n)) end
 end
-local clearance=10000
-for d=43,5020 do
+for d=78,5020 do
     local y,n=D.sample(d)
-    clearance=math.min(clearance,800+y-horizon(-8-d,5184+n))
+    local a,b=D.project(D.offset(d,n))
+    assert(math.abs(a-d)<.0001 and math.abs(b-n)<.0001)
+    assert(math.abs(D.survey(n-123,5143+d)-800-y)<240)
 end
-local R=dofile("src/server/Routes.luau")
-for d=43,354 do
-    local y,z=R.sample(d)
-    clearance=math.min(clearance,800+y-horizon(d-8,5184-z))
-end
-for i=0,142 do
-    local x,y=channel(i)
-    clearance=math.min(clearance,y-horizon(x,36*i))
-end
-assert(clearance>8,"backdrop covers route "..clearance)
-print("Field seam, runoff,",trees,"forest anchors and preview clearance passed",clearance)
+local _,x=D.sample(2260)
+local _,summit=D.sample(4980)
+assert(x< -1000 and summit>600)
+print("CotaMap seam, runoff,",trees,"forest anchors, route transforms and preview passed")

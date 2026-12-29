@@ -1,6 +1,6 @@
 # Roblox-Yatra
 
-**[Current terrain · Mandakini setup, asset import, baking and rollback](Geography.md)**
+**[Current terrain · CotaMap setup, asset import, baking and rollback](Geography.md)**
 
 Use a clean unbaked copy. The old C-Massif terrain is incompatible. Earlier phase notes describe historical builds.
 

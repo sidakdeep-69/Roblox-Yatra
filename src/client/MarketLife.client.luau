@@ -273,6 +273,25 @@ local function hillside(tree,offset)
     local mobile=game:GetService("UserInputService").TouchEnabled
     local player=game:GetService("Players").LocalPlayer
     local pool={}
+    local maples={}
+    local storage=game:GetService("ReplicatedStorage")
+    local function broadleaf(index,row,source)
+        local p=maples[index]
+        if not p then
+            p=source:Clone()
+            p.Anchored=true
+            p.CanCollide=false
+            p.CanTouch=false
+            p.CanQuery=false
+            p.CastShadow=false
+            maples[index]=p
+        end
+        local scale=row[4]/100
+        p.Size=V(18.18,25,16.62)*scale
+        p.CFrame=C(row[1],row[2]+12.5*scale,-row[3])*CFrame.Angles(0,row[5]*.017453,0)
+        p.Color=Color3.fromRGB(211+row[5]%44,246,201+row[5]%39)
+        p.Parent=workspace
+    end
     local function place(index,row)
         local slot=pool[index]
         if not slot then
@@ -320,25 +339,35 @@ local function hillside(tree,offset)
             end
         end
     end
-    local last,detail
+    local last,detail,maple
     while player.Parent do
         local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
         local band=root and math.floor(-root.Position.Z/160) or -12
         local level=player:GetAttribute("YatraDetail") or (mobile and 1 or 2)
-        if last~=band or level~=detail then
+        local pack=storage:FindFirstChild("YatraBazaar")
+        local source=pack and pack:FindFirstChild("Shop12",true)
+        if source and not source:IsA("MeshPart") then source=nil end
+        if last~=band or level~=detail or maple~=source then
+            maple=source
             last,detail=band,level
             local cap=({145,330,530})[level] or 330
-            local count=0
+            local count,used=0,0
             for _,delta in ipairs({0,1,-1,2,-2,3,-3,4}) do
                 for i,row in ipairs(groves[band+delta] or {}) do
-                    if count>=cap then break end
+                    if count+used>=cap then break end
                     if level>1 or i%2==1 then
-                        count=count+1
-                        place(count,row)
-                        if count%28==0 then task.wait() end
+                        if maple and used<level*5 and row[2]<360 and row[5]%13==0 then
+                            used=used+1
+                            broadleaf(used,row,maple)
+                        else
+                            count=count+1
+                            place(count,row)
+                        end
+                        if (count+used)%28==0 then task.wait() end
                     end
                 end
             end
+            for i=used+1,#maples do maples[i].Parent=nil end
             for i=count+1,#pool do
                 local slot=pool[i]
                 slot.row=nil

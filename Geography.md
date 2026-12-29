@@ -1,100 +1,55 @@
-# Mandakini-2 terrain release
+# Cota-1 • Kedarnath valley
 
-## Exterior skyline update
+The terrain uses the 1,025 × 1,025 elevation grid from the supplied CotaMap model. Gaurikund is the lower end of the blue line, Kedarnath is marker 1, and the summit is on the marked high ridge. The route is an interpretation of the screenshot, with a compressed lower drainage, terraced paths, a hanging lake and two climbable pitches. It is unsuitable for navigation.
 
-The playable terrain and Mandakini-2 bake remain unchanged. Stop Play and sync Rojo. The old pack is optional. The client only reuses its 13 wholly exterior tiles and clips the remaining preview geometry around the route. If editable meshes are unavailable, the preview can have gaps and shorter visibility.
+[Terrain views from the offline renderer](assets/CotaViews.jpg) show the ground and water only. Buildings, roads, vegetation, clouds and Roblox lighting are absent from this preview.
 
-For the full skyline import **assets/MandakiniRim.glb** once with Merge Meshes off. Leave the model named **MandakiniRim** directly under Workspace or ReplicatedStorage. Keep Rim01 through Rim44 separate. RangeImport moves a complete Workspace model to ReplicatedStorage at runtime. If both locations contain a complete pack, the stored copy takes priority. F5 should print `[Yatra] MandakiniRim ready 44`. Keep old assets in your backup. Remove unused legacy imports from the release copy to avoid replicating them.
+## First play
 
-Test the temple, glacier, lake, high camp, both walls and summit by orbiting at first-person and maximum zoom. Check seams at the edges of the snow basin. Blender checks and headless tests do not certify Studio visuals or device performance.
-
-Mandakini-1 bakes must be regenerated from the unbaked backup. Do not remove the bake attribute on a place containing old voxels. The prior source version is 37734a2. Trail, station and save identifiers are unchanged.
-
-Inspect the bend behind Gaurikund, rapids upstream of the gorge, temple side slopes, lake headwall and both sides of the summit. The revised ridges are part of the physical terrain. The existing GLB provides the farther skyline. The overview below predates the new ridge accents.
-
-This is an original, compressed game geography. It is unsuitable for navigation. The reference screenshots guided the layout. No Google Earth mesh, imagery or elevation was extracted.
-
-![Sixteen offline relief studies](assets/Overview.jpg)
-
-## Safe Studio setup
-
-1. Stop Play with Shift+F5. Save the current Studio place as a separate backup, including its Terrain. The source checkpoint is [Phase E at c9368ef](https://github.com/sidakpahuja/Roblox-Yatra/tree/c9368efc487fd34c9266f60785439e9164eed386). Git cannot restore locally edited Studio terrain.
-2. Use an **unbaked copy** with an empty Terrain service, or a new place without the template floor and spawn. Remove obsolete scenery from that copy. If an old bake or manual terrain flag exists, the server stops to protect the old world. Clearing the flag alone would leave old voxels behind. The scripts never clear the whole place. Do not point both copies at production data while testing.
-3. In the terminal running this project's Rojo server, press Ctrl+C once. In the project run the following commands. If another server is using 34873, choose another port in both places.
+1. Stop Play. Save a backup. Use an **unbaked** place with empty Terrain and no template floor or additional spawn. A Mandakini bake is incompatible. Keep your previous place for rollback.
+2. Stop the old Rojo process with Ctrl+C. Run the following commands on Linux Mint.
 
 ```bash
 cd ~/YatraDev
 git pull --ff-only
+mkdir -p ~/Documents
+cp assets/YatraValley.glb assets/YatraBazaar.glb ~/Documents/
 bash serve.sh 34873
 ```
 
-4. Leave that terminal open. Connect the Studio Rojo plugin to 127.0.0.1 port 34873. Confirm ServerScriptService has Drainage, Garhwal and Relief and StarterPlayer → StarterPlayerScripts has Groves and CloudSea. Enable Workspace.StreamingEnabled in Properties. Save a fresh unbaked version.
-5. Follow the exterior skyline import above. This avoids all runtime mountain mesh allocations.
-6. If the pack arrives late, the client switches from the clipped preview to the imported model during its recovery window.
-7. For fast startup, **Save As a second copy**, stay in Edit mode, then run the full [BakeTerrain](tools/BakeTerrain.luau) contents once in the command bar after syncing and reopening Studio. Wait for the Mandakini-2 bake complete message and save that copy. This writes real terrain into the place. Revert to the unbaked copy if interrupted. Rojo does not transfer these voxels. Without a bake, F5 builds the terrain each server session and stopping Play discards those voxels.
-8. Press F5. Look for Mandakini-2 and either the prebuilt acknowledgement or the summit landing, route and Kedar Dome ready messages. The Phase E gameplay ready message alone does not confirm terrain is ready. Studio temporary sessions do not prove saves work on live servers.
+3. Connect Studio to 127.0.0.1 port 34873. Import each GLB separately, with Merge Meshes off and the original axes and mesh names preserved. Keep the two imported models directly in ReplicatedStorage. Workspace is also supported for valid packs, which the server moves at runtime. The two packs can look small or overlap in Edit mode. The game places the individual pieces at runtime.
+4. Run [CheckRanges](tools/CheckRanges.luau) in the Edit-mode Command Bar to check the names. The expected models are **YatraValley** with Cota01–Cota39 and **YatraBazaar** with Shop01–Shop12. Keep old Mandakini models out of Workspace. Do not import the raw terrain or the individual stall and tree files on top.
+5. Press F5. Look for YatraValley ready 39 and the Cota-1 summit landing, route and Kedar Dome messages. With neither GLB, the native route, chai and gola counters still work. The client attempts a lower-detail preview and reduces visibility if its editable mesh budget runs out.
+6. For faster repeat starts, use Save As to make a **separate** unbaked copy. While stopped run the full contents of [BakeTerrain](tools/BakeTerrain.luau) in the Command Bar, wait for the completion line, then save that copy. On the next F5 the server should report that it skipped voxel generation. Retain the clean original for future terrain updates.
 
-To roll back, reopen the original place backup and sync a separate checkout of c9368ef. To try another terrain revision, start again from the clean unbaked copy. Never overwrite a shared place during this review.
+## Review in Studio
 
-## Architecture and visual review
+- At Gaurikund, try the tea and gola prompts, walk the registration lane and check the stall fronts, tree colors and collisions. Check the waterfall, timber crossing and first forest stop.
+- From Kedarnath, check the temple court, Bhim Shila, eastern branch and west gate. Walk west to the outfitter and turn north. Check the ladder, lake edge, fixed ropes, camp respawns and return. The existing stage IDs and rewards are retained.
+- Orbit at both zoom extremes at the lake, high camp and summit. Check for holes or floating surfaces. Stamp at the cairn to face down the valley. The camera turns once. The low cloud bank should obscure the temple while the flanking terrain remains visible. Test both clear weather and a storm.
+- Compare cold and baked startup on PC and mobile. Check streaming and multiplayer separately. Offline tests cannot measure Studio frame time, asset permissions, physics or cloud opacity.
 
-The former opening, path-relative highlands and summit calculators disagreed about the river, slopes and height beyond the route. The old background also tiled three repeating shapes. The replacement takes an elevation field first, sets the drainage and glacial section, then cuts local walking benches into it. East is X, north is minus Z. Progress continues to use 144 main intervals of 36 studs plus the existing westward expedition distance and eight station IDs. No player data migration is required.
+## Asset and source notes
 
-- References 1 and 2 informed the steep V-shaped lower catchment, eroded tributary waterfall, forest clearings and compact market shelf. Elevation, slope, water and the route exclusion zone select 2,511 hillside trees. The client pools up to 145, 330 or 530 distant crowns by detail setting. Local forest detail uses the existing cedar template when available.
-- References 3 and 4 guided the river crossing, switchbacks, widening outwash plain, broad temple floor, Bhim Shila and the east branch. The channel flows down toward spawn from the moraine below the court. The game retains the original bank crossing and village order.
-- References 5 and 6 guided the turn into the upper basin, climbing across the moraine, five fractured crossings, ladder, cirque lake, two fixed rope pitches, long sideways traverse, narrowing crest and 6,831 m stamp. The path is a game interpretation of the red line. It preserves the eight progression gates and both directions of travel.
-- Surface normals sampled across neighboring tiles control rock, slate, ice and snow. The relief grid uses a 16-stud pitch, sampled into four-stud terrain voxels. The fixed 10,240 by 10,240 stud distant field uses 32-stud spacing in the GLB or 128 in the preview. Both share the same world coordinates. Only the cloud layer moves. The source GLB has 25 tiles. The new perimeter has 44 bounded pieces with 176,672 triangles. A complete preview without either import has 11,636 triangles.
-- Offline studies were viewed before and after integration. The first camera started underground. The first crest was too sharp. The third inspection exposed a rectangular seam at the far-field boundary. The revised blend lowers distant faces only within the playable footprint. A later check caught a high far tile and river overlap at the southern edge. These were corrected and the final sheet was rendered again.
+The two meshes in the library for the market area supplied a textured tea stall and a compressed ice gola cart. The new bazaar pack also includes a simplified maple. Its opaque leaf clusters are reconstructed from the original leaf distribution because no leaf alpha texture was supplied. The second tree OBJ remains in the source library. Check original creator licenses and attribution for the CotaMap export and downloaded models before commercial release.
 
-The views use a software heightfield renderer with approximate shading, water masks, test noise and a sampled far field. They omit trees, buildings, NPCs, road parts, props, particles and UI. The full regional view includes survey outside the rendered game footprint. Small shore steps, smooth lower slopes and the narrow glacial traverse deserve particular Studio review. The sheet is not a screenshot of the game.
-
-## Checks and release limits
-
-The portable tests include a cell-by-cell comparison of the optimized column writer with the former material and occupancy rules. A headless run wrote 3,516 unique tiles and 25,516,544 voxel entries through a mock writer. One run reached the summit landing in 0.17 CPU seconds, route tiles in 2.74 and all terrain in 11.04. These are local texlua CPU timings with no real Roblox writes, streaming or networking. The larger footprint costs more tiles than the previous 2,869. Use the bake for production. No device FPS, real memory or join-time improvement is claimed.
-
-Tests include 53,352 high road checks, 15,096 lower paving checks, 5,113 consecutive wet and downhill channel samples, 145 timber samples, 18,203 court checks, branch clearance, camp footprints, both ladder and wall logic, all six kit round trips, parties, purchases, saves and recovery. The stub uses synthetic noise and cannot validate Roblox physics. Blender 4.3 reimport verified 25 distinct mesh names, triangle counts, dimensions and vertex colors.
-
-### Still required in Studio
-
-- Test a clean F5 build and the baked copy. Compare join, teleport, render and memory behavior using a low-memory phone and a PC. Pan and zoom at Rambara, the lake and summit. Check for gaps, flat color, pop-in and background overlap. Test the no-mesh-permission case.
-- Walk the full pilgrimage including timber, stone, gorge, each settlement, spring, falls, altar, east shrine and west outfitter. Check foot contact and signs. Run [StudioFloorScan](tools/StudioFloorScan.luau) in the server command bar during Play. Verify movement in both directions around the lake, both fixed lines, ladder, ice, gusts, shelters, summit stamp and descent. Test falling, camp recovery and restored stages.
-- Test with two to four players, including simultaneous travel to separate zones, party supplies, rescue tasks and storms. Validate saving in a separate published test experience. Keep sales disabled during map review. No monetisation, revive, rope-sharing or save-schema changes are included.
-
-## File map
-
-| Location | Change |
-|---|---|
-| ServerScriptService → Trail (Script) | Bake protection, shared summit origin, bank-aware dressing and camps |
-| ServerScriptService → Garhwal, Drainage (ModuleScripts) | New absolute elevation field and new channel table |
-| ServerScriptService → Relief, Dome (ModuleScripts) | Unified surface, tile order, route geometry, crest and ice |
-| ServerScriptService → A1Environment, Summit, Alpine (ModuleScripts) | Remove competing surfaces, reconnect falls and constrain debris |
-| StarterPlayer → StarterPlayerScripts → MarketLife (LocalScript), Groves and CloudSea (ModuleScripts) | Pooled forest, new placement data, fixed horizon and import support |
-| default.project.json | Rojo maps Drainage and Groves |
-| assets | New GLB import and preview sheet |
-| tools | Updated BakeTerrain, added CheckRanges, atlas.py, horizon.py, groves.py, sample.lua, views.py, lookout.cpp, check_import.py |
-| tests | Updated CloudSea, Dome, Garhwal and World specs, added Geography |
-| Docs | Geography.md, README, C7, D and E setup notices |
-| Removed | C7-import/Divide1.obj through Divide3.obj, tools/c7_dem.py, c7_preview.py, c7_sample.lua and c7_survey.py |
-
-## Rebuild from elevation data
-
-Use Python with NumPy, SciPy and Pillow, Lua 5.4 with string.pack, a C++17 compiler, DejaVu Sans and optional Blender. Run from the repository root. The DEM projection is warped and compressed around measured valley lows and an authored glacial longitudinal section. The resulting elevations and directions are illustrative. The source tiles are [N30 E078](https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N30_00_E078_00_DEM/Copernicus_DSM_COG_10_N30_00_E078_00_DEM.tif) and [N30 E079](https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N30_00_E079_00_DEM/Copernicus_DSM_COG_10_N30_00_E079_00_DEM.tif). Save them as west.tif and east.tif outside the repository. Use the same test runner version for reproducible scatter.
+The original CotaMap GLB stays outside this checkout. For an offline rebuild, use Python with NumPy, SciPy and Pillow, a C++17 compiler, Lua 5.4, and Blender 4.3. Run from the repository root. The old atlas and perimeter entry points regenerate obsolete terrain and should be skipped.
 
 ```bash
-python -B tools/atlas.py ../west.tif ../east.tif
-texlua tools/sample.lua /tmp/surface.bin
-python -B tools/groves.py /tmp/surface.bin
-python -B tools/horizon.py ../west.tif ../east.tif assets/MandakiniRanges.glb
-python -B tools/perimeter.py /tmp/surface.bin
-blender -b --python-exit-code 1 -P tools/check_rim.py -- "$PWD/assets/MandakiniRim.glb"
-python -B tools/views.py ../west.tif ../east.tif /tmp/yatra-views /tmp/surface.bin
-cp /tmp/yatra-views/Overview.jpg assets/Overview.jpg
-blender -b --python-exit-code 1 -P tools/check_import.py -- assets/MandakiniRanges.glb
+python -B tools/cota.py ../heightmaps_20261229_162926.glb /tmp/survey.npy
+python -B tools/cota_rim.py /tmp/survey.npy
+texlua tools/sample.lua /tmp/field.bin
+python -B tools/groves.py /tmp/field.bin
+python -B tools/cota_views.py /tmp/survey.npy /tmp/field.bin /tmp/review
+blender -b --python-exit-code 1 -P tools/check_cota.py -- "$PWD/assets/YatraValley.glb"
 LUA=texlua bash tests/run.sh
 ```
 
-The GLB and the code grids are derivatives of Copernicus DEM GLO-30. Retain the following credit with distributions and in the experience description.
-## Credit for the experience description and redistributed derivatives
+For the optional market rebuild, decode assets/library/41655b2373c147868f0a3d1bc1ca00eb.glb with a Draco-capable Assimp build and export GLB 2.0 to /tmp/gola.glb. Run `blender -b --python-exit-code 1 -P tools/bazaar.py -- assets/library /tmp/gola.glb`. Keep the per-mesh bounds in Market aligned with the export if the source changes.
+
+## Historical terrain credit
+
+The older MandakiniRanges and MandakiniRim assets are derived from Copernicus DEM GLO-30. Keep their original credit with distributions of those assets.
 
 [Copernicus DEM GLO-30](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM)
 

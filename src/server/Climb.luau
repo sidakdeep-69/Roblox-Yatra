@@ -43,8 +43,9 @@ function Climb.step(s,root,base,dt)
         d=r.down and wall[1]-6 or wall[2]+6
         s.passed=s.lakeStage
     end
-    local p=base+Vector3.new(-d,y,-n)
-    root.CFrame=CFrame.lookAt(p,p+Vector3.new(-1,0,0))
+    local dx,dz=D.offset(d,n)
+    local p=base+Vector3.new(dx,y,dz)
+    root.CFrame=CFrame.lookAt(p,p+Vector3.new(0,0,-1))
     if done then Climb.release(s,root) end
     return y-3.3
 end

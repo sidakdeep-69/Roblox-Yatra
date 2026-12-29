@@ -3,11 +3,18 @@
 #include <cstdio>
 #include <algorithm>
 using namespace std;
-const int N=1537, W=960, H=540;
+#ifdef COTA
+const int N=1793;
+constexpr int west=4096, south=1024;
+#else
+const int N=1537;
+constexpr int west=8192, south=2048;
+#endif
+const int W=960, H=540;
 float h[N][N];
 unsigned char wet[N][N];
 double height(double x,double y){
- double u=(x+8192)/8,v=(y+2048)/8;
+ double u=(x+west)/8,v=(y+south)/8;
  if(u<0||v<0||u>=N-1||v>=N-1)return -9000;
  int i=u,j=v;u-=i;v-=j;
  return (h[j][i]*(1-u)+h[j][i+1]*u)*(1-v)+(h[j+1][i]*(1-u)+h[j+1][i+1]*u)*v;
@@ -25,7 +32,7 @@ V land(V p,double dist){
  double a=(height(x+6,y)-height(x-6,y))/12,b=(height(x,y+6)-height(x,y-6))/12;
  double slope=hypot(a,b);
  V n=V{-a,-b,1}.unit();
- if(wet[clamp(int((y+2052)/8),0,N-1)][clamp(int((x+8196)/8),0,N-1)])return mix({50,127,146},{179,205,229},1-exp(-dist*.000177));
+ if(wet[clamp(int((y+south+4)/8),0,N-1)][clamp(int((x+west+4)/8),0,N-1)])return mix({50,127,146},{179,205,229},1-exp(-dist*.000177));
  V rock={118,111,102},snow={230,239,249},grass={58,89,59};
  V col=mix(mix(grass,{159,138,98},(z-350)/470),rock,(slope-.48)*2.2+max(0.,(z-810)/260));
  col=mix(col,snow,min((z-960-235*slope)/160,(.84+sat((z-1350)/1370)*.53-slope+.11*b)*8));

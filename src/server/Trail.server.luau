@@ -1,5 +1,5 @@
-if workspace:GetAttribute("YatraManualTerrain") or (workspace:GetAttribute("YatraBaked") and workspace:GetAttribute("YatraBaked")~="Mandakini-2") then
-    warn("[Yatra Mandakini-2] Older terrain bake detected. Use the unbaked backup for Mandakini-2.")
+if workspace:GetAttribute("YatraManualTerrain") or (workspace:GetAttribute("YatraBaked") and workspace:GetAttribute("YatraBaked")~="Cota-1") then
+    warn("[Yatra Cota-1] Older terrain bake detected. Use the unbaked backup for Cota-1.")
     return
 end
 -- Yatra | short fictional test route. Generated once per server.
@@ -89,7 +89,9 @@ end
 local Summit=require(script.Parent:WaitForChild("Summit"))
 local opening,surface,valley,status,rises,bends=require(script.Parent:WaitForChild("Relief"))(map,terrain,N,points)
 local summitY,summitNorth=Dome.sample(Dome.camps[8])
-workspace:SetAttribute("DomeCrown",points[N]+V(-Dome.camps[8],summitY,-summitNorth))
+local crownX,crownZ=Dome.offset(Dome.camps[8],summitNorth)
+workspace:SetAttribute("DomeCrown",points[N]+V(crownX,summitY,crownZ))
+workspace:SetAttribute("TempleCourt",points[N])
 local function cedar(pos,scale)
     local f=C(pos)*rot(0,rand(0,6),rand(-.055,.055))
     local trunk=block("Deodar",V(24,1.35,1.35)*scale,f*C(0,11*scale,0)*rot(0,0,math.pi/2),rgb(79,57,43),M.Wood)
@@ -297,7 +299,7 @@ for k,item in ipairs({"Chai","Paratha","Water","Maggi","Hot soup","Biscuits"}) d
     local pos=points[stops[k]]+V(13,0,k==1 and 10 or 0)
     local counter
     if k<=2 then
-        counter=opening.stall(pos,item)
+        counter=opening.stall(pos,item,k==1)
     else
         counter=block(item,V(4,3,12),C(pos+V(0,1.5,0)),wood,M.WoodPlanks)
         for _,z in ipairs({-5,5}) do
@@ -314,6 +316,13 @@ for k,item in ipairs({"Chai","Paratha","Water","Maggi","Hot soup","Biscuits"}) d
     shops[prompt]=counter
 end
 shops[opening.teaPrompt]=opening.teaCounter
+local gola=opening.stall(points[0]+V(13,0,-17),"Gola",true)
+local golaPrompt=Instance.new("ProximityPrompt",gola)
+golaPrompt.ObjectText="Gaurikund • Ice gola"
+golaPrompt.ActionText="Free gola"
+golaPrompt.RequiresLineOfSight=false
+golaPrompt.MaxActivationDistance=7
+shops[golaPrompt]=gola
 local finish=Summit.build(map,points[N])
 -- Timber desk and a pinned letter at the two story interactions.
 block("Stamp desk",V(3.4,2.96,1.8),C(points[24]+V(-7,1.5,-3)),wood,M.WoodPlanks)
@@ -331,19 +340,19 @@ spawnPad.Duration=0
 local again=Instance.new("ProximityPrompt",finish)
 again.ActionText="Trek again"
 again.HoldDuration=1
-if workspace:GetAttribute("YatraManualTerrain")~=true and workspace:GetAttribute("YatraBaked")~="Mandakini-2" then
+if workspace:GetAttribute("YatraManualTerrain")~=true and workspace:GetAttribute("YatraBaked")~="Cota-1" then
     task.spawn(function()
         local ok,reason=pcall(valley)
         if not ok then
             status.failed=true
-            warn("[Yatra Mandakini-2] Terrain generation failed",reason)
+            warn("[Yatra Cota-1] Terrain generation failed",reason)
         end
     end)
 else
     status.built=6000
     status.summitReady=true
     for i=1,8 do status.landings[i]=true end
-    print("[Yatra Mandakini-2] Prebuilt terrain. Voxel generation skipped.")
+    print("[Yatra Cota-1] Prebuilt terrain. Voxel generation skipped.")
 end
 task.defer(opening.scenery,surface)
 local kit=Instance.new("RemoteEvent")
@@ -369,7 +378,9 @@ local function reset(p,char)
         local spawn=points[stops[s.k]]
         if s.k==1 and (not s.registered or s.preview) then spawn=spawn+V(0,0,124) end
         if s.lake>0 then
-            spawn=points[N]+V(Dome.spawn(s))
+            local a,b,c=Dome.spawn(s)
+            local dx,dz=Dome.offset(-a,-c)
+            spawn=points[N]+V(dx,b,dz)
             s.nextMark,s.passed=nil,nil
             Dome.refill(s)
         elseif s.branch>0 then
@@ -677,6 +688,11 @@ local function act(p,key,anchor,radius,choice)
                 Dome.clear(s)
                 reset(p,char)
             elseif event then
+                if event=="PhotoDome" then
+                    local pos=root.Position
+                    root.CFrame=CFrame.lookAt(pos,V(points[N].X,pos.Y,points[N].Z))
+                    p:SetAttribute("SummitView",os.clock())
+                end
                 kit:FireClient(p,"Postcard",event)
             end
             if dirty or key=="Charge" or key=="LakeFire" then commit(p,s) end
@@ -1126,15 +1142,17 @@ while true do
                 index=24
             end
             local relative=root.Position-points[N]
+            local d,n=Dome.project(relative.X,relative.Z)
             local old=s.branch
             local oldLake,oldStage=s.lake,s.lakeStage
             local lakeY,lost,lakePct
             if s.rope then
                 lakeY=relative.Y-3.3
-                lakePct=math.floor(math.clamp((-relative.X-78)/4902,0,1)*100)
+                lakePct=math.floor(math.clamp((d-78)/4902,0,1)*100)
             else
-                lakeY,lost,lakePct=Dome.update(s,-relative.X,relative.Y,-relative.Z,clock)
+                lakeY,lost,lakePct=Dome.update(s,d,relative.Y,n,clock)
             end
+            if s.lake>0 then relative=V(-d,relative.Y,-n) end
             if oldLake~=s.lake or oldStage~=s.lakeStage then
                 if oldLake~=s.lake or ((oldStage or 0)>=4)~=((s.lakeStage or 0)>=4) then
                     if s.lake>0 then s.gear=true end
@@ -1207,7 +1225,7 @@ while true do
             if s.lake>0 then
                 if s.rope then pace=0
                 else
-                    pace=Trek.tick(s,dt,moving,root.AssemblyLinearVelocity.X< -1,rain,false,hum.Sit)
+                    pace=Trek.tick(s,dt,moving,root.AssemblyLinearVelocity.Z< -1,rain,false,hum.Sit)
                     pace=math.min(pace,s.run and 14 or 8.5)
                 end
             elseif s.branch>0 then
@@ -1246,7 +1264,7 @@ while true do
                     pace=math.min(pace,6)
                     if hum.FloorMaterial~=M.Air then
                         if brake then root.AssemblyLinearVelocity=velocity*V(.35,1,.35)
-                        elseif not s.tether then root.AssemblyLinearVelocity=velocity+V(18*dt,0,0) end
+                        elseif not s.tether then root.AssemblyLinearVelocity=velocity+V(0,0,18*dt) end
                     end
                 end
                 if not wind then s.windReady=nil end
@@ -1258,7 +1276,7 @@ while true do
                     elseif wind=="warn" then caution="Crosswind in "..amount.."s • Clip at a gold anchor"
                     else
                         caution="Gust • Move against the wind"
-                        root.AssemblyLinearVelocity=V(velocity.X,velocity.Y,math.clamp(velocity.Z+amount*dt*76,-16,16))
+                        root.AssemblyLinearVelocity=V(math.clamp(velocity.X-amount*dt*76,-16,16),velocity.Y,velocity.Z)
                     end
                 end
                 local tip,cap=Dome.warning(d,side)

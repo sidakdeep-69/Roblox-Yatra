@@ -91,15 +91,6 @@ local function surface(x,z)
         h=h+smooth((-u-3.8)/2.7)*smooth((345-math.abs(x))/65)
             *smooth((46-x)/89)*smooth((u+8.87)/1.7)*smooth((204-ridge)/176)*(48+18*math.noise(x/81,z/68,4))
     end
-    -- Raised lateral moraines frame the temple approach, with an open
-    -- central view to the distant range. Stop short of the eastern shrine.
-    if n>211 and n<640 and x>-370 and x<370 then
-        local offset=x-39*math.sin(n/106)
-        local shoulder=math.abs(offset)-92
-        local extent=smooth((n-211)/160)*smooth((640-n)/122)*smooth((370-math.abs(x))/95)
-        local rill=math.abs(math.noise((x+n*.38)/59,n/114,6))
-        h=h+extent*smooth(shoulder/156)*(101+37*math.noise(x/83,n/134,8)-46*rill)
-    end
     if u>=-5 and u<=146 and math.abs(x)<230 then
         local i=math.clamp(math.floor(u),0,N-1)
         local a=points[i]:Lerp(points[i+1],math.clamp(u-i,0,1))
@@ -129,11 +120,11 @@ local function surface(x,z)
         h=base.Y+Routes.carve(-d,-n,h-base.Y)
         if t>.66 then m=M.Ground end
     end
-    if d>=55 and -z>=4480 and (d>282 or n> -42) then
-        -- Keep the western moraine continuous across the expedition mask.
-        if n>211 and n<640 and x>-370 then measured=h-base.Y end
+    -- Keep the court and eastern shrine intact at the bend.
+    d,n=n+41,115-d
+    if d>=55 and (d>286 or x< -62) then
         local y,lake=Dome.surface(d,n,h-base.Y,measured)
-        local mask=math.max(smooth((n+42)/40),smooth((d-282)/56))
+        local mask=math.max(smooth((-62-x)/21),smooth((d-286)/55))
         h=h+(base.Y+y-h)*mask
         if lake then water=base.Y+lake end
         local _,axis=Dome.sample(d)
@@ -160,23 +151,25 @@ local function tile(x0,z0)
             lo,hi=math.min(lo,h),math.max(hi,w or h)
         end
     end
+    local edge=lo
     do
         local function height(i,k)
             if heights[i] and heights[i][k] then return heights[i][k] end
             local h=surface(x0+i*4-2,z0+k*4-2)
+            edge=math.min(edge,h)
             return h
         end
         for i=1,16 do
-            local d=points[N].X-(x0+i*4-2)
-            local y,axis=Dome.sample(d)
+            local n=x0+i*4-2-points[N].X+115
             for k=1,16 do
-                local n=points[N].Z-(z0+k*4-2)
+                local d=points[N].Z-(z0+k*4-2)+41
                 local east=(height(i+1,k)-height(i-1,k))*.125
                 local north=(height(i,k-1)-height(i,k+1))*.125
                 local h=heights[i][k]
                 local m=skin[i][k]
                 local slope=math.sqrt(east*east+north*north)
-                if d>460 and z0<=-4480 then
+                if d>460 then
+                    local _,axis=Dome.sample(d)
                     m=Dome.cover(d,n,axis,h-base.Y,east,north,m,water[i][k])
                 elseif m==M.Grass and not water[i][k] then
                     local snow=990+math.clamp(220*slope+109*east-68*north,-90,490)
@@ -190,10 +183,13 @@ local function tile(x0,z0)
             end
         end
     end
-    -- Adjacent solids must overlap vertically even across the two deep
+    -- Adjacent solids must overlap vertically even across the deep
     -- ladder lips. The rest of the watershed uses a shallow shell.
-    local below=(x0>=-1600 and x0<=-1472 and z0<=-5504 and z0>=-5888) and 112 or 36
-    lo=math.floor(lo/4)*4-below
+    local below=(x0>=-1344 and x0<=-960 and z0<=-6592 and z0>=-6784) and 112 or 36
+    -- At a fault, a neighboring tile can be much lower. Extend only the
+    -- affected shell to overlap that neighbor, including both ladder rims.
+    below=math.max(below,lo-edge+8)
+    lo=math.floor((lo-below)/4)*4
     hi=math.ceil(hi/4)*4+4
     local mat,occ=materials,occupancy
     for i=1,16 do
@@ -249,12 +245,13 @@ local function valley()
     for stage=8,1,-1 do
         local d=Dome.camps[stage]
         local _,n=Dome.sample(d)
-        local x,z=math.floor((base.X-d)/64),math.floor((base.Z-n)/64)
+        local dx,dz=Dome.offset(d,n)
+        local x,z=math.floor((base.X+dx)/64),math.floor((base.Z+dz)/64)
         for i=x-2,x+2 do for j=z-2,z+2 do write(i,j) end end
         status.landings[stage]=true
         if stage==8 then
             status.summitReady=true
-            print("[Yatra Mandakini-2] Summit landing ready (s)",os.clock()-startTime)
+            print("[Yatra Cota-1] Summit landing ready (s)",os.clock()-startTime)
         end
     end
     -- Touch every technically reachable tile before spending time on flanks.
@@ -268,27 +265,23 @@ local function valley()
     for col=0,5 do for row=-85,-80 do write(col,row) end end
     for d=0,5056,32 do
         local _,n=Dome.sample(d)
-        local x,z=math.floor((base.X-d)/64),math.floor((base.Z-n)/64)
+        local dx,dz=Dome.offset(d,n)
+        local x,z=math.floor((base.X+dx)/64),math.floor((base.Z+dz)/64)
         for col=x-1,x+1 do
             for row=z-1,z+1 do write(col,row) end
         end
     end
     status.built=5056
-    print("[Yatra Mandakini-2] Route tiles ready (s)",os.clock()-startTime)
-    for ring=0,5 do
-        for z=4,-91,-1 do
-            write(-1-ring,z)
-            write(ring,z)
+    print("[Yatra Cota-1] Route tiles ready (s)",os.clock()-startTime)
+    -- The exterior asset uses the exact complement of these three bands.
+    for _,r in ipairs({{-6,5,-81,4},{-32,7,-140,-82},{-32,19,-170,-141}}) do
+        for z=r[4],r[3],-1 do
+            for x=r[1],r[2] do write(x,z) end
         end
     end
-    for x=-7,-88,-1 do
-        local first=x>=-52 and -76 or -79
-        local last=x>=-52 and -99 or -113
-        for z=first,last,-1 do write(x,z) end
-        status.built=math.max(status.built,-64*x-16)
-    end
+    status.built=5600
     materials,occupancy={},{}
-    print("[Yatra Mandakini-2] Kedar Dome ready",count,"seconds",os.clock()-startTime)
+    print("[Yatra Cota-1] Kedar Dome ready",count,"seconds",os.clock()-startTime)
 end
 return opening,surface,valley,status,rises,bends
 end
