@@ -232,3 +232,17 @@ local function load(stage,running)
 end
 assert(load(5,true)<load(2,true) and load(5,false)>80)
 print("C5.5 slope, protected trail, ice, lake, pack and walking checks passed")
+
+-- Snow all the way across the old unpainted shoulder, even at the crown.
+Enum={Material={Grass="Grass",Snow="Snow",Ice="Ice",Slate="Slate",Rock="Rock"}}
+for d=4200,5020,4 do
+    local y,n=D.sample(d)
+    for offset=-16,16 do
+        local cover=D.cover(d,n+offset,n,y,0,0,"Grass",nil)
+        assert(cover=="Snow","green streak "..d.."/"..offset)
+        if math.abs(offset)<11 then
+            assert(D.cover(d,n+offset,n,y,0,0,"Ice",nil)=="Ice")
+        end
+    end
+end
+print("Glacier shoulders and painted ice passed")

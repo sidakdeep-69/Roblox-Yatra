@@ -14,13 +14,18 @@ for x=-384,384 do
     assert(math.abs(D.survey(x,4479.99)-D.survey(x,4480))<.15)
 end
 for u=-15,186 do assert(river[u][2]>river[u-1][2]) end
+-- Sample the same bent channel used in the terrain and grove export.
+math.noise=function(x,z,w)return math.sin(x+z+w)*.55 end
+local source=assert(io.open("src/server/Relief.luau"))
+local fn=source:read("*a"):match("(local function smooth.-)\n%-%- Surveyed benches")
+source:close()
+local channel=assert(load("local hydro=...\n"..fn.."\nreturn river"))(river)
 local trees=0
 for k,band in pairs(grove) do
     for _,v in ipairs(band) do
         local x,y,n=v[1],v[2],v[3]
         assert(y<620 and math.abs(x)<380 and math.abs(x)>95)
-        local i=math.floor(n/36)
-        local cx=river[i][1]+(river[i+1][1]-river[i][1])*(n/36-i)
+        local cx=channel(n/36)
         assert(math.abs(x-cx)>26,"cedar in channel "..x.." "..n.." "..cx)
         trees=trees+1
     end
@@ -49,8 +54,8 @@ for d=43,354 do
     clearance=math.min(clearance,800+y-horizon(d-8,5184-z))
 end
 for i=0,142 do
-    local p=river[i]
-    clearance=math.min(clearance,p[2]-horizon(p[1],36*i))
+    local x,y=channel(i)
+    clearance=math.min(clearance,y-horizon(x,36*i))
 end
 assert(clearance>8,"backdrop covers route "..clearance)
 print("Field seam, runoff,",trees,"forest anchors and preview clearance passed",clearance)

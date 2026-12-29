@@ -243,46 +243,81 @@ local function preview(mesh,col,row)
     return mid
 end
 
-local function buildRanges(mobile)
-    local storage=game:GetService("ReplicatedStorage")
+local function imported(storage)
     local pack=storage:FindFirstChild("MandakiniRanges")
-    local service=game:GetService("AssetService")
-    -- Choose one resolution for the entire region. Never mix LOD edges.
+    if not pack then return end
     local baked={}
     for i=1,25 do
-        local asset=pack and pack:FindFirstChild(string.format("Garhwal%02d",i),true)
-        if not asset or not asset:IsA("MeshPart") then baked=nil break end
+        local asset=pack:FindFirstChild(string.format("Garhwal%02d",i),true)
+        if not asset or not asset:IsA("MeshPart") then return end
         baked[i]=asset
     end
-    for _,i in ipairs({4,9,14,18,17,16,21,22,23,19,24,20,25,15,10,5,3,8,13,12,7,2,1,6,11}) do
-        local col,row=(i-1)%5,math.floor((i-1)/5)
-        local y=sizes[i][1]
-        local p
-        if baked then
-            p=baked[i]:Clone()
-            p.Size=V(2048,sizes[i][2],2048)
-        else
-            local mesh
-            local ok,part=pcall(function()
-                mesh=service:CreateEditableMesh()
-                if not mesh then return end
-                y=preview(mesh,col,row)
-                return service:CreateMeshPartAsync(Content.fromObject(mesh),
-                    {CollisionFidelity=Enum.CollisionFidelity.Box})
-            end)
-            if not ok or not part then
-                if mesh then mesh:Destroy() end
-                warn("[Yatra] Horizon budget or permissions unavailable. Import MandakiniRanges for the full skyline.")
-                break
-            end
-            p=part
-        end
+    return baked
+end
+local function buildRanges(mobile,player)
+    local storage=game:GetService("ReplicatedStorage")
+    local service=game:GetService("AssetService")
+    local baked=imported(storage)
+    -- Replication can deliver the model and its children in separate batches.
+    -- Keep this wait off the gameplay and cloud threads.
+    for attempt=1,20 do
+        if baked then break end
+        task.wait(.1)
+        baked=imported(storage)
+    end
+    local parts,meshes={},{}
+    local function clearPreview()
+        for _,part in ipairs(parts) do part:Destroy() end
+        for _,mesh in ipairs(meshes) do mesh:Destroy() end
+    end
+    local function install(i,p,y)
         scenery(p)
         p.Name=string.format("Garhwal%02d",i)
         p.Color=rgb(255,255,255)
-        p.CFrame=C(-6144+col*2048,y,-row*2048)
+        p.CFrame=C(-6144+(i-1)%5*2048,y,-math.floor((i-1)/5)*2048)
         p.Parent=workspace
-        if not baked then task.wait(mobile and .08 or .02) end
+    end
+    local function usePack(assets)
+        clearPreview()
+        for i,asset in ipairs(assets) do
+            local p=asset:Clone()
+            p.Size=V(2048,sizes[i][2],2048)
+            install(i,p,sizes[i][1])
+        end
+        player:SetAttribute("HorizonLimited",false)
+        print("[Yatra Mandakini-2] Imported skyline ready • 25 tiles")
+    end
+    if baked then usePack(baked) return end
+    local failed=false
+    for _,i in ipairs({4,9,14,18,17,16,21,22,23,19,24,20,25,15,10,5,3,8,13,12,7,2,1,6,11}) do
+        local col,row=(i-1)%5,math.floor((i-1)/5)
+        local y=sizes[i][1]
+        local mesh
+        local ok,part=pcall(function()
+            mesh=service:CreateEditableMesh()
+            if not mesh then return end
+            y=preview(mesh,col,row)
+            return service:CreateMeshPartAsync(Content.fromObject(mesh),
+                {CollisionFidelity=Enum.CollisionFidelity.Box})
+        end)
+        if not ok or not part then
+            if mesh then mesh:Destroy() end
+            failed=true
+            warn("[Yatra] Limited skyline • check ReplicatedStorage.MandakiniRanges and mesh permissions")
+            break
+        end
+        parts[#parts+1]=part
+        meshes[#meshes+1]=mesh
+        install(i,part,y)
+        task.wait(mobile and .08 or .02)
+    end
+    player:SetAttribute("HorizonLimited",failed)
+    -- One bounded recovery window for slow connections. Never keep allocating
+    -- editable geometry on a client that has already refused a request.
+    for attempt=1,30 do
+        baked=imported(storage)
+        if baked then usePack(baked) return end
+        task.wait(1)
     end
 end
 return function(player)
@@ -290,15 +325,16 @@ return function(player)
     local mobile=game:GetService("UserInputService").TouchEnabled
     local model,origin
     local layers={}
-    task.spawn(function() buildRanges(mobile) end)
+    task.spawn(function() buildRanges(mobile,player) end)
     local function build()
         model=Instance.new("Model")
         model.Name="Kedar inversion"
         local total=({22,36,52})[player:GetAttribute("YatraDetail")] or (mobile and 22 or 36)
         for i=1,total do
             local angle=2.39996*i
-            local r=170+1190*math.sqrt((i-.5)/total)
-            local pos=origin+V(r*math.cos(angle),-225+31*math.sin(5*i)-.052*r,r*math.sin(angle))
+            -- Two uneven banks of mist leave the upper ridge clear for photos.
+            local r=320+1380*math.sqrt((i-.5)/total)
+            local pos=origin+V(r*math.cos(angle),-246+39*math.sin(5*i)-.073*r,r*math.sin(angle))
             local anchor=scenery(Instance.new("Part"))
             anchor.Transparency=1
             anchor.Size=V(1,1,1)
@@ -313,7 +349,7 @@ return function(player)
             image.BackgroundTransparency=1
             image.Image="rbxasset://textures/particles/smoke_main.dds"
             image.ImageColor3=rgb(225,236,247)
-            image.ImageTransparency=.23
+            image.ImageTransparency=.26+.13*math.sin(i*1.6)
             if i%3==0 then table.insert(layers,{anchor,pos,angle}) end
         end
 

@@ -76,17 +76,23 @@ Instance.new=function(k)
  if k=="Model" then model=x end
  return x
 end
-for _,mode in ipairs({"mobile","desktop","denied","imported"}) do
+player.SetAttribute=dummy.SetAttribute
+for _,mode in ipairs({"mobile","desktop","denied","imported","late","recover"}) do
     local mobile=mode=="mobile"
     triangles,attempts=0,0
     local pack
-    if mode=="imported" then
+    local probes,clones=0,0
+    if mode=="imported" or mode=="late" or mode=="recover" then
         pack={FindFirstChild=function(_,name)
             assert(name:match("^Garhwal%d%d$"))
-            return {IsA=function(_,kind) return kind=="MeshPart" end,Clone=node}
+            return {IsA=function(_,kind) return kind=="MeshPart" end,Clone=function() clones=clones+1 return node() end}
         end}
     end
-    game.GetService=function()return {FindFirstChild=function() return pack end,RenderStepped={Connect=function(_,f) render=f end},Heartbeat=signal,TouchEnabled=mobile,CreateEditableMesh=mode=="denied" and function() attempts=attempts+1 return nil end or create,CreateMeshPartAsync=node} end
+    game.GetService=function()return {FindFirstChild=function()
+        probes=probes+1
+        if mode=="late" and probes<6 or mode=="recover" and probes<24 then return nil end
+        return pack
+    end,RenderStepped={Connect=function(_,f) render=f end},Heartbeat=signal,TouchEnabled=mobile,CreateEditableMesh=(mode=="denied" or mode=="recover") and function() attempts=attempts+1 return nil end or create,CreateMeshPartAsync=node} end
     model=nil
     parts,spans=0,0
     local f=dofile("src/client/CloudSea.luau")
@@ -95,7 +101,9 @@ for _,mode in ipairs({"mobile","desktop","denied","imported"}) do
     local baseline=parts
     tick(.2)
     assert(model and model.Parent==workspace and spans==0 and parts-baseline==1+3*(mobile and 22 or 36))
-    assert(attempts==(pack and 0 or mode=="denied" and 1 or 25) and baseline==0)
+    assert(attempts==((mode=="denied" or mode=="recover") and 1 or pack and 0 or 25) and baseline==0)
+    assert(player.HorizonLimited==(mode=="denied"))
+    assert(clones==(pack and 25 or 0))
     assert(triangles==(pack and 0 or mode=="denied" and 0 or 12800))
     local n=parts
     root.Position=crown-v(0,290,0)
