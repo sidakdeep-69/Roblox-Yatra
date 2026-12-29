@@ -385,6 +385,32 @@ local function hillside(tree,offset)
     -- Update only after crossing a 40-stud cell. Distance and a stable
     -- priority distribute the budget across the slope. Retained rows keep
     -- their slots, so no mass relocation when crossing a band boundary.
+    -- Trees on changing riverbanks may have a different base from the exported
+    -- grid. Cache streamed ground hits by source row, never by pool index.
+    local corrected={}
+    local filter=RaycastParams.new()
+    filter.FilterType=Enum.RaycastFilterType.Include
+    filter.FilterDescendantsInstances={workspace.Terrain}
+    local retry,probes=false,0
+    local function ground(row)
+        if corrected[row]~=nil then return corrected[row] end
+        local spine=storage:FindFirstChild("YatraSpine")
+        local river=spine and spine:GetAttribute("R"..math.max(0,math.floor(row[3]/36+.5)))
+        if river and row[3]>=0 and math.abs(row[1]-river.X)>92 then
+            corrected[row]=row
+            return row
+        end
+        probes=probes+1
+        if probes%16==0 then task.wait() end
+        local hit=workspace:Raycast(V(row[1],row[2]+58,-row[3]),V(0,-132,0),filter)
+        if not hit then
+            retry=true
+            return false
+        end
+        local valid=hit.Material~=Enum.Material.Water and hit.Normal.Y>.48
+        corrected[row]=valid and {row[1],hit.Position.Y-2.5,row[3],row[4],row[5]} or false
+        return corrected[row]
+    end
     local function selectTrees(x,z,level,cap)
         local band=math.floor(z/160)
         local candidates,scores={},{}
@@ -405,7 +431,10 @@ local function hillside(tree,offset)
             return a[1]<b[1]
         end)
         local selected={}
-        for i=1,math.min(cap,#candidates) do selected[i]=candidates[i] end
+        for i=1,math.min(cap,#candidates) do
+            local row=ground(candidates[i])
+            if row then selected[#selected+1]=row end
+        end
         return selected
     end
     local lastX,lastZ,detail,maple
@@ -417,7 +446,8 @@ local function hillside(tree,offset)
         local pack=storage:FindFirstChild("YatraBazaar")
         local source=pack and pack:FindFirstChild("Shop12",true)
         if source and not source:IsA("MeshPart") then source=nil end
-        if lastX~=x or lastZ~=z or level~=detail or maple~=source then
+        if lastX~=x or lastZ~=z or level~=detail or maple~=source or retry then
+            retry,probes=false,0
             if maple~=source then
                 for _,p in ipairs(maples) do p:Destroy() end
                 maples={}
