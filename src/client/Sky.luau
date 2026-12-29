@@ -35,12 +35,11 @@ return function(player)
         atmosphere=atmosphere or lighting:FindFirstChildOfClass("Atmosphere")
         local mist=atmosphere
         local dense=sky=="Fog" or sky=="Blizzard"
-        local limited=player:GetAttribute("HorizonLimited")==true
-        if dense or limited then
+        if dense then
             if mist then mist.Parent=nil end
             lighting.FogColor=night and rgb(62,76,102) or rgb(199,213,221)
             lighting.FogStart=18
-            lighting.FogEnd=dense and (sky=="Fog" and 134 or 91) or (high and 475 or 325)
+            lighting.FogEnd=sky=="Fog" and 134 or 91
         else
             lighting.FogEnd=100000
             if mist then mist.Parent=lighting end
@@ -68,7 +67,6 @@ return function(player)
             p.Parent=active and i<=limit and workspace or nil
         end
     end
-    player:GetAttributeChangedSignal("HorizonLimited"):Connect(refresh)
     player:GetAttributeChangedSignal("Weather"):Connect(refresh)
     player:GetAttributeChangedSignal("Night"):Connect(refresh)
     player:GetAttributeChangedSignal("YatraDetail"):Connect(refresh)
