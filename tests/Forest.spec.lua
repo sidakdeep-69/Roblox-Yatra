@@ -26,15 +26,27 @@ local function run(hasMesh)
     function player:GetAttribute()return level end
     local state={FindFirstChild=function()end,LocalPlayer=player}
     local service={GetService=function()return state end}
+    local casts,heights,water=0,{},nil
+    local terrain={Terrain={}}
+    function terrain:Raycast(at,dir,filter)
+        casts=casts+1
+        assert(filter.FilterDescendantsInstances[1]==self.Terrain)
+        if casts==1 then return nil end
+        local key=at.X*65536+at.Z
+        if casts==2 then water=key end
+        heights[key]=at.Y-51-2.5
+        return {Material=casts==2 and "Water" or "Grass",Normal=vector(0,1,0),Position=vector(at.X,at.Y-51,at.Z)}
+    end
     local env=setmetatable({
         script={Parent={WaitForChild=function()end}},require=function()return grove end,
-        game=service,workspace={},V=vector,C=vector,CFrame={Angles=function()return vector(0,0,0)end},
-        Color3={fromRGB=vector},Instance={new=make},Enum={Material={Wood="Wood",Grass="Grass"}},
+        game=service,workspace=terrain,RaycastParams={new=function()return {}end},V=vector,C=vector,CFrame={Angles=function()return vector(0,0,0)end},
+        Color3={fromRGB=vector},Instance={new=make},Enum={RaycastFilterType={Include=true},Material={Wood="Wood",Grass="Grass",Water="Water"}},
         task={wait=function(t)if t then coroutine.yield() end end}
     },{__index=_G})
     local hillside=assert(load(code.."\nreturn hillside","hillside","t",env))()
     local tree=hasMesh and {Clone=make,Size=vector(0,0,0)}
-    local co=coroutine.create(function()hillside(tree,vector(0,0,0))end)
+    local offset=setmetatable({},{__mul=function()return vector(0,0,0)end})
+    local co=coroutine.create(function()hillside(tree,offset)end)
     local previous={}
     local function move(z,l)
         root.Position=vector(0,80,-z)
@@ -45,6 +57,8 @@ local function run(hasMesh)
         for _,p in ipairs(made) do
             if p.Parent and (hasMesh or p.Material==env.Enum.Material.Wood) then
                 local key=p.CFrame.X*65536+p.CFrame.Z
+                assert(key~=water,"tree planted in water")
+                if hasMesh then assert(p.CFrame.Y==heights[key],"tree height correction") end
                 assert(not current[key],"duplicate tree")
                 if previous[key] then
                     assert(previous[key]==p,"retained tree moved slot")
@@ -61,6 +75,9 @@ local function run(hasMesh)
         return kept
     end
     move(550,2)
+    local before=casts
+    move(550,2)
+    assert(casts==before+1,"only the missing terrain should retry")
     local kept=move(590,2)
     assert(kept>(hasMesh and 220 or 110))
     move(620,3)
