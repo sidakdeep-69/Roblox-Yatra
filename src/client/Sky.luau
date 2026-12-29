@@ -1,6 +1,6 @@
 -- Local rendering only. Climate, movement and health decisions stay on the server.
 local palette={
-    Clear={.23,1.2,2.5},Fog={.53,5.3,1.7},Rain={.34,2.2,1.7},
+    Clear={.12,.25,2.5},Fog={.53,5.3,1.7},Rain={.34,2.2,1.7},
     Thunderstorm={.39,2.9,1.25},Snow={.32,2.8,2.1},Blizzard={.48,4.4,1.55}
 }
 return function(player)

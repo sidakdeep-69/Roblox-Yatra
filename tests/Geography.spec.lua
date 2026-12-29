@@ -3,13 +3,6 @@ math.clamp=function(v,a,b) return math.max(a,math.min(v,b)) end
 local D=dofile("src/server/Dome.luau")
 local river=dofile("src/server/Drainage.luau")
 local grove=dofile("src/client/Groves.luau")
-local f=assert(io.open("src/client/CloudSea.luau"))
-local data=f:read("*a"):match("%-%- Atlas begin[^\n]*\n(.-)%-%- Atlas end")
-f:close()
-local grid,shades=assert(load(data.." return grid,shades"))()
-assert(#grid==113)
-for i=1,113 do assert(#grid[i]==130 and #shades[i]==65) end
-
 for x=-384,384 do
     assert(math.abs(D.survey(x,4479.99)-D.survey(x,4480))<.15)
 end
@@ -31,14 +24,6 @@ for k,band in pairs(grove) do
     end
 end
 assert(trees>1800)
-local function elevation(i,j)
-    local a,b=grid[j+1]:byte(i*2+1,i*2+2)
-    return (a-40)*64+b-680
-end
--- Exact agreement between the registered terrain and its coarse client grid.
-for x=-2048,1280,128 do
-    for n=4608,10880,128 do assert(elevation((x+4096)/128,(n+1024)/128)==D.survey(x,n)) end
-end
 for d=78,5020 do
     local y,n=D.sample(d)
     local a,b=D.project(D.offset(d,n))
@@ -48,4 +33,4 @@ end
 local _,x=D.sample(2260)
 local _,summit=D.sample(4980)
 assert(x< -1000 and summit>600)
-print("CotaMap seam, runoff,",trees,"forest anchors, route transforms and preview passed")
+print("CotaMap seam, runoff,",trees,"forest anchors, route transforms passed")

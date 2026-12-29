@@ -1,5 +1,5 @@
-if workspace:GetAttribute("YatraManualTerrain") or (workspace:GetAttribute("YatraBaked") and workspace:GetAttribute("YatraBaked")~="Cota-1") then
-    warn("[Yatra Cota-1] Older terrain bake detected. Use the unbaked backup for Cota-1.")
+if workspace:GetAttribute("YatraManualTerrain") or (workspace:GetAttribute("YatraBaked") and workspace:GetAttribute("YatraBaked")~="Cota-2") then
+    warn("[Yatra Cota-2] Older terrain bake detected. Use the unbaked backup for Cota-2.")
     return
 end
 -- Yatra | short fictional test route. Generated once per server.
@@ -42,8 +42,8 @@ light.ClockTime=7.4
 light.Brightness=2.3
 light.OutdoorAmbient=rgb(133,151,164)
 local mist=light:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
-mist.Density=.245
-mist.Haze=1.3
+mist.Density=.12
+mist.Haze=.25
 mist.Color=rgb(204,221,232)
 mist.Decay=rgb(114,136,164)
 mist.Parent=light
@@ -340,19 +340,19 @@ spawnPad.Duration=0
 local again=Instance.new("ProximityPrompt",finish)
 again.ActionText="Trek again"
 again.HoldDuration=1
-if workspace:GetAttribute("YatraManualTerrain")~=true and workspace:GetAttribute("YatraBaked")~="Cota-1" then
+if workspace:GetAttribute("YatraManualTerrain")~=true and workspace:GetAttribute("YatraBaked")~="Cota-2" then
     task.spawn(function()
         local ok,reason=pcall(valley)
         if not ok then
             status.failed=true
-            warn("[Yatra Cota-1] Terrain generation failed",reason)
+            warn("[Yatra Cota-2] Terrain generation failed",reason)
         end
     end)
 else
     status.built=6000
     status.summitReady=true
     for i=1,8 do status.landings[i]=true end
-    print("[Yatra Cota-1] Prebuilt terrain. Voxel generation skipped.")
+    print("[Yatra Cota-2] Prebuilt terrain. Voxel generation skipped.")
 end
 task.defer(opening.scenery,surface)
 local kit=Instance.new("RemoteEvent")
