@@ -28,6 +28,7 @@ return function(parent,player,widget,button,label)
         txt.TextXAlignment=Enum.TextXAlignment.Left
         return txt
     end
+    widget(page,"Frame","Field notes",6,4,384,38,rgb(255,200,62))
     local heading=caption(15,6,243,36)
     button(page,325,6,61,38,"Close",function() page.Visible=false end)
     -- Players choose their own framing. Capture is opt-in and independent

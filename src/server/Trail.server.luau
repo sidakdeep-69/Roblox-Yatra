@@ -620,6 +620,15 @@ local function act(p,key,anchor,radius,choice)
         kit:FireClient(p,"CommerceNotice",commerce.promptSupport(p,choice,nearby))
         return
     end
+    if key=="Pole" then
+        if not s.gear or s.lake~=0 then notice(p,"Use your trek kit on the valley trail.") return end
+        if choice~=0 and choice~=8 and choice~=10 then return end
+        if choice~=0 and not commerce.owns(p,s,choice) then notice(p,"Unlock this style at the kit desk.") return end
+        s.lookChoice,s.look,s.danda=choice,choice,true
+        outfit(char,s)
+        commit(p,s)
+        return
+    end
     if key=="ChooseSuit" or key=="BuyPass" or key=="UnlockCoins" then
         local desk=s.desk
         if not desk or not desk.anchor.Parent or now>desk.expires or (not desk.home and s.lake~=1)
@@ -735,7 +744,7 @@ local function act(p,key,anchor,radius,choice)
     elseif key=="Daily" then
         if Progress.daily(s,os.time()) then
             commit(p,s)
-            notice(p,"Daily gift • +50 coins")
+            notice(p,"Daily gift • +"..Progress.gifts[s.giftIndex].." coins")
         else notice(p,"Today’s gift is already in your wallet.") end
         return
     elseif key=="Darshan" then
@@ -812,7 +821,7 @@ local function act(p,key,anchor,radius,choice)
     if message then commit(p,s) notice(p,message) end
     if key=="Layer" or key=="Gear" or key=="Danda" or key=="Torch" then outfit(char,s) end
 end
-local actions={UnlockCoins=true,BuySupport=true,BuyPass=true,ChooseSuit=true,ReturnToGate=true,Daily=true,Medicine=true,Layer=true,Buy=true,Eat=true,Drink=true,Danda=true,Torch=true}
+local actions={Pole=true,UnlockCoins=true,BuySupport=true,BuyPass=true,ChooseSuit=true,ReturnToGate=true,Daily=true,Medicine=true,Layer=true,Buy=true,Eat=true,Drink=true,Danda=true,Torch=true}
 kit.OnServerEvent:Connect(function(p,key,choice)
     local current=states[p]
     if current and current.fall then recover(p,current,key) return end
@@ -1220,7 +1229,9 @@ while true do
                     s.k=s.k+1
                     commit(p,s)
                     if s.registered then
-                        notice(p,s.k==7 and "Kedarnath • Enter for your final stamp" or (names[s.k].." • Passport stamped"))
+                        local reward=Progress.quest(s,os.time())
+                        if reward>0 then commit(p,s) end
+                        notice(p,reward>0 and ("Checkpoint challenge • +"..reward.." coins") or s.k==7 and "Kedarnath • Enter for your final stamp" or (names[s.k].." • Passport stamped"))
                     end
                 elseif s.registered and not s.preview and nextIndex and s.k>=2 and u>nextIndex+1 then
                     reset(p,char)
@@ -1254,6 +1265,7 @@ while true do
                 end
             end
             p:SetAttribute("RidgeStorm",ridge)
+            p:SetAttribute("GustDirection",ridge=="gust" and -beat or 0)
             local night=Climate.night(s,index)
             local rain=sky=="Rain" or sky=="Thunderstorm"
             p:SetAttribute("Weather",sky)
@@ -1319,7 +1331,7 @@ while true do
                     elseif wind=="warn" then caution="Crosswind in "..amount.."s • Clip at a gold anchor"
                     else
                         caution="Gust • Move against the wind"
-                        local power=ridge and 140 or 76
+                        local power=ridge and 190 or 76
                         root.AssemblyLinearVelocity=V(math.clamp(velocity.X-amount*dt*power,-22,22),velocity.Y,velocity.Z)
                     end
                 end
@@ -1402,7 +1414,11 @@ while true do
             elseif index>=140 then hint="Kedarnath ahead • Follow the lamps" end
             p:SetAttribute("Darshan",s.darshan==true)
             p:SetAttribute("StampCount",Progress.current(s))
-            p:SetAttribute("DailyReady",s.day<math.floor(os.time()/86400))
+            local today=math.floor(os.time()/86400)
+            p:SetAttribute("GiftIndex",s.giftIndex or 0)
+            p:SetAttribute("QuestDone",s.questDay==today)
+            p:SetAttribute("WeekCount",s.weekStart==math.floor((today+3)/7) and s.weekCount or 0)
+            p:SetAttribute("DailyReady",s.day<today)
             for _,key in ipairs({"album","trips","branch","stone","ridge","everRepaired","everDelivered"}) do
                 p:SetAttribute(key,s[key])
             end

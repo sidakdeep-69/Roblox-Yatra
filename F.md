@@ -19,3 +19,11 @@ Generic effects are used until the reel loads. The mule call requires the reel o
 - Test both walls with the free expedition kit. Use G, gamepad Y or the axe prompt, then repeatedly tap Plant or Left Shift. Pause to regain stamina. Repeat with the E rope prompt. Rappel on descent.
 - Enter the last tenth of the ridge. Expect a five-second snow warning, then recurring 15 seconds of lower wind, six seconds of warning and four seconds of strong gusts. Late entrants skip an incomplete warning cycle. Clip to gold before impact. Staying close matters because the tether releases beyond 13 studs. Check the protected crossing and summit, then return to the temple and check clear visibility.
 - Repeat with two clients and on mobile. Check audio permissions in the published experience, touch prompts, clipping, frame time and actual gust displacement under latency.
+
+## Passport and trail polish
+
+- B → Daily gifts opens a seven-claim cycle. Missed days preserve progress. Each UTC day, claim first and then advance through a registered checkpoint for 100 extra coins. Three such days in a Monday–Sunday UTC week grant another 250. Preview saves are isolated.
+- P opens twelve pages. Frame the camera first, turn to the desired page and tap Take photo. A snapshot replaces the illustration locally until you leave. J retains the separate gallery workflow. Saved stamps still come from progression.
+- B → Poles selects Cedar, Copper (Tools pass 8) or Royal (VIP pass 10). These share the outfit accent slot. Previous Tools owners keep access. Sales remain disabled until configured in CommerceConfig.
+- The existing YatraFoley ID stays unchanged. To enable passing calls, place three authorized Sound objects named Palki1, Palki2 and Palki3 in ReplicatedStorage/YatraAudio. Suggested spoken calls are Har Har Mahadev, Jai Bholenath and Bam Bam Bhole. No voice recordings are bundled.
+- In Studio compare free and clipped movement during a gust. Check the tether, camera roll, snow direction, pole grip and passing traffic on a phone. Test Disband with two clients.

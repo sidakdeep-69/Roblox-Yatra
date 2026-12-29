@@ -26,7 +26,7 @@ Use the intended published experience at https://create.roblox.com/dashboard/cre
 | passes[5] | Blue Alpine | 59 | 1180 |
 | passes[6] | White Glacier | 109 | 2180 |
 | passes[7] | Buransh pack | 49 | 980 |
-| passes[8] | Tamba tool grips | 39 | 780 |
+| passes[8] | Tamba tool grips and Copper danda | 39 | Pass only (previous ownership retained) |
 | passes[9] | Glacier Mist shell | 79 | 1580 |
 | passes[10] | Summit Club VIP | 299 | — |
 | recoveryProduct | One last-footing credit | 16 | — |

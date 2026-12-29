@@ -168,9 +168,11 @@ do
     assert(#offers==10 and offers[10].price==299 and not offers[10].coins)
     for i=2,9 do
         local before=profile.coins
+        if i==8 then assert(not offers[i].coins and not select(2,off.unlock(profile,i)) and profile.coins==before) profile.ownsTools=1 else
         assert(select(2,off.unlock(profile,i)))
         assert(not select(2,off.unlock(profile,i)))
         assert(profile.coins==before-offers[i].coins and off.owns(pl,profile,i))
+        end
     end
     profile.lookChoice=7
     local encoded=P.encode(profile)
