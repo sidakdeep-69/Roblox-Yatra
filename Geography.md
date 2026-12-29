@@ -1,6 +1,12 @@
 # Mandakini-2 terrain release
 
-If you already installed all 25 Garhwal meshes under ReplicatedStorage.MandakiniRanges, keep them. Stop Play, save a backup and sync the new code into the unbaked place. F5 should print `[Yatra Mandakini-2] Imported skyline ready • 25 tiles`. This confirms cloning, not asset permissions or visual quality. A missing or late pack gets a short replication wait, a bounded preview attempt and a recovery window. If mesh allocation fails, local haze limits the view of exposed terrain edges.
+## Exterior skyline update
+
+The playable terrain and Mandakini-2 bake remain unchanged. Stop Play and sync Rojo. The old pack is optional. The client only reuses its 13 wholly exterior tiles and clips the remaining preview geometry around the route. If editable meshes are unavailable, the preview can have gaps and shorter visibility.
+
+For the full skyline import **assets/MandakiniRim.glb** once with Merge Meshes off. Leave the model named **MandakiniRim** directly under Workspace or ReplicatedStorage. Keep Rim01 through Rim44 separate. RangeImport moves a complete Workspace model to ReplicatedStorage at runtime. If both locations contain a complete pack, the stored copy takes priority. F5 should print `[Yatra] MandakiniRim ready 44`. Keep old assets in your backup. Remove unused legacy imports from the release copy to avoid replicating them.
+
+Test the temple, glacier, lake, high camp, both walls and summit by orbiting at first-person and maximum zoom. Check seams at the edges of the snow basin. Blender checks and headless tests do not certify Studio visuals or device performance.
 
 Mandakini-1 bakes must be regenerated from the unbaked backup. Do not remove the bake attribute on a place containing old voxels. The prior source version is 37734a2. Trail, station and save identifiers are unchanged.
 
@@ -23,8 +29,8 @@ bash serve.sh 34873
 ```
 
 4. Leave that terminal open. Connect the Studio Rojo plugin to 127.0.0.1 port 34873. Confirm ServerScriptService has Drainage, Garhwal and Relief and StarterPlayer → StarterPlayerScripts has Groves and CloudSea. Enable Workspace.StreamingEnabled in Properties. Save a fresh unbaked version.
-5. For the full skyline, use Studio's 3D importer on [MandakiniRanges.glb](assets/MandakiniRanges.glb). Import as one model with **Merge Meshes off**, standard axes and Studs. Keep the 25 MeshParts separate, with vertex colors and their original names Garhwal01 through Garhwal25. Move the entire model from Workspace to **ReplicatedStorage** and rename that model **MandakiniRanges**. Run [CheckRanges](tools/CheckRanges.luau) in the Edit command bar. The file is deliberately imported at 1/16 scale. CloudSea restores exact world transforms and sizes. Publish the meshes under the experience owner before testing a published version. Check asset permissions and visible colors there.
-6. Without the import, a lower-detail embedded grid is available if the client can allocate editable meshes. It stops on the first denied allocation. If that happens the horizon can be incomplete. It never changes gameplay collisions. Importing the pack skips all mountain EditableMesh calls. Figure and cedar renderers have separate memory requirements.
+5. Follow the exterior skyline import above. This avoids all runtime mountain mesh allocations.
+6. If the pack arrives late, the client switches from the clipped preview to the imported model during its recovery window.
 7. For fast startup, **Save As a second copy**, stay in Edit mode, then run the full [BakeTerrain](tools/BakeTerrain.luau) contents once in the command bar after syncing and reopening Studio. Wait for the Mandakini-2 bake complete message and save that copy. This writes real terrain into the place. Revert to the unbaked copy if interrupted. Rojo does not transfer these voxels. Without a bake, F5 builds the terrain each server session and stopping Play discards those voxels.
 8. Press F5. Look for Mandakini-2 and either the prebuilt acknowledgement or the summit landing, route and Kedar Dome ready messages. The Phase E gameplay ready message alone does not confirm terrain is ready. Studio temporary sessions do not prove saves work on live servers.
 
@@ -37,7 +43,7 @@ The former opening, path-relative highlands and summit calculators disagreed abo
 - References 1 and 2 informed the steep V-shaped lower catchment, eroded tributary waterfall, forest clearings and compact market shelf. Elevation, slope, water and the route exclusion zone select 2,511 hillside trees. The client pools up to 145, 330 or 530 distant crowns by detail setting. Local forest detail uses the existing cedar template when available.
 - References 3 and 4 guided the river crossing, switchbacks, widening outwash plain, broad temple floor, Bhim Shila and the east branch. The channel flows down toward spawn from the moraine below the court. The game retains the original bank crossing and village order.
 - References 5 and 6 guided the turn into the upper basin, climbing across the moraine, five fractured crossings, ladder, cirque lake, two fixed rope pitches, long sideways traverse, narrowing crest and 6,831 m stamp. The path is a game interpretation of the red line. It preserves the eight progression gates and both directions of travel.
-- Surface normals sampled across neighboring tiles control rock, slate, ice and snow. The relief grid uses a 16-stud pitch, sampled into four-stud terrain voxels. The fixed 10,240 by 10,240 stud distant field uses 32-stud spacing in the GLB or 128 in the preview. Both share the same world coordinates. Only the cloud layer moves. The GLB has 25 tiles of 8,192 triangles each. The fallback has 12,800 triangles in total.
+- Surface normals sampled across neighboring tiles control rock, slate, ice and snow. The relief grid uses a 16-stud pitch, sampled into four-stud terrain voxels. The fixed 10,240 by 10,240 stud distant field uses 32-stud spacing in the GLB or 128 in the preview. Both share the same world coordinates. Only the cloud layer moves. The source GLB has 25 tiles. The new perimeter has 44 bounded pieces with 176,672 triangles. A complete preview without either import has 11,636 triangles.
 - Offline studies were viewed before and after integration. The first camera started underground. The first crest was too sharp. The third inspection exposed a rectangular seam at the far-field boundary. The revised blend lowers distant faces only within the playable footprint. A later check caught a high far tile and river overlap at the southern edge. These were corrected and the final sheet was rendered again.
 
 The views use a software heightfield renderer with approximate shading, water masks, test noise and a sampled far field. They omit trees, buildings, NPCs, road parts, props, particles and UI. The full regional view includes survey outside the rendered game footprint. Small shore steps, smooth lower slopes and the narrow glacial traverse deserve particular Studio review. The sheet is not a screenshot of the game.
@@ -79,6 +85,8 @@ python -B tools/atlas.py ../west.tif ../east.tif
 texlua tools/sample.lua /tmp/surface.bin
 python -B tools/groves.py /tmp/surface.bin
 python -B tools/horizon.py ../west.tif ../east.tif assets/MandakiniRanges.glb
+python -B tools/perimeter.py /tmp/surface.bin
+blender -b --python-exit-code 1 -P tools/check_rim.py -- "$PWD/assets/MandakiniRim.glb"
 python -B tools/views.py ../west.tif ../east.tif /tmp/yatra-views /tmp/surface.bin
 cp /tmp/yatra-views/Overview.jpg assets/Overview.jpg
 blender -b --python-exit-code 1 -P tools/check_import.py -- assets/MandakiniRanges.glb
