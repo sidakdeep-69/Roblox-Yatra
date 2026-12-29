@@ -486,6 +486,8 @@ local function refresh()
     goal.Text=(get("Goal") or "Jungle Chatti").."   /   "..(get("Km") or 0).." of 17 km"
     if get("LakePercent") then goal.Text="Dome "..(get("down")==1 and "↓ " or "↑ ")..get("LakePercent").."%  •  O₂ "..(get("Oxygen") or 100).."%" end
     if get("RidgePercent") then goal.Text="Bhairavnath   /   "..get("RidgePercent").."%   •   Optional" end
+    local storm=get("RidgeStorm")
+    hint.TextColor3=storm=="warn" and rgb(255,199,78) or storm=="gust" and rgb(255,147,122) or rgb(245,241,221)
     hint.Text=get("Hint") or ""
     if not get("registered") and (get("Km") or 0)<.1 then
         hint.Text=({"Standard","Night","Hardcore"})[(get("mode") or 0)+1].." • Change mode at sign or register at the left desk"
@@ -511,7 +513,7 @@ local function refresh()
     note.Text=get("Notice") or ""
     note.Visible=note.Text~="" and not menu.Visible and not passport.Visible and not journal.Visible and not kits.Visible
 end
-for _,key in ipairs({"Clip","Oxygen","down","suit","mode","Weather","Night","Charge","guide","LakePercent","SaveStatus","StampCount","branch","RidgePercent","DailyReady","Darshan","coins","meds","delivery","layer","Altitude","Goal","Hint","Running","Km","snacks","bottles","visited","gear","danda","stamped","registered","repaired","Weight","light","Notice"}) do
+for _,key in ipairs({"RidgeStorm","Clip","Oxygen","down","suit","mode","Weather","Night","Charge","guide","LakePercent","SaveStatus","StampCount","branch","RidgePercent","DailyReady","Darshan","coins","meds","delivery","layer","Altitude","Goal","Hint","Running","Km","snacks","bottles","visited","gear","danda","stamped","registered","repaired","Weight","light","Notice"}) do
     player:GetAttributeChangedSignal(key):Connect(refresh)
 end
 menu:GetPropertyChangedSignal("Visible"):Connect(refresh)

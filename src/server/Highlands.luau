@@ -71,6 +71,25 @@ return function(map,points,station)
         part("Shutter",pos+V(.53,4,0),V(.37,.19,.32),amber,M.Metal)
         station(pos+V(0,3.5,0),key,title,"Frame a postcard",7)
     end
+    -- Every stop has a suspended brass bell. Audio follows its world position.
+    for _,k in ipairs({0,24,48,72,96,120,144}) do
+        local q=points[k]+(k==144 and V(-12,0,-62) or V(-7,0,k==0 and 49 or 0))
+        for _,s in ipairs({-1,1}) do
+            part("Bell post",q+V(s*1.55,3.4,0),V(.31,7,.31),oak,M.Wood)
+        end
+        part("Bell lintel",q+V(0,7,0),V(4.4,.38,.44),rust,M.Wood)
+        part("Chain",q+V(0,6.38,0),V(.12,1.1,.12),iron,M.Metal)
+        for i=1,5 do
+            local w=(.51+i*i*.048)*(k==144 and 1.4 or 1)
+            local ring=part("Ghanta",q+V(0,6-i*.23,0),V(.25,w,w),amber,M.Metal,false,R(0,0,math.pi/2))
+            ring.Shape=Enum.PartType.Cylinder
+            if i==5 then
+                ring:SetAttribute("Stop",k)
+                tags:AddTag(ring,"YatraBell")
+            end
+        end
+        part("Clapper",q+V(0,4.64,0),V(.37,.48,.37),oak,M.Metal).Shape=Enum.PartType.Ball
+    end
     local home=points[0]
     sign(home+V(-8,0,109),"TREK MODE  •  यात्रा",.27)
     station(home+V(-8,2,109),"Mode","Before registration","Change trek mode",6)

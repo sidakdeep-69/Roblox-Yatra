@@ -30,7 +30,7 @@ local file=assert(io.open('src/server/Figures.luau'))
 local s=file:read('*a')
 file:close()
 local template=assert(load((s:gsub('return Figures%s*$','return template'))))()
-for _,name in ipairs({'Nandi','Pack mule'}) do
+for _,name in ipairs({'Nandi','Pack mule','Caravan'}) do
  local vertices,faces,colors={}, {}, {}
  local mesh={AddVertex=function(self,p) table.insert(vertices,p) return #vertices end,
   AddTriangle=function(self,a,b,c)

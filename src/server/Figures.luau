@@ -134,7 +134,7 @@ local function carver(model,mesh,stone)
     end
     return loft,line,bead
 end
-local function packAnimal(model,mesh,coat,cloth)
+local function packAnimal(model,mesh,coat,cloth,moving)
     local loft,line,bead=carver(model,mesh,false)
     local pale,inner,hoof=rgb(204,187,161),rgb(127,88,76),rgb(49,43,39)
     -- Croup, flank, barrel, withers and breast.
@@ -150,6 +150,7 @@ local function packAnimal(model,mesh,coat,cloth)
     for _,s in ipairs({-1,1}) do
         local x=s*.61
         local z=1.51+s*.18
+        if not moving then
         -- Stifle points forwards. Hock points back above the cannon bone.
         loft(coat,{{x,3.53,z,.35,.52},{x,2.86,z-.12,.45,.69},
             {x,2.37,z-.34,.32,.39},{x,1.6,z+.24,.17,.24}})
@@ -161,6 +162,7 @@ local function packAnimal(model,mesh,coat,cloth)
             loft(coat,{{x,1.72,knee,.17,.19},{x,1.43,knee,.16,.18},{x,.63,ankle,.115,.14}})
             loft(pale,{{x,.84,ankle,.13,.15},{x,.51,ankle+.03,.17,.19},{x,.27,ankle-.11,.155,.18}})
             loft(hoof,{{x,.36,ankle-.08,.17,.19},{x,.12,ankle-.15,.24,.29},{x,.025,ankle-.18,.25,.3}})
+        end
         end
         local u=s*.28
         loft(coat,{{u,5.31,-2.55,.095,.16},{u*1.38,5.93,-2.53,.15,.22},
@@ -240,7 +242,7 @@ local function template(markerPart,mesh)
     local model=Instance.new("Model")
     model.Name=markerPart.Name.." • local relief"
     if markerPart.Name=="Nandi" then sculpture(model,mesh,markerPart.Color)
-    else packAnimal(model,mesh,markerPart.Color,markerPart:GetAttribute("Cloth")) end
+    else packAnimal(model,mesh,markerPart.Color,markerPart:GetAttribute("Cloth"),markerPart.Name=="Caravan") end
     if mesh then
         -- Store vertices relative to the bounding box, then restore its
         -- translation exactly once alongside the marker-local tack and beads.
@@ -270,6 +272,17 @@ local function build(p)
     if ok and result then return result,mesh end
     if mesh then mesh:Destroy() end
     return template(p,nil)
+end
+-- One shared body with separate articulated legs for passing animals.
+function Figures.caravan()
+    local markerPart=Instance.new("Part")
+    markerPart.Name="Caravan"
+    markerPart.Color=rgb(132,90,64)
+    markerPart:SetAttribute("Cloth",rgb(158,54,41))
+    local body,mesh=build(markerPart)
+    markerPart:Destroy()
+    body.WorldPivot=C()
+    return body,mesh
 end
 -- Max three cached templates (one sacred sculpture, two load colours). Cull
 -- distant detail independently of the place's streaming radius.

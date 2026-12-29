@@ -246,3 +246,31 @@ for d=4200,5020,4 do
     end
 end
 print("Glacier shoulders and painted ice passed")
+
+for _,wall in ipairs({1,2}) do
+    local state={lake=1,lakeStage=wall+5,down=0,gear=false,energy=100,suit=1}
+    local root={}
+    A.action(state,"Axe"..wall,root)
+    assert(not state.rope)
+    state.gear=true
+    A.action(state,"Axe"..wall,root)
+    assert(state.rope.axe and root.Anchored)
+    A.plant(state)
+    A.plant(state)
+    assert(state.energy==93)
+    for tick=1,1000 do
+        if not state.rope then break end
+        A.plant(state)
+        A.step(state,root,vec(0,0,0),.05)
+    end
+    assert(not state.rope and not root.Anchored and state.passed==state.lakeStage)
+end
+for i=0,5 do
+    assert(D.ridge(4500,25*i+14)=="lull")
+    local w,n=D.ridge(4500,25*i+15)
+    assert(w=="warn" and n==6)
+    assert(D.exposure(4750,25*i+21)=="gust")
+    assert(not D.exposure(4660,25*i+21))
+end
+assert(not D.ridge(4489,21) and not D.ridge(4980,21))
+print("Both manual axe climbs and summit forecast cycles passed")

@@ -272,6 +272,11 @@ for _,i in ipairs({0,24,48,72,96,120}) do
     figures.mule(map,points[i]+V(-11,ground,7),1.08,rgb(119,85,63),rgb(170,48,36))
     figures.mule(map,points[i]+V(11,ground,8),-.8,rgb(147,136,120),rgb(26,105,113))
 end
+-- Send just the route spine. Travelers use the same clock on all clients.
+local spine=Instance.new("Folder")
+spine.Name="YatraSpine"
+for i=0,N do spine:SetAttribute("P"..i,points[i]) end
+spine.Parent=game:GetService("ReplicatedStorage")
 local forecast=Climate.new(os.clock(),random)
 workspace:SetAttribute("Sky","Clear")
 for k=1,#stops-1 do
@@ -299,7 +304,7 @@ for k,item in ipairs({"Chai","Paratha","Water","Maggi","Hot soup","Biscuits"}) d
     local pos=points[stops[k]]+V(13,0,k==1 and 10 or 0)
     local counter
     if k<=2 then
-        counter=opening.stall(pos,item,k==1)
+        counter=opening.stall(pos,item,true)
     else
         counter=block(item,V(4,3,12),C(pos+V(0,1.5,0)),wood,M.WoodPlanks)
         for _,z in ipairs({-5,5}) do
@@ -313,6 +318,19 @@ for k,item in ipairs({"Chai","Paratha","Water","Maggi","Hot soup","Biscuits"}) d
     prompt.ObjectText=item.." stall"
     prompt.ActionText="Free "..item.."  •  Restore stamina"
     prompt.RequiresLineOfSight=false
+    shops[prompt]=counter
+end
+-- The extra stands sit on level benches outside the main pedestrian lane.
+for _,stop in ipairs({{0,26,31,"Gola"},{0,26,89,"Chai"},{48,12,-15,"Chai"},
+    {72,12,-15,"Gola"},{96,12,-15,"Chai"},{120,12,-15,"Chai"},{144,19,16,"Chai"}}) do
+    local q=points[stop[1]]+V(stop[2],0,stop[3])
+    block("Dry stone footing",V(7,6,12),C(q-V(0,3.1,0)),stone,M.Cobblestone)
+    local counter=opening.stall(q,stop[4],true)
+    local prompt=Instance.new("ProximityPrompt",counter)
+    prompt.ObjectText=stop[4]=="Chai" and "गरम चाय • Chai" or "बर्फ़ गोला • Gola"
+    prompt.ActionText="Take a free break"
+    prompt.RequiresLineOfSight=false
+    prompt.MaxActivationDistance=8
     shops[prompt]=counter
 end
 shops[opening.teaPrompt]=opening.teaCounter
@@ -360,7 +378,7 @@ kit.Name="YatraBag"
 kit.Parent=game:GetService("ReplicatedStorage")
 local commerce=require(script.Parent:WaitForChild("Commerce")).new(kit)
 local states={}
-print("[Yatra E] Gaurikund and expedition systems ready")
+print("[Yatra F] Trail traffic, bells and expedition systems ready")
 local function reset(p,char)
     if not char then return end
     local root=char:WaitForChild("HumanoidRootPart",10)
@@ -370,7 +388,7 @@ local function reset(p,char)
         p:SetAttribute("RecoveryState",nil)
         s.support=nil
         s.tether=nil
-        s.windReady=nil
+        s.windReady,s.ridgeEntry,s.clipPoint=nil,nil,nil
         s.page=nil
         if s.loadingDome then s.loadingDome=nil root.Anchored=false p:SetAttribute("MountainLoading",false) end
         Climb.release(s,root)
@@ -458,6 +476,7 @@ remote.OnServerEvent:Connect(function(p)
     if s and not s.fall and os.clock()-s.last>.15 then
         s.last=os.clock()
         if s.rope then
+            if s.rope.axe then Climb.plant(s) return end
             if s.rope.paused and s.energy<12 then return end
             s.rope.paused=not s.rope.paused
         else s.run=not s.run and s.energy>=10 end
@@ -665,6 +684,7 @@ local function act(p,key,anchor,radius,choice)
         if key=="Tether" then
             if s.lake~=1 then return end
             s.tether=not s.tether
+            s.clipPoint=s.tether and anchor.Position or nil
             notice(p,s.tether and "Safety line clipped • Protected from gusts" or "Line released")
             return
         end
@@ -832,6 +852,11 @@ local function station(pos,key,title,action,radius)
         game:GetService("CollectionService"):AddTag(anchor,"YatraStop")
     end
     local prompt=Instance.new("ProximityPrompt")
+    if key=="Axe1" or key=="Axe2" then
+        prompt.KeyboardKeyCode=Enum.KeyCode.G
+        prompt.GamepadKeyCode=Enum.KeyCode.ButtonY
+        prompt.UIOffset=Vector2.new(0,80)
+    end
     prompt.ObjectText=title
     prompt.ActionText=action
     prompt.MaxActivationDistance=radius
@@ -1213,6 +1238,22 @@ while true do
             end
             if s.partyWarm then s.warmth=math.min(100,s.warmth+dt*.32) end
             local sky=Climate.localSky(mode,index)
+            local ridge,beat
+            if s.lake==1 then ridge,beat=Dome.ridge(-relative.X,clock) end
+            if not ridge then s.ridgeEntry=nil
+            else
+                s.ridgeEntry=s.ridgeEntry or clock
+                -- Skip an in-progress burst for late arrivals until a full warning.
+                if clock-s.ridgeEntry<5 then
+                    ridge,beat="entry",math.ceil(5-clock+s.ridgeEntry)
+                else
+                    if (ridge=="gust" or ridge=="warn") and clock-s.ridgeEntry<5+(clock%25-15) then
+                        ridge,beat="lull",math.ceil(40-clock%25)
+                    end
+                    sky=ridge=="gust" and "Blizzard" or "Snow"
+                end
+            end
+            p:SetAttribute("RidgeStorm",ridge)
             local night=Climate.night(s,index)
             local rain=sky=="Rain" or sky=="Thunderstorm"
             p:SetAttribute("Weather",sky)
@@ -1255,8 +1296,10 @@ while true do
                 sheltered=not moving and not s.rope and math.abs(d-Dome.camps[s.lakeStage])<17
                 local _,axis=Dome.sample(d)
                 local side=relative.Z+axis
-                if math.abs(side)>15 then s.tether=nil end
+                if math.abs(side)>15 or (d>=4490 and s.tether and
+                    (not s.clipPoint or (root.Position-s.clipPoint).Magnitude>13)) then s.tether=nil end
                 local wind,amount=Dome.exposure(d,clock)
+                if ridge=="entry" or ridge=="lull" then wind=nil end
                 local velocity=root.AssemblyLinearVelocity
                 if not s.rope and Dome.ice(d) and math.abs(side)<8 then
                     local brake=hum.MoveDirection.Magnitude<.1
@@ -1276,9 +1319,11 @@ while true do
                     elseif wind=="warn" then caution="Crosswind in "..amount.."s • Clip at a gold anchor"
                     else
                         caution="Gust • Move against the wind"
-                        root.AssemblyLinearVelocity=V(math.clamp(velocity.X-amount*dt*76,-16,16),velocity.Y,velocity.Z)
+                        local power=ridge and 140 or 76
+                        root.AssemblyLinearVelocity=V(math.clamp(velocity.X-amount*dt*power,-22,22),velocity.Y,velocity.Z)
                     end
                 end
+                if ridge=="gust" and wind=="gust" then pace=math.min(pace,s.tether and 0 or 4) end
                 local tip,cap=Dome.warning(d,side)
                 if tip then
                     local cracking=testShelf(d,side)
@@ -1369,9 +1414,17 @@ while true do
                 elseif index>=70 and index<=73 and s.guide==0 then hint="Rambara • Meet Asha at the help booth"
                 elseif night and not s.light and s.gear then hint="Night section • Torch [F] or Bag • Rest to charge" end
             end
-            if seconds<=6 and coming~="Clear" and not alert and not summit and not s.rope then
+            if not ridge and seconds<=6 and coming~="Clear" and not alert and not summit and not s.rope then
                 hint=Climate.localSky(coming,index).." in "..seconds.."s • Check your layer"
             end
+            if s.rope and s.rope.axe then
+                hint=s.energy<7 and "Rest on crampons • Recover stamina" or "Tap Plant / Shift • Axe and crampons"
+            elseif ridge=="entry" then hint="Summit snow and fog in "..beat.."s • Find gold anchors"
+            elseif ridge=="warn" then
+                hint="Gust + whiteout in "..beat.."s • "..(s.tether and "Clipped • Hold still" or "Clip to gold now")
+            elseif ridge=="gust" then
+                hint=s.tether and "Anchored • Wait for the wind to ease" or "Whiteout • Stay on the red line"
+            elseif ridge=="lull" and not caution and not s.tether then hint="Move now • Next gust in "..(beat+6).."s" end
             p:SetAttribute("Hint",hint)
             for _,key in ipairs({"mode","guide","cleanup","spring","photoFalls","photoPeak","photoChora","photoVasuki","lake","lakeStage","hardWins","nightWins"}) do
                 p:SetAttribute(key,s[key])
@@ -1381,7 +1434,8 @@ while true do
             end
             p:SetAttribute("Oxygen",math.ceil(s.oxygen or 100))
             p:SetAttribute("Tethered",s.lake==1 and s.tether==true)
-            p:SetAttribute("Clip",s.rope and (s.rope.paused and "Resume" or "Pause") or "")
+            p:SetAttribute("AxePull",s.rope~=nil and s.rope.axe==true and s.rope.stroke>0)
+            p:SetAttribute("Clip",s.rope and s.rope.axe and "Plant" or s.rope and (s.rope.paused and "Resume" or "Pause") or "")
             p:SetAttribute("Charge",math.ceil(s.charge))
             p:SetAttribute("LakePercent",s.lake>0 and (lakePct or 0) or nil)
             local baseIndex=math.min(N-1,math.floor(u))
