@@ -132,6 +132,12 @@ local function surface(x,z)
             m=Dome.ice(d) and M.Ice or (d<630 and M.Pebble or M.Snow)
         end
     end
+    -- The suspension deck crosses both banks at constant grade.
+    if u>=23.5 and u<=30.5 and math.abs(x)<42 then
+        local t=smooth((42-math.abs(x))/25)*smooth((u-23.5)*2)*smooth((30.5-u)*2)
+        local clearance=5+18*smooth(math.min(u-24,30-u))
+        h=h+math.min(0,points[24].Y-clearance-h)*t
+    end
     if water and water<=h then water=nil end
     return h,m,water
 end
@@ -251,7 +257,7 @@ local function valley()
         status.landings[stage]=true
         if stage==8 then
             status.summitReady=true
-            print("[Yatra Cota-1] Summit landing ready (s)",os.clock()-startTime)
+            print("[Yatra Cota-2] Summit landing ready (s)",os.clock()-startTime)
         end
     end
     -- Touch every technically reachable tile before spending time on flanks.
@@ -272,16 +278,21 @@ local function valley()
         end
     end
     status.built=5056
-    print("[Yatra Cota-1] Route tiles ready (s)",os.clock()-startTime)
-    -- The exterior asset uses the exact complement of these three bands.
+    print("[Yatra Cota-2] Route tiles ready (s)",os.clock()-startTime)
+    -- Prioritize the accessible slopes, then expand to every survey edge.
     for _,r in ipairs({{-6,5,-81,4},{-32,7,-140,-82},{-32,19,-170,-141}}) do
         for z=r[4],r[3],-1 do
             for x=r[1],r[2] do write(x,z) end
         end
     end
+    for radius=0,111 do
+        for _,z in ipairs({-97-radius,-96+radius}) do
+            for x=-64,63 do write(x,z) end
+        end
+    end
     status.built=5600
     materials,occupancy={},{}
-    print("[Yatra Cota-1] Kedar Dome ready",count,"seconds",os.clock()-startTime)
+    print("[Yatra Cota-2] Kedar Dome ready",count,"seconds",os.clock()-startTime)
 end
 return opening,surface,valley,status,rises,bends
 end

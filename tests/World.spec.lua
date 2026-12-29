@@ -125,7 +125,9 @@ do
 end
 for i=1,8 do assert(status.landings[i]) end
 assert(status.summitReady and status.built>=5600)
-assert(tiles==4952 and #rises==144 and #bends==145)
+assert(tiles==28672 and #rises==144 and #bends==145)
+for x=-64,63 do for z=-208,15 do assert(visited[(x*64)..","..(z*64)]) end end
+for j=864,1080 do for x=-12,12,2 do assert(surface(x,-j)<=points[24].Y-4) end end
 print("Voxel buffer entries written",cells)
 -- Check the actual southern line of sight. Fog should hide the temple,
 -- while the nearby terrain must leave the valley open.
@@ -216,7 +218,7 @@ for j=0,144 do
  local p=points[15]:Lerp(points[19],j/144)
  assert(surface(p.X,p.Z)<p.Y-2)
 end
-print(samples,"paving samples, 5113 channel points, 145 timber samples, 4952 voxel tiles passed")
+print(samples,"paving samples, 5113 channel points, 145 timber samples, 28672 voxel tiles passed")
 
 -- Inspect neighboring terrain sample heights at the outer tread edges.
 local lowest=100

@@ -1,8 +1,8 @@
-# Cota-1 • Kedarnath valley
+# Cota-2 • Kedarnath valley
 
 The terrain uses the 1,025 × 1,025 elevation grid from the supplied CotaMap model. Gaurikund is the lower end of the blue line, Kedarnath is marker 1, and the summit is on the marked high ridge. The route is an interpretation of the screenshot, with a compressed lower drainage, terraced paths, a hanging lake and two climbable pitches. It is unsuitable for navigation.
 
-[Terrain views from the offline renderer](assets/CotaViews.jpg) show the ground and water only. Buildings, roads, vegetation, clouds and Roblox lighting are absent from this preview.
+All 28,672 native terrain tiles share one continuous height field. The full source extent is resampled to 513 × 897 heights at 16 studs. Outer slopes are compressed to fit around the registered route. The previous YatraValley and Mandakini meshes are obsolete. Keep those models out of Workspace.
 
 ## First play
 
@@ -13,14 +13,13 @@ The terrain uses the 1,025 × 1,025 elevation grid from the supplied CotaMap mod
 cd ~/YatraDev
 git pull --ff-only
 mkdir -p ~/Documents
-cp assets/YatraValley.glb assets/YatraBazaar.glb ~/Documents/
+cp assets/YatraBazaar.glb ~/Documents/
 bash serve.sh 34873
 ```
 
-3. Connect Studio to 127.0.0.1 port 34873. Import each GLB separately, with Merge Meshes off and the original axes and mesh names preserved. Keep the two imported models directly in ReplicatedStorage. Workspace is also supported for valid packs, which the server moves at runtime. The two packs can look small or overlap in Edit mode. The game places the individual pieces at runtime.
-4. Run [CheckRanges](tools/CheckRanges.luau) in the Edit-mode Command Bar to check the names. The expected models are **YatraValley** with Cota01–Cota39 and **YatraBazaar** with Shop01–Shop12. Keep old Mandakini models out of Workspace. Do not import the raw terrain or the individual stall and tree files on top.
-5. Press F5. Look for YatraValley ready 39 and the Cota-1 summit landing, route and Kedar Dome messages. With neither GLB, the native route, chai and gola counters still work. The client attempts a lower-detail preview and leaves weather visibility unchanged if its editable mesh budget runs out. Some distant peaks may be missing in Clear weather.
-6. For faster repeat starts, use Save As to make a **separate** unbaked copy. While stopped run the full contents of [BakeTerrain](tools/BakeTerrain.luau) in the Command Bar, wait for the completion line, then save that copy. On the next F5 the server should report that it skipped voxel generation. Retain the clean original for future terrain updates.
+3. Connect Studio to 127.0.0.1 port 34873. No terrain import is required. Optional YatraBazaar goes in ReplicatedStorage with Shop01–Shop12.
+4. Press F5. Wait for the Cota-2 Kedar Dome ready 28672 message before inspecting distant terrain. Spawn, camps and the route build first.
+5. For faster repeat starts, use Save As to make a **separate** unbaked copy. While stopped run the full contents of [BakeTerrain](tools/BakeTerrain.luau) in the Command Bar, wait for the completion line, then save that copy. On the next F5 the server should report that it skipped voxel generation. Retain the clean original for future terrain updates.
 
 ## Review in Studio
 
@@ -33,24 +32,4 @@ bash serve.sh 34873
 
 The two meshes in the library for the market area supplied a textured tea stall and a compressed ice gola cart. The new bazaar pack also includes a simplified maple. Its opaque leaf clusters are reconstructed from the original leaf distribution because no leaf alpha texture was supplied. The second tree OBJ remains in the source library. Check original creator licenses and attribution for the CotaMap export and downloaded models before commercial release.
 
-The original CotaMap GLB stays outside this checkout. For an offline rebuild, use Python with NumPy, SciPy and Pillow, a C++17 compiler, Lua 5.4, and Blender 4.3. Run from the repository root. The old atlas and perimeter entry points regenerate obsolete terrain and should be skipped.
-
-```bash
-python -B tools/cota.py ../heightmaps_20261229_162926.glb /tmp/survey.npy
-python -B tools/cota_rim.py /tmp/survey.npy
-texlua tools/sample.lua /tmp/field.bin
-python -B tools/groves.py /tmp/field.bin
-python -B tools/cota_views.py /tmp/survey.npy /tmp/field.bin /tmp/review
-blender -b --python-exit-code 1 -P tools/check_cota.py -- "$PWD/assets/YatraValley.glb"
-LUA=texlua bash tests/run.sh
-```
-
-For the optional market rebuild, decode assets/library/41655b2373c147868f0a3d1bc1ca00eb.glb with a Draco-capable Assimp build and export GLB 2.0 to /tmp/gola.glb. Run `blender -b --python-exit-code 1 -P tools/bazaar.py -- assets/library /tmp/gola.glb`. Keep the per-mesh bounds in Market aligned with the export if the source changes.
-
-## Historical terrain credit
-
-The older MandakiniRanges and MandakiniRim assets are derived from Copernicus DEM GLO-30. Keep their original credit with distributions of those assets.
-
-[Copernicus DEM GLO-30](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM)
-
-produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+Regenerate from the original model using Python with NumPy and SciPy. Run `python tools/cota.py /path/to/heightmaps_20261229_162926.glb /tmp/survey.npy` from the repository root.
