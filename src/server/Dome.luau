@@ -51,12 +51,14 @@ function D.ice(d)
     return (d>1660 and d<1750) or (d>3090 and d<3220) or (d>4480 and d<4610)
 end
 -- Server clock shared by the whole party. The cairn is a photo refuge.
-function D.ridge(d,clock)
+function D.ridge(d,clock,entry)
     if d<4490 or d>=4946 then return end
-    local t=clock%25
-    if t<15 then return "lull",math.ceil(15-t) end
-    if t<21 then return "warn",math.ceil(21-t) end
-    return "gust",math.floor(clock/25)%2==0 and 1 or -1
+    local t=clock%28
+    if t<10 then return "lull",math.ceil(10-t) end
+    -- Allow five seconds to enter the snow and six full seconds to clip.
+    if entry and entry>clock-t+5 then return "lull",math.ceil(38-t) end
+    if t<16 then return "warn",math.ceil(16-t) end
+    return "gust",math.floor(clock/28)%2==0 and 1 or -1
 end
 function D.exposure(d,clock)
     if d<280 or d>=4946 or math.abs(d-1535)<76 or math.abs(d-4400)<25 then return end
@@ -177,11 +179,15 @@ function D.surface(d,n,original,measured)
     local h=original+(route-original)*localWeight
     -- Keep the tent platforms level and trim the mountain behind the camps.
     for _,mark in ipairs(D.camps) do
-        if math.abs(d-mark)<52 then
+        if math.abs(d-mark)<(mark==4980 and 66 or 52) then
             local floor,z=D.sample(mark)
             local dist=math.sqrt((d-mark)^2+(n-z)^2)
             if mark==4980 then
-                h=h+(floor-h)*(1-smooth((dist-8)/12))
+                -- A broad oval snow cap with a gentle roll at its outer lip.
+                local radial=math.sqrt(((d-mark-11)*1.08)^2+(n-z)^2)
+                local blend=(1-smooth((radial-32)/25))*smooth((d-4950)/24)
+                local cap=floor-.9*smooth((radial-16)/16)+rough*.09*smooth((radial-8)/13)
+                h=h+(cap-h)*blend
             else
                 -- Rejoin the walking surface at either end of the deck.
                 local dx,dz=math.abs(d-mark),math.abs(n-z)
@@ -289,8 +295,11 @@ function D.update(s,d,h,n,now)
     local y,z=D.sample(d)
     local onBridge=d>=1516 and d<=1556
     local width=d>=4200 and 22 or 48
-    if math.abs(d-4980)<40 then width=40 end
-    if d<39 or d>5022 or math.abs(n-z)>width or h<y-15 or h>y+26 or (onBridge and h<y-8) then
+    local crown=d>=4940 and d<=5040
+    if crown then width=40+18*smooth((d-4940)/30) end
+    -- Keep the descent checkpoint checks intact while allowing the group
+    -- to explore both flanks of the photo ledge and walk around the cairn.
+    if d<39 or d>5040 or math.abs(n-z)>width or h<y-(crown and 34 or 15) or h>y+26 or (onBridge and h<y-8) then
         return y,true
     end
     local dir=s.down==1 and -1 or 1

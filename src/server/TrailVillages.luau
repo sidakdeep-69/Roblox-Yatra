@@ -247,6 +247,57 @@ function Village.build(ctx)
     for _,s in ipairs({-1,1}) do
         box(C(points[23]),"Landing",s*11,-1,0,10,2,22,slate,M.Slate,true)
     end
+    -- Infill only on the surveyed level benches. Keep the first 15 studs
+    -- clear for pack animals, gate posts, refreshment stalls and job prompts.
+    local tags=game:GetService("CollectionService")
+    local function home(i,side,k,levels,width)
+        local f=C(points[i]+V(side*27,0,0))*R(0,side*math.pi/2,0)
+        local function b(...)return box(f,...)end
+        local roof=roofs[k]
+        local top=levels*8
+        b("Masonry plinth",0,-3.54,0,width+1,7,17,slate,M.Cobblestone,true)
+        b("Slate courtyard",0,-3.26,-14,width,5.85,12,slate,M.Slate,true)
+        b("Limewashed home",0,top/2,0,width,top,15,walls[k],M.Plaster,true)
+        b("Stone skirting",0,.92,0,width+.24,1.84,15.24,slate,M.Cobblestone)
+        b("Door frame",0,3.29,-7.72,4.23,6.58,.37,timber,M.Wood)
+        b("Paneled door",0,3.01,-7.94,3.58,6.02,.2,roof,M.WoodPlanks)
+        b("Latch",1.34,3,-8.13,.16,.84,.22,brass,M.Metal)
+        for _,s in ipairs({-1,1}) do
+            local p=b("Standing seam roof",0,top+1,s*4.35,width+2,.42,9.15,roof,M.Metal,true)
+            p.CFrame=p.CFrame*R(.215*s,0,0)
+            for j=0,levels-1 do
+                local h,x=j*8+4.45,s*width*.31
+                b("Painted frame",x,h,-7.67,4.6,4.22,.4,roof,M.Wood)
+                tags:AddTag(b("Lodge window",x,h,-7.91,3.78,3.48,.14,rgb(85,112,117),M.Glass),"YatraWindow")
+                b("Sash",x,h,-8,.17,3.51,.12,timber,M.Wood)
+                b("Sill",x,h-2.1,-8.03,4.93,.22,.85,timber,M.Wood)
+            end
+            b("Side shutter",s*(width/2+.11),top-3.6,.5,.26,3.82,4.27,roof,M.WoodPlanks)
+        end
+        b("Ridge cap",0,top+2.04,0,width+2.16,.33,.55,timber,M.Metal)
+        b("Chimney",4,top+1.91,4,1.53,4.85,1.53,slate,M.Brick)
+        tags:AddTag(b("Smoke outlet",4,top+4.4,4,1.98,.22,1.98,timber,M.Metal),"YatraFlue")
+        if levels>1 then
+            b("Overhanging gallery",0,8,-8.88,width,.33,3.5,timber,M.WoodPlanks)
+            b("Balcony rail",0,10.42,-10.42,width,.25,.26,timber,M.Wood)
+            for j=-3,3 do b("Spindle",j*(width-1)/6,9.16,-10.42,.18,2.5,.18,timber,M.Wood) end
+            for j=0,1 do
+                local x=(j-.55)*5.72
+                b("Drying rug",x,9.47,-10.64,4.44,2.17,.13,roofs[(k+j)%3+1],M.Fabric)
+                b("Woven hem",x,8.64,-10.73,4.45,.18,.07,cream,M.Fabric)
+            end
+        else
+            b("Projecting canopy",0,6.91,-9.3,8,.25,3.82,roof,M.Metal)
+            for _,x in ipairs({-3.68,3.68})do b("Veranda post",x,3.38,-10.82,.37,7.13,.41,timber,M.Wood)end
+        end
+    end
+    home(49,-1,3,2,24)
+    home(49,1,1,1,22)
+    home(71,-1,2,1,26)
+    home(71,1,3,2,22)
+    home(72,-1,1,2,25)
+    home(73,-1,3,1,20)
+    home(73,1,2,2,27)
     -- A lookout on the flat bend in front of the cascade.
     local f=C(points[12])
     seat(f*C(-20,0,0)*R(0,-math.pi/2,0))

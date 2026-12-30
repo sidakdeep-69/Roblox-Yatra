@@ -2,14 +2,28 @@
 local Climate={}
 local fronts={"Fog","Rain","Thunderstorm","Snow"}
 function Climate.new(now,rng)
-    return {rng=rng,sky="Clear",nextSky="Fog",untilTime=now+55}
+    return {rng=rng,sky="Clear",nextSky=fronts[rng:NextInteger(1,#fronts)],untilTime=now+rng:NextInteger(38,58),
+        dark=false,lightChange=now+rng:NextInteger(80,180)}
 end
 function Climate.force(c,mode,now)
+    if mode=="Night" then
+        c.dark=true
+        c.lightChange=now+60
+        return
+    end
+    if mode=="Clear" then
+        c.dark=false
+        c.lightChange=now+c.rng:NextInteger(80,180)
+    end
     c.sky=mode
-    c.nextSky=mode=="Clear" and "Fog" or "Clear"
+    c.nextSky=mode=="Clear" and fronts[c.rng:NextInteger(1,#fronts)] or "Clear"
     c.untilTime=now+30
 end
 function Climate.tick(c,now)
+    if now>=c.lightChange then
+        c.dark=not c.dark
+        c.lightChange=now+(c.dark and c.rng:NextInteger(45,85) or c.rng:NextInteger(110,215))
+    end
     if now>=c.untilTime then
         c.sky=c.nextSky
         if c.sky=="Clear" then
@@ -25,11 +39,10 @@ end
 function Climate.localSky(mode,i)
     if i>=96 and mode=="Rain" then return "Snow" end
     if i>=96 and mode=="Thunderstorm" then return "Blizzard" end
-    if i<96 and mode=="Snow" then return "Fog" end
     return mode
 end
-function Climate.night(s,i)
-    return s.mode==1 or s.mode==2 or (i>=96 and i<116)
+function Climate.night(c)
+    return c.dark
 end
 function Climate.apply(s,dt,sky,night,moving,shelter,summit,mountain)
     local expired=false
@@ -44,7 +57,7 @@ function Climate.apply(s,dt,sky,night,moving,shelter,summit,mountain)
         s.charge=math.min(75*((s.suit or 1)+1),s.charge+dt*12)
     end
     if s.registered and not summit and not shelter and not mountain then
-        local chill=(night and .33 or 0)+(snow and .91 or 0)+(wind and .55 or 0)+(sky=="Fog" and .12 or 0)
+        local chill=(night and (s.mode==1 and .67 or .33) or 0)+(snow and .91 or 0)+(wind and .55 or 0)+(sky=="Fog" and .12 or 0)
         if s.layer=="jacket" then chill=chill*.22 elseif s.layer=="coat" then chill=chill*.65 end
         s.warmth=math.max(0,s.warmth-dt*(chill+(hard and .6 or 0)))
         if moving and hard and s.run then s.energy=math.max(0,s.energy-dt*1.1) end

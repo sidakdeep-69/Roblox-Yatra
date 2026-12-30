@@ -176,7 +176,11 @@ end
 local function openPassport()
     kits.Visible=false
     journal.Visible=false
-    if passport.Visible then closePassport(false) return end
+    if passport.Visible then
+        if passport:GetAttribute("Gifts") then passport:SetAttribute("Gifts",false)
+        else closePassport(false) end
+        return
+    end
     menu.Visible=false
     passport.Visible=true
 end
@@ -279,6 +283,52 @@ for i,key in ipairs({"Eat","Drink","Danda","Torch","Medicine","Layer"}) do
 end
 local pack=button(gui,0,0,90,46,"Bag  [B]",toggle)
 local sprint=button(gui,0,0,90,46,"Sprint",function() remote:FireServer() end)
+local bookButton=button(gui,0,0,90,46,"Passport",openPassport)
+bookButton.BackgroundColor3=rgb(34,69,103)
+bookButton.TextColor3=rgb(255,223,151)
+bookButton:FindFirstChildOfClass("UIStroke").Color=gold
+local rewardButton=button(gui,0,0,110,46,"",function()
+    if passport.Visible and passport:GetAttribute("Gifts") then closePassport(false) return end
+    kits.Visible=false
+    journal.Visible=false
+    menu.Visible=false
+    passport.Visible=true
+    passport:SetAttribute("Gifts",true)
+end)
+rewardButton.BackgroundTransparency=0
+rewardButton.BackgroundColor3=rgb(255,204,38)
+local rim=rewardButton:FindFirstChildOfClass("UIStroke")
+rim.Color=rgb(117,61,17)
+rim.Thickness=2
+local shine=Instance.new("UIGradient",rewardButton)
+shine.Rotation=90
+shine.Color=ColorSequence.new(rgb(255,255,245),rgb(255,188,88))
+local giftLabel=label(rewardButton,32,4,73,38,"Rewards")
+giftLabel.TextColor3=rgb(86,42,15)
+giftLabel.Font=Enum.Font.FredokaOne
+giftLabel:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize=17
+local function ribbon(name,x,y,w,h,color,angle)
+    local piece=widget(rewardButton,"Frame",name,x,y,w,h,color)
+    piece:FindFirstChildOfClass("UICorner").CornerRadius=UDim.new(0,2)
+    piece.Rotation=angle or 0
+    piece.BackgroundTransparency=0
+end
+local red=rgb(211,54,59)
+ribbon("Bow",10,9,10,6,red,28)
+ribbon("Bow",19,9,10,6,red,-28)
+ribbon("Box",9,18,21,17,red)
+ribbon("Lid",7,15,25,6,rgb(255,91,73))
+ribbon("Ribbon",17,15,5,20,cream)
+local dot=widget(rewardButton,"Frame","Claim ready",100,-4,14,14,red)
+local border=Instance.new("UIStroke",dot)
+border.Color=cream
+border.Thickness=2
+local rewardScale=Instance.new("UIScale")
+-- Put layout scaling on a wrapper so the button's press animation remains independent.
+local rewardWrap=widget(gui,"Frame","Daily rewards",0,0,110,46)
+rewardScale.Parent=rewardWrap
+rewardButton.Parent=rewardWrap
+menu.ZIndex=5
 local tips={"Food +48","Water +55","Health +45","Rain protection","Cold protection","Eat now"}
 kits=widget(gui,"Frame","Field counter",0,0,460,360,ink)
 corner(kits,.5,.5,0,0)
@@ -555,7 +605,15 @@ local function layout()
     scales[kits].Scale=math.max(.1,math.min(1.1,(gui.AbsoluteSize.Y-10)/360,(gui.AbsoluteSize.X-14)/460))
     corner(stats,0,1,8,touch and (small and -128 or -176) or -12)
     corner(sprint,1,0,-9,small and 66 or 78)
-    corner(pack,1,0,-104,small and 66 or 78)
+    local narrow=gui.AbsoluteSize.X<512
+    local width=narrow and math.max(46,math.min(79,math.floor((gui.AbsoluteSize.X-107)/3))) or 90
+    for i,b in ipairs({sprint,pack,bookButton}) do
+        b.Size=xy(width,small and 42 or 46)
+        corner(b,1,0,-9-(i-1)*(width+5),small and 66 or 78)
+    end
+    rewardScale.Scale=small and .87 or 1
+    if narrow then corner(rewardWrap,1,0,-9,117)
+    else corner(rewardWrap,1,0,-294,small and 66 or 78) end
     corner(note,.5,0,0,small and 115 or 132)
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
@@ -621,7 +679,8 @@ local function refresh()
     if hint.Text=="" then hint.Text="Follow the trail to the next gate" end
     local clip=get("Clip") or ""
     sprint.Text=clip~="" and clip or (get("Running") and "Walk" or "Sprint")
-    pack.Text=input.TouchEnabled and "Bag • Pass" or "Bag  [B]"
+    pack.Text=input.TouchEnabled and "Bag" or "Bag  [B]"
+    dot.Visible=get("DailyReady")==true
     local f,w=get("snacks") or 0,get("bottles") or 0
     stamps.Text="Passport   "..(get("StampCount") or 0).."/7"..(get("DailyReady") and "   •   Gift" or "")
     story.Text=get("stamped") and "Dadaji shared his last paratha with a traveller here." or
@@ -677,7 +736,7 @@ if run:IsStudio() then
         kits.Visible=false
         admin.Visible=not admin.Visible
     end)
-    corner(open,1,0,-199,66)
+    corner(open,0,0,9,119)
     for i,key in ipairs({"Start","Falls","Next","Back","Top","Rain","Market","Cold","Rescue","Pass","Boards","Ice","Ridge","Dome","Glacier","Lake","Wall","Summit","Asha","Night","Fog","Snow","Clear","Slide","Snowfall","Resume"}) do
         button(admin,3+(i-1)%4*100,3+math.floor((i-1)/4)*46,97,44,key=="Snowfall" and "Avalanche" or key,function()
             admin.Visible=false
@@ -714,7 +773,7 @@ do
     shade.AutoButtonColor=false
     local panel=widget(overlay,"Frame","Mountain rescue",0,0,310,228,ink)
     corner(panel,.5,.5,0,0)
-    local caption=label(panel,12,9,286,31,"MOUNTAIN RESCUE")
+    local caption=label(panel,12,9,286,31,"CHOOSE RESPAWN")
     caption.TextColor3=ink
     caption.BackgroundColor3=gold
     caption.BackgroundTransparency=0
@@ -737,9 +796,9 @@ do
         available=state=="Choice" and (preview or count>0 or price==16)
         paid.Visible=available
         explanation.Text=state=="Using" and "Checking your recovery credit…"
-            or state=="Camp" and "You collapsed and were rescued. No safe foothold nearby."
-            or available and "You were rescued. Return free or use one credit for your last safe footing."
-            or "You were rescued. Your last camp is free."
+            or state=="Camp" and "No safe footing nearby. Return to your last camp."
+            or available and "Return to camp for free or use a credit for your last safe footing."
+            or "Respawn at your last camp for free."
         paid.Text=preview and "Last footing  •  Studio test (free)"
             or count>0 and "Last footing  •  Use 1 credit ("..count.." left)"
             or "Buy 1 recovery credit  •  16 Robux"

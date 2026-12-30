@@ -61,3 +61,17 @@ for _,name in ipairs({'Nandi','Pack mule','Caravan'}) do
  assert(parts>150 and parts<500)
  print(name,#faces,"triangles and",parts-1,"fallback parts passed")
 end
+local vendors=assert(load(s))()
+for _,key in ipairs({"Medic","Reunite","Shop","Worker","Meet","Dispatch"}) do
+    local count,names=0,{}
+    vendors.vendor(function(name,x,y,z,w,h,d,col)
+        assert(w>0 and h>0 and d>0 and col and y+h/2<5.9)
+        count=count+1
+        names[name]=(names[name] or 0)+1
+        return {CFrame=node()}
+    end,key,v(1,2,3))
+    assert(count<40 and names.Hand==2 and names.Eye==2 and names.Boot==2)
+    assert((names.Chestpiece==1)==(key=="Medic" or key=="Reunite"))
+    assert((names.Pencil==1)==(key=="Worker" or key=="Shop"))
+end
+print("Six vendor profiles, canopy clearance and role accessories passed")

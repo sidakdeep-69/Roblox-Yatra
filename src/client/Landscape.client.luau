@@ -41,6 +41,16 @@ local function foliage(group,f,rng,reed,high)
         part(group,"Tuft",V(scale*(reed and .14 or .36),height,.13),stalk,
             green:Lerp(rgb(181,172,88),j*.06),M.Grass,"WedgePart")
     end
+    -- Fern fronds radiate from the same sampled root. Keep mobile at the
+    -- original blade count and vary height without adding more terrain casts.
+    if not mobile and not high and not reed and hue<4 then
+        for j=0,4 do
+            local leaf=f*R(0,j*2.4+hue,0)*R(.48+.11*(j%3),0,0)
+            local size=scale*(1.6+.29*(j%3))
+            part(group,"Fern frond",V(.43*size,.19*size,size),leaf*C(0,.12,-size*.44),
+                green:Lerp(rgb(39,85,53),.25+.13*j),M.Grass,"WedgePart")
+        end
+    end
     if reed or rng:NextNumber()>.42 then return end
     local petal=high and rgb(245,219,143) or rgb(192,52,66)
     for i=1,3 do
@@ -220,6 +230,16 @@ local function patch(i,j,alpine)
     local grass=m==M.LeafyGrass or m==M.Grass or m==M.Ground
     if not alpine and hit.Normal.Y>.79 and ((grass and u<126) or (bank and u<70 and rng:NextNumber()<.35)) then
         foliage(group,frame,rng,bank,u>84)
+        if not bank and u<112 and up.Y>.93 and j%2==0 then
+            -- Near-flat patches get a second offset rosette. A short
+            -- footprint limits floating leaves at the edge of steep banks.
+            local leaf=frame*C(1.15,0,-.75)
+            for blade=1,4 do
+                local h=rng:NextNumber(.85,1.66)
+                part(group,"Sedge",V(.33,h,.14),leaf*R(0,2.4*blade,0)*R(.72,0,0)*C(0,h*.4,0),
+                    u<84 and rgb(59+blade*8,100+blade*6,49) or rgb(161,149,78),M.Grass,"WedgePart")
+            end
+        end
         if u<72 and grass and up.Y>.92 and i%3==1 then meadowAt=hit.Position end
     elseif alpine and (m==M.Glacier or (m==M.Snow and up.Y>.88 and rng:NextNumber()<.56)) then
         alpinePatch(group,ground,rng,m==M.Glacier)

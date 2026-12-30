@@ -397,10 +397,11 @@ if not bake then
         end
     end)
 else
+    status.refreshCrown()
     status.built=6000
     status.summitReady=true
     for i=1,8 do status.landings[i]=true end
-    print("[Yatra "..bake.."] Prebuilt terrain. Voxel generation skipped.")
+    print("[Yatra "..bake.."] Prebuilt terrain. Summit tiles refreshed.")
 end
 task.defer(opening.scenery,surface)
 local kit=Instance.new("RemoteEvent")
@@ -414,7 +415,9 @@ local function reset(p,char)
     local root=char:WaitForChild("HumanoidRootPart",10)
     local s=states[p]
     if root and s and char==p.Character then
+        if s.fall then Trek.rescue(s) end -- manual character reset during descent
         s.fall,s.footing=nil,nil
+        p:SetAttribute("FallUntil",nil)
         p:SetAttribute("RecoveryState",nil)
         s.support=nil
         s.tether=nil
@@ -557,14 +560,14 @@ local function remember(s,root,hum,relative,u,foot,clock)
         or u<(s.k-1)*24 or u>s.k*24 or (u>15 and u<19) or (u>24 and u<30) then return end
     s.footing={pos=pos,k=s.k,stage=s.lakeStage,branch=s.branch,down=s.down,time=clock}
 end
-local function supportAt(char,pos)
+local function supportAt(char,pos,depth)
     local params=RaycastParams.new()
     params.FilterType=Enum.RaycastFilterType.Exclude
     params.FilterDescendantsInstances={char}
     params.RespectCanCollide=true
-    return workspace:Raycast(pos+V(0,1,0),V(0,-14,0),params)
+    return workspace:Raycast(pos+V(0,1,0),V(0,-(depth or 14),0),params)
 end
-local function collapse(p,s,char,root)
+local function collapse(p,s,char,root,crevasse)
     if s.fall then return end
     local f=s.footing
     if f and (f.k~=s.k or f.stage~=s.lakeStage or f.branch~=s.branch or f.down~=s.down
@@ -574,16 +577,33 @@ local function collapse(p,s,char,root)
     local hit=f and supportAt(char,f.pos)
     local safe=hit and hit.Normal.Y>.64 and hit.Material~=M.Water and hit.Position+V(0,4,0)
     if safe and not studio and (safe-root.Position).Magnitude<5 then safe=nil end
+    -- Freeze game health immediately. The avatar remains intact until the
+    -- player picks a spawn, so Roblox cannot auto-respawn mid-descent.
+    s.hp,s.peak=0,nil
+    p:SetAttribute("Health",0)
+    p:SetAttribute("GustDirection",0)
+    p:SetAttribute("RidgeStorm",nil)
     local fall={safe=safe,char=char,token=game:GetService("HttpService"):GenerateGUID(false)}
     s.fall,s.footing,s.run,s.tether=fall,nil,false,nil
     Climb.release(s,root)
     root.Anchored=true
     root.AssemblyLinearVelocity=V(0,0,0)
-    local ground=supportAt(char,root.Position)
-    local drop=ground and math.clamp(ground.Distance-3,0,9) or 9
-    local target=(root.CFrame-V(0,drop,0))*rot(-.75,0,.48)
-    game:GetService("TweenService"):Create(root,TweenInfo.new(.68,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{CFrame=target}):Play()
-    task.delay(.75,function()
+    root.AssemblyAngularVelocity=V(0,0,0)
+    -- Trace to the real bed or waterline. Never animate below the engine's
+    -- destroy plane, even on an unloaded edge with no terrain beneath it.
+    local depth=math.clamp(root.Position.Y-workspace.FallenPartsDestroyHeight-12,0,512)
+    local ground=depth>0 and supportAt(char,root.Position,depth) or nil
+    local wet=ground and ground.Material==M.Water
+    local drop=ground and ground.Distance-(wet and 1.25 or 2.5) or 80
+    drop=math.clamp(drop,0,depth)
+    local duration=math.clamp(.82+math.sqrt(drop/52),.82,3.8)
+    p:SetAttribute("FallDuration",duration)
+    p:SetAttribute("FallSurface",wet and "Water" or crevasse and "Ice" or "Ground")
+    p:SetAttribute("FallUntil",workspace:GetServerTimeNow()+duration)
+    local target=(root.CFrame-V(0,drop,0))*rot(-1.36,.24,.38)
+    local motion=TweenInfo.new(duration,Enum.EasingStyle.Quad,Enum.EasingDirection.In)
+    game:GetService("TweenService"):Create(root,motion,{CFrame=target}):Play()
+    task.delay(duration+.46,function()
         if states[p]~=s or s.fall~=fall or p.Character~=char then return end
         fall.ready=true
         p:SetAttribute("RecoveryState",safe and "Choice" or "Camp")
@@ -599,6 +619,7 @@ local function recover(p,s,key)
     if key=="FreeCamp" then
         s.fall=nil
         root.Anchored=false
+        p:SetAttribute("FallUntil",nil)
         p:SetAttribute("RecoveryState",nil)
         rescue(p,s,char)
     elseif key=="UseRecovery" and f.safe and os.clock()>=(f.after or 0) then
@@ -630,6 +651,7 @@ local function recover(p,s,key)
         root.AssemblyLinearVelocity=V(0,0,0)
         root.AssemblyAngularVelocity=V(0,0,0)
         root.Anchored=false
+        p:SetAttribute("FallUntil",nil)
         p:SetAttribute("RecoveryState",nil)
         notice(p,"Back on safe ground")
     end
@@ -946,7 +968,7 @@ local function booth(index,side,key,title,action,tint)
     local function prop(name,x,y,z,w,h,d,col,solid)
         local p=block(name,V(w,h,d),C(base+V(x,y,z)),col,M.SmoothPlastic)
         p.CanCollide=solid==true
-        if key=="Meet" and (name=="Coat" or name=="Face" or name=="Cap" or name=="Eye") then
+        if key=="Meet" and name~="Field counter" and name~="Post" and name~="Canvas" and name~="Counter sign" then
             game:GetService("CollectionService"):AddTag(p,"AshaAtCounter")
         end
         return p
@@ -955,11 +977,8 @@ local function booth(index,side,key,title,action,tint)
     prop("Canvas",0,7,0,4.6,.22,5,tint)
     for _,x in ipairs({-1.8,1.8}) do
         prop("Post",x,3.5,-1.7,.16,7,.16,wood)
-        prop("Eye",x*.16,4.55,.2,.12,.14,.09,rgb(41,28,23))
     end
-    prop("Coat",0,2.6,-.5,1.94,2.7,1.2,tint)
-    prop("Face",0,4.46,-.5,1.38,1.4,1.36,rgb(182,126,87))
-    prop("Cap",0,5.13,-.5,1.61,.43,1.55,gold)
+    figures.vendor(prop,key,tint)
     local fascia=prop("Counter sign",0,6.39,2.38,5.7,1.29,.18,tint)
     local g=Instance.new("SurfaceGui",fascia)
     g.Face=Enum.NormalId.Back
@@ -984,7 +1003,7 @@ booth(96,1,"Reunite","TARA • RESCUE","Reunite group",green)
 booth(119,-1,"Shop","TREK KIT","Shop with coins",red)
 local updateErrands=require(script.Parent:WaitForChild("Encounters"))(map,points,states,commit,notice)
 local updateStats=require(script.Parent:WaitForChild("TrailStats"))
-print("[Yatra RC1] Trail goals and wayside rounds ready")
+print("[Yatra RC2] Trail goals, summit and shared weather ready")
 require(script.Parent:WaitForChild("Highlands"))(map,points,station)
 local testShelf=require(script.Parent:WaitForChild("Alpine"))(map,points[N],station)
 Routes.build(map,points[N],station)
@@ -1081,6 +1100,7 @@ if studio then
             sessions.resume(p)
             return
         end
+        if key=="Night" then Climate.force(forecast,"Night",os.clock()) return end
         local override=({Rain="Thunderstorm",Fog="Fog",Snow="Snow",Clear="Clear"})[key]
         if override then Climate.force(forecast,override,os.clock()) return end
         if key~="Rescue" and key~="Cold" then
@@ -1108,8 +1128,8 @@ if studio then
             reset(p,p.Character)
             return
         end
-        if key=="Night" or key=="Asha" or key=="Slide" or key=="Snowfall" then
-            local site=({Night=5,Asha=4,Slide=3,Snowfall=5})[key]
+        if key=="Asha" or key=="Slide" or key=="Snowfall" then
+            local site=({Asha=4,Slide=3,Snowfall=5})[key]
             s.k,s.registered,s.stamped,s.visited,s.gear=site,true,true,true,true
             s.charge=150
             if key=="Asha" then s.guide=0 end
@@ -1254,14 +1274,9 @@ while true do
             local step=math.min(N-1,math.floor(u))
             local foot=points[step]:Lerp(points[step+1],u-step)
             if fell or lost or (s.branch==0 and s.lake==0 and offTrail) then
-                if lost and s.lake==1 and Dome.fatalGap(-relative.X,relative.Y) then
-                    s.hp,s.footing,s.tether,s.run=0,nil,nil,false
-                    Climb.release(s,root)
-                    hum.BreakJointsOnDeath=false
-                    p:SetAttribute("Health",0)
-                    hum.Health=0
-                    notice(p,"Crevasse fall • Returning to camp")
-                elseif s.registered then collapse(p,s,char,root) else reset(p,char) end
+                local crevasse=lost and s.lake==1 and Dome.fatalGap(-relative.X,relative.Y)
+                collapse(p,s,char,root,crevasse)
+                if crevasse then notice(p,"Crevasse fall") end
                 index=stops[s.k]
                 u=index
             elseif s.branch==0 and s.lake==0 then
@@ -1301,15 +1316,13 @@ while true do
                 if clock-s.ridgeEntry<5 then
                     ridge,beat="entry",math.ceil(5-clock+s.ridgeEntry)
                 else
-                    if (ridge=="gust" or ridge=="warn") and clock-s.ridgeEntry<5+(clock%25-15) then
-                        ridge,beat="lull",math.ceil(40-clock%25)
-                    end
+                    ridge,beat=Dome.ridge(-relative.X,clock,s.ridgeEntry)
                     sky=ridge=="gust" and "Blizzard" or "Snow"
                 end
             end
             p:SetAttribute("RidgeStorm",ridge)
             p:SetAttribute("GustDirection",ridge=="gust" and -beat or 0)
-            local night=Climate.night(s,index)
+            local night=Climate.night(forecast)
             local rain=sky=="Rain" or sky=="Thunderstorm"
             p:SetAttribute("Weather",sky)
             p:SetAttribute("Night",night)
@@ -1475,7 +1488,7 @@ while true do
                 elseif s.guide==1 and index>=72 then hint="Asha • Ring the orange beacon bell at 9.9 km"
                 elseif s.guide==2 and index<=99 then hint="Asha • Check in with Tara at Linchauli"
                 elseif index>=70 and index<=73 and s.guide==0 then hint="Rambara • Meet Asha at the help booth"
-                elseif night and not s.light and s.gear then hint="Night section • Torch [F] or Bag • Rest to charge" end
+                elseif night and not s.light and s.gear then hint="Night • Torch [F] or Bag • Rest to charge" end
             end
             if not ridge and seconds<=6 and coming~="Clear" and not alert and not summit and not s.rope then
                 hint=Climate.localSky(coming,index).." in "..seconds.."s • Check your layer"

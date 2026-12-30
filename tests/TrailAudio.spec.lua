@@ -1,0 +1,32 @@
+local file=assert(io.open("src/client/TrailLife.client.luau"))
+local source=file:read("*a")
+file:close()
+local code=assert(source:match("(local voice,voiceOrigin.-)local bells="))
+local function noop() end
+local recorded,spoken,clips,asset=0,0,{}
+local function object(kind)
+    return {Stop=noop,Play=function(self)
+        if kind=="AudioTextToSpeech" then
+            assert(self.Text=="हर हर महादेव!" and self.VoiceId=="601")
+            spoken=spoken+1
+        end
+    end}
+end
+local env=setmetatable({
+    Instance={new=object},UDim2={fromOffset=noop,fromScale=noop},Enum={Font={}},V=noop,rgb=noop,
+    game={GetService=function()return {AddItem=noop} end},
+    store={FindFirstChild=function()return {FindFirstChild=function(_,k)return clips[k] end} end},
+    workspace={GetAttribute=function()return asset end,GetAttributeChangedSignal=function()return {Connect=noop} end},
+    rng={NextInteger=function(_,lo,hi)assert(lo==1 and hi==1)return 1 end},
+    play=function(_,name)assert(name=="Palki2")recorded=recorded+1 end,
+    warn=error
+},{__index=_G})
+local chant,update,music=assert(load(code.." return chant,soundtrack,music","audio","t",env))()
+chant({})
+clips.Palki2={Name="Palki2",IsA=function()return true end,SoundId="rbxassetid://15"}
+chant({})
+assert(spoken==1 and recorded==1 and not music.SoundId)
+asset=12345
+update()
+assert(music.SoundId=="rbxassetid://12345" and music.Looped)
+print("Palki voice fallback, sparse recorded clips and music configuration passed")
