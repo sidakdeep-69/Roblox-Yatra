@@ -65,6 +65,17 @@ return function(char,s)
         attach(torso,pack*C(sign*.53,-.06,.66),V(.22,.18,.08),rgb(189,199,196),M.Metal)
     end
     attach(torso,pack*C(0,-.28,.5),V(1.37,.83,.26),ochre)
+    -- Sew a row of earned pins onto the rear pocket. In climbing gear
+    -- shift the row below the rope coil. Pins never grant equipment stats.
+    local pinY=mountain and -.55 or -.33
+    local function pin(x,name,color)
+        local base=pack*C(x,pinY,.657)
+        attach(torso,base,V(.19,.19,.045),dark).Name=name
+        attach(torso,base*C(0,0,.03)*R(0,0,math.pi/4),V(.115,.115,.03),color,M.Metal)
+    end
+    if (s.album or 0)>=3 then pin(-.26,"Jhula pin",rgb(120,225,188)) end
+    if (s.album or 0)>=7 then pin(0,"Kedarnath pin",rgb(255,208,97)) end
+    if (s.summits or 0)>0 then pin(.26,"Dome pin",rgb(188,230,255)) end
     attach(torso,pack*C(0,.89,0),V(1.96,.55,.55),ochre).Shape=Enum.PartType.Cylinder
     for _,side in ipairs({-1,1}) do
         attach(torso,pack*C(side*.55,.25,.48),V(.13,1.59,.14),rgb(224,191,127))

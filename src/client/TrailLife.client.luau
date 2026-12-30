@@ -16,7 +16,8 @@ local regions={MuleCall={0,2.65},Temple={3,9.85},Stop={10,13.82},
     MuleBell={14,15.32},Danda={15.5,15.87},Hoof={16.5,16.92},Axe={17.5,18.55}}
 local reel=Instance.new("Sound")
 local function loadReel()
-    local id=tonumber(workspace:GetAttribute("YatraFoley"))
+    local configured=workspace:GetAttribute("YatraFoley")
+    local id=configured==nil and 78571645220388 or tonumber(configured)
     if id and id>0 then
         reel.SoundId="rbxassetid://"..string.format("%.0f",id)
         task.spawn(function()

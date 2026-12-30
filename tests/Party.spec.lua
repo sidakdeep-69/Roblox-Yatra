@@ -86,3 +86,14 @@ test.request(b,"Disband",nil,202)
 assert(#rosters[b]==2)
 test.request(a,"Disband",nil,203)
 assert(#rosters[a]==0 and #rosters[b]==0)
+s.branch,t.branch=0,0
+local beforeA,beforeB=s.coins,t.coins
+team.gate(a,101)
+team.gate(b,101)
+assert(s.coins==beforeA+40 and t.coins==beforeB+40)
+t.k=4
+team.gate(a,102)
+assert(s.coins==beforeA+40 and t.coins==beforeB+40)
+t.k=5
+team.gate(b,102)
+assert(s.teamDay==102 and t.teamDay==102 and s.coins==beforeA+80)

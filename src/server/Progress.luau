@@ -7,15 +7,141 @@ local limits={coins=1000000000,meds=4,bottles=4,snacks=4,k=7,delivery=3,album=7,
 -- v1 has no field journal. Keep reading it and upgrade on the next write.
 local journal={mode=2,charge=150,guide=3,cleanup=7,spring=1,photoFalls=1,photoPeak=1,
     photoChora=1,photoVasuki=1,lake=2,lakeStage=3,hardWins=1000000,nightWins=1000000}
-local optional={giftIndex=7,questDay=1000000,weekStart=200000,weekCount=3,lookChoice=10,ownsPack=1,ownsTools=1,ownsJacket=1,passStyle=6,style=6,ownsGreen=1,ownsBlue=1,ownsWhite=1}
+local optional={
+    teamDay=1000000,errandDay=1000000,errandMask=127,goalXP=1000000000,guided=1,
+    dailyPeriod=1000000,dailyMask=131071,weeklyPeriod=200000,weeklyMask=131071,
+    giftIndex=7,questDay=1000000,weekStart=200000,weekCount=3,lookChoice=10,ownsPack=1,ownsTools=1,ownsJacket=1,passStyle=6,style=6,ownsGreen=1,ownsBlue=1,ownsWhite=1}
 local climb={suit=3,ownsRed=1,ownsBlack=1,down=1,summits=1000000,returns=1000000,mirror=1}
 local function default(k) return k=="charge" and 150 or 0 end
+-- The six gate bits are followed by repair, delivery, guiding,
+-- darshan and seven errands.
+-- Track transitions on the server. A login, a repeat prompt or a new day
+-- must never turn a previous stamp into a newly completed objective.
+local function activities(s)
+    if not s.registered then return 0 end
+    return 2^(s.k-1)-1+(s.repaired and 64 or 0)+(s.delivery==3 and 128 or 0)
+        +(s.guide==3 and 256 or 0)+(s.finished and 512 or 0)
+end
+local function count(mask)
+    local n=0
+    while mask>0 do
+        n=n+mask%2
+        mask=math.floor(mask/2)
+    end
+    return math.floor(n)
+end
+local function gates(m) return count(m%64) end
+local function service(m) return count(math.floor(m/64)%8) end
+local function finish(m) return math.floor(m/512)%2 end
+local function higher(m) return count(math.floor(m/2)%32) end
+local function errands(m) return count(math.floor(m/1024)) end
+local dailyGoals={
+    {"Cross different gates",2,gates},
+    {"Repair, deliver or guide",1,service},
+    {"Reach Bheembali or a later gate",1,higher},
+    {"Help at two stops",2,errands},
+}
+local weeklyGoals={
+    {"Cross different gates",5,gates},
+    {"Repair, deliver or guide",2,service},
+    {"Finish a registered trek",1,finish},
+    {"Help at five stops",5,errands},
+}
+local function objective(s,period,key,catalog,bonus,events)
+    local goal=catalog[period%#catalog+1]
+    local when=s[key.."Period"] or 0
+    local field=key.."Mask"
+    local mask=when==period and (s[field] or 0) or 0
+    local before=goal[3](mask)
+    if events then
+        if when>period or before>=goal[2] then return end
+        for _,bit in ipairs(events) do
+            if math.floor(mask/bit)%2==0 then mask=mask+bit end
+        end
+        s[key.."Period"],s[field]=period,mask
+        if goal[3](mask)>=goal[2] then
+            s.goalXP=math.min(1000000000,(s.goalXP or 0)+bonus)
+        end
+        return
+    end
+    local done=before>=goal[2]
+    local progress=done and "✓" or (before.."/"..goal[2])
+    return progress.."  "..goal[1].."  +"..bonus.." XP"
+end
+local function recordGoals(s,utc)
+    if s.preview then return end
+    local day=math.floor(utc/86400)
+    local before,after=s._activities or 0,activities(s)
+    local errandsNow=s.errandDay==day and (s.errandMask or 0) or 0
+    local errandsThen=s._errandDay==day and (s._errandMask or 0) or 0
+    s._activities=after
+    s._errandDay,s._errandMask=day,errandsNow
+    before,after=before+1024*errandsThen,after+1024*errandsNow
+    if s.guide==3 then s.guided=1 end
+    if before==after then return end
+    local events={}
+    for i=0,16 do
+        local bit=2^i
+        if math.floor(before/bit)%2==0 and math.floor(after/bit)%2==1 then
+            events[#events+1]=bit
+        end
+    end
+    if #events==0 then return end
+    objective(s,day,"daily",dailyGoals,50,events)
+    objective(s,math.floor((day+3)/7),"weekly",weeklyGoals,150,events)
+end
+
+-- Permanent progress drives XP directly, giving old saves credit without
+-- paying twice on replay. Every credited page matches Passport.has().
+local titles={{20,"Dome Legend"},{15,"Summit Guide"},{10,"Glacier Scout"},
+    {7,"Ridge Walker"},{5,"Trail Keeper"},{3,"Valley Guide"},{1,"Yatri"}}
+local function experience(s)
+    local pages=s.album+(s.album>=3 and 1 or 0)+(s.stone and 1 or 0)
+        +(s.ridge and 1 or 0)+s.mirror+(s.summits>0 and 1 or 0)
+    local xp=pages*25+(s.album==7 and 75 or 0)+(pages==12 and 150 or 0)
+        +(s.everRepaired and 25 or 0)+(s.everDelivered and 50 or 0)
+        +(s.guided==1 and 50 or 0)+count(s.cleanup)*15
+        +(s.spring+s.photoFalls+s.photoPeak)*15
+        +s.trips*50+s.nightWins*25+s.hardWins*50
+        +s.summits*100+s.returns*75+(s.goalXP or 0)
+    return xp,pages
+end
+-- Character resets and admin preview can swap the state for the same Player.
+-- Cache only the most recent publication, never the authoritative profile.
+local published=setmetatable({},{__mode="k"})
+function Progress.publish(p,s,utc)
+    local day=math.floor(utc/86400)
+    local last=published[p]
+    if last and last.state==s and last.day==day and last.revision==s._goalRevision then return end
+    local xp,pages=experience(s)
+    local level=math.floor(xp/100)+1
+    for _,row in ipairs(titles) do
+        if level>=row[1] then p:SetAttribute("Title",row[2]) break end
+    end
+    p:SetAttribute("XP",xp)
+    p:SetAttribute("Level",level)
+    p:SetAttribute("LevelXP",xp%100)
+    p:SetAttribute("NextXP",100)
+    p:SetAttribute("DailyGoal",objective(s,day,"daily",dailyGoals,50))
+    p:SetAttribute("WeeklyGoal",objective(s,math.floor((day+3)/7),"weekly",weeklyGoals,150))
+    local passport=pages.."/12 pages  •  +25 XP each"
+    if pages==12 then passport="✓ 12/12 pages  •  +150 XP"
+    elseif s.album==7 then passport=pages.."/12 pages  •  All pages +150 XP"
+    else passport=passport.."  •  7 stamps +75 XP" end
+    p:SetAttribute("PassportGoal",passport)
+    published[p]={state=s,day=day,revision=s._goalRevision}
+end
+
 function Progress.init(s)
+    s.teamDay=s.teamDay or 0
+    s.errandDay,s.errandMask=s.errandDay or 0,s.errandMask or 0
     for k in pairs(climb) do s[k]=s[k] or (k=="suit" and 1 or 0) end
     for k in pairs(journal) do s[k]=s[k] or default(k) end
     for _,key in ipairs(booleans) do s[key]=s[key] or false end
     for key in pairs(limits) do s[key]=s[key] or 0 end
     s.receipts=s.receipts or {}
+    s._activities=activities(s)
+    s._errandDay,s._errandMask=s.errandDay,s.errandMask
     return s
 end
 function Progress.encode(s)
@@ -109,6 +235,9 @@ function Progress.restore(s,d)
     end
     -- Retired lookouts have no equivalent safe spawn on the new mountain.
     if d.version<3 then s.lake,s.lakeStage=0,0 end
+    s._activities=activities(s)
+    s._errandDay,s._errandMask=s.errandDay,s.errandMask
+    if s.guide==3 then s.guided=1 end
     s.layer=d.layer
     s.receipts={}
     for id,product in pairs(d.receipts) do s.receipts[id]=product end
@@ -120,6 +249,7 @@ function Progress.restart(s,fresh)
     new.registered,new.stamped,new.visited,new.repaired,new.darshan,new.finished=false,false,false,false,false,false
     new.lake,new.lakeStage,new.guide,new.mode=0,0,0,0
     new.down=0
+    new._activities=0
     new.charge=75*(new.suit+1)
     return new
 end
@@ -128,18 +258,20 @@ function Progress.current(s)
     if s.finished then return 7 end
     return math.min(s.k,6)
 end
-function Progress.record(s)
+function Progress.record(s,utc)
     s.album=math.max(s.album,Progress.current(s))
     s.everRepaired=s.everRepaired or s.repaired
     s.everDelivered=s.everDelivered or s.delivery==3
+    recordGoals(s,utc or os.time())
+    s._goalRevision=(s._goalRevision or 0)+1
 end
-function Progress.finish(s)
+function Progress.finish(s,utc)
     s.darshan=true
     if not s.registered or not s.stamped or s.k~=7 or s.finished then return false end
     s.trips=s.trips+1
     s.finished=true
     if s.mode==1 then s.nightWins=s.nightWins+1 elseif s.mode==2 then s.hardWins=s.hardWins+1 end
-    Progress.record(s)
+    Progress.record(s,utc)
     return true
 end
 Progress.gifts={50,75,100,125,150,200,350}
