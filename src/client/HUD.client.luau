@@ -93,7 +93,7 @@ do
     local status=label(box,8,49,292,30,"Opening trail…")
     local track=widget(box,"Frame","Progress",14,83,280,8,rgb(53,85,88))
     local fill=widget(track,"Frame","Ready",0,0,1,8,gold)
-    local tip=label(box,10,97,288,47,"Walk to save stamina. Sprint only when you need it.")
+    local tip=label(box,10,97,288,47,"Register at the left desk, then collect your free yellow kit.")
     task.spawn(function()
         local start=time()
         repeat
@@ -108,7 +108,7 @@ do
             fill.Size=xy(70*stage,8)
             status.Text=({"Preparing valley","Finding camp","Opening passport","Checking ground","Ready"})[stage+1]
             if stage==4 then break end
-            if time()-start>4 then tip.Text="Open your passport to take a photo on any page." end
+            if time()-start>4 then tip.Text="Bag → Goals tracks your XP. Striped posts offer optional jobs." end
             task.wait(.15)
         until time()-start>25
         task.wait(.25)
@@ -148,7 +148,7 @@ if run:IsStudio() then
         clock,frames,worst=clock+dt,frames+1,math.max(dt,worst)
         if clock>=15 then
             local ok,mb=pcall(function() return game:GetService("Stats"):GetTotalMemoryUsageMb() end)
-            print("[Yatra C5.5] FPS / worst frame ms / client MB / detail",
+            print("[Yatra Release] FPS / worst frame ms / client MB / detail",
                 math.floor(frames/clock),math.floor(worst*1000),ok and math.floor(mb) or "?",detail)
             clock,frames,worst=0,0,0
         end
@@ -180,11 +180,12 @@ local function openPassport()
     menu.Visible=false
     passport.Visible=true
 end
-local title=label(menu,12,7,166,32,"TREK KIT")
+local openGoals
+local title=button(menu,9,3,166,37,"Trail goals",function() openGoals() end)
 title.TextColor3=ink
 title.BackgroundColor3=gold
 title.BackgroundTransparency=0
-Instance.new("UICorner",title)
+
 button(menu,261,5,45,41,"Close",toggle)
 button(menu,158,299,146,44,"★ Daily gifts",function()
     openPassport()
@@ -209,6 +210,55 @@ do
     button(styles,8,250,290,44,"Back",function() styles.Visible=false end)
     button(menu,184,7,67,32,"Poles",function() styles.Visible=true end)
     menu:GetPropertyChangedSignal("Visible"):Connect(function() styles.Visible=false end)
+end
+-- A single panel inside the scaled bag keeps the trail HUD clear on phones.
+do
+    local goals=widget(menu,"Frame","Trail goals",0,0,314,352,ink)
+    goals.BackgroundTransparency=0
+    goals.ZIndex=12
+    goals.Visible=false
+    goals.Active=true
+    local banner=widget(goals,"Frame","Passport strip",0,0,314,47,gold)
+    local rank=label(banner,10,4,210,39,"")
+    rank.TextColor3=ink
+    rank.TextXAlignment=Enum.TextXAlignment.Left
+    button(banner,235,4,73,39,"Back",function() goals.Visible=false end)
+    local xp=label(goals,10,50,294,22,"")
+    local rail=widget(goals,"Frame","Level track",12,76,290,7,rgb(68,95,97))
+    local bar=widget(rail,"Frame","Progress",0,0,1,7,gold)
+    local rows={}
+    for i,heading in ipairs({"TODAY","WEEK","PAGES","JOBS","PARTY"}) do
+        local strip=widget(goals,"Frame",heading,8,91+(i-1)*43,298,40,i%2==1 and rgb(29,63,65) or rgb(24,52,56))
+        local key=label(strip,4,2,52,36,heading)
+        key.TextColor3=gold
+        rows[i]=label(strip,62,2,229,36,"")
+        rows[i].TextXAlignment=Enum.TextXAlignment.Left
+    end
+    local status=label(goals,8,308,298,39,"")
+    local function update()
+        local level=get("Level") or 1
+        local progressXP=get("LevelXP") or 0
+        local cap=math.max(1,get("NextXP") or 100)
+        local save=get("SaveStatus") or "Loading passport…"
+        title.Text="Goals  •  Lv "..level.."   ›"
+        if save:find("failed") then title.Text="Save failed • Goals" end
+        rank.Text="Lv "..level.."   /   "..(get("Title") or "Yatri")
+        xp.Text=(get("XP") or 0).." XP   •   "..(cap-progressXP).." XP to level "..(level+1)
+        bar.Size=UDim2.fromScale(math.clamp(progressXP/cap,0,1),1)
+        rows[1].Text=get("DailyGoal") or "Opening daily goal…"
+        rows[2].Text=get("WeeklyGoal") or "Opening weekly goal…"
+        rows[3].Text=get("PassportGoal") or "Register at Gaurikund"
+        local errand=get("ErrandHint") or ""
+        rows[4].Text=(get("ErrandCount") or 0).."/7  "..(errand~="" and errand or "Find striped posts • +25 coins each day per stop")
+        rows[5].Text=get("TeamBonus") and "✓ Team bonus collected today" or "Reach a gate together • +40 coins daily"
+        status.Text=(get("summits") or 0).." summits  •  "..(get("trips") or 0).." treks  •  "..save
+    end
+    openGoals=function() goals.Visible=true update() end
+    menu:GetPropertyChangedSignal("Visible"):Connect(function() goals.Visible=false end)
+    for _,key in ipairs({"Level","Title","XP","LevelXP","NextXP","DailyGoal","WeeklyGoal","PassportGoal","ErrandCount","ErrandHint","TeamBonus","summits","trips","SaveStatus"}) do
+        player:GetAttributeChangedSignal(key):Connect(update)
+    end
+    update()
 end
 local stamps=button(menu,10,42,180,37,"Passport",openPassport)
 stamps.BackgroundColor3=rgb(40,75,76)
@@ -574,7 +624,6 @@ local function refresh()
     pack.Text=input.TouchEnabled and "Bag • Pass" or "Bag  [B]"
     local f,w=get("snacks") or 0,get("bottles") or 0
     stamps.Text="Passport   "..(get("StampCount") or 0).."/7"..(get("DailyReady") and "   •   Gift" or "")
-    title.Text=get("SaveStatus") or "Loading passport…"
     story.Text=get("stamped") and "Dadaji shared his last paratha with a traveller here." or
         (get("visited") and "Dadaji stopped by these falls. I heard them too." or "One page left in Dadaji’s old passport.")
     weight.Text=get("gear") and ((f+w+(get("meds") or 0)).."/"..(3+(get("suit") or 1)).." slots  •  "..(get("Weight") or 0).."/"..(3+(get("suit") or 1)).." kg"..(get("repaired") and "  •  Seva ✓" or "")) or "Pick up your kit in Gaurikund"
@@ -582,6 +631,8 @@ local function refresh()
     buttons.Layer.Text="Layer • "..(get("layer") or "none")
     if get("Darshan") then story.Text="Kedarnath • Darshan complete"
     elseif get("delivery")==3 then story.Text="Bheembali • Dadaji brought the first aid kit." end
+    local job=get("ErrandHint")
+    if job and job~="" then story.Text=job end
     buttons.Eat.Text="Paratha  ×"..f
     buttons.Drink.Text="Water  ×"..w
     buttons.Danda.Text=get("danda") and "Stow danda" or "Use danda"
@@ -589,7 +640,7 @@ local function refresh()
     note.Text=get("Notice") or ""
     note.Visible=note.Text~="" and not menu.Visible and not passport.Visible and not journal.Visible and not kits.Visible
 end
-for _,key in ipairs({"RidgeStorm","Clip","Oxygen","down","suit","mode","Weather","Night","Charge","guide","LakePercent","SaveStatus","StampCount","branch","RidgePercent","DailyReady","Darshan","coins","meds","delivery","layer","Altitude","Goal","Hint","Running","Km","snacks","bottles","visited","gear","danda","stamped","registered","repaired","Weight","light","Notice"}) do
+for _,key in ipairs({"ErrandHint","RidgeStorm","Clip","Oxygen","down","suit","mode","Weather","Night","Charge","guide","LakePercent","SaveStatus","StampCount","branch","RidgePercent","DailyReady","Darshan","coins","meds","delivery","layer","Altitude","Goal","Hint","Running","Km","snacks","bottles","visited","gear","danda","stamped","registered","repaired","Weight","light","Notice"}) do
     player:GetAttributeChangedSignal(key):Connect(refresh)
 end
 menu:GetPropertyChangedSignal("Visible"):Connect(refresh)

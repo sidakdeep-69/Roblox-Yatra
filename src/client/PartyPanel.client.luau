@@ -61,6 +61,18 @@ local function row(str,fn)
     list.CanvasSize=xy(0,y+50)
     return o
 end
+local lastInvite=-30
+local function inviteFriends()
+    if os.clock()-lastInvite<5 then return end
+    lastInvite=os.clock()
+    local ok,opened=pcall(function()
+        local social=game:GetService("SocialService")
+        if not social:CanSendGameInviteAsync(me) or not panel.Visible then return false end
+        social:PromptGameInvite(me)
+        return true
+    end)
+    if not ok or not opened then note.Text="Friend invites unavailable. Invite players here instead." end
+end
 local stats,bars={},{}
 render=function()
     list:ClearAllChildren()
@@ -95,8 +107,9 @@ render=function()
         if group[1]==me then row("Disband party",function() send("Disband") end) end
         row("Leave party",function() send("Leave") end)
     end
-    row("Stay close for warmth. Help at Meena’s parcel desk or Asha’s booth together for +30 coins.")
+    row("Cross a gate together for +40 coins daily. Share warmth and earn +30 on team missions.")
     if #group<4 and (#group==0 or group[1]==me) then
+        row("Invite Roblox friends",inviteFriends)
         local found=false
         for _,q in ipairs(Players:GetPlayers()) do
             if q~=me and not table.find(group,q) then

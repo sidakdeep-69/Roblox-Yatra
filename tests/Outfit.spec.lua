@@ -27,6 +27,9 @@ for _,names in ipairs({"Head Torso Right_Arm Left_Arm Right_Leg Left_Leg",
         outfit(rig,{gear=true,lake=stage>0 and 1 or 0,lakeStage=stage,layer="none"})
         assert(#parts==#welds and #parts>count)
         count=#parts
+        parts,welds={},{}
+        outfit(rig,{gear=true,lake=stage>0 and 1 or 0,lakeStage=stage,layer="none",album=7,summits=1})
+        assert(#parts==count+6 and #welds==#parts)
         for i,p in ipairs(parts) do
             assert(welds[i].Part0 and welds[i].Part1==p and welds[i].Parent==p)
             assert(p.Massless and not p.CanCollide and not p.CanTouch and not p.CanQuery)

@@ -19,6 +19,11 @@ function mt.__mul(a,b)
 end
 function obj:Lerp(b,t)return self+(b-self)*t end
 function obj:Cross()return {Unit=v(1,0,0)} end
+local rings={}
+function obj:GetTagged(tag)
+    assert(tag=="YatraBell")
+    return rings
+end
 local weather,night,gust="Clear",false,0
 function obj:GetAttribute(key)
     if key=="GustDirection" then return gust end
@@ -83,12 +88,38 @@ local pos=v(0,80,-55*36)
 assert(cycle(pos,3,0)==0)
 mode="Grass"
 assert(cycle(pos,3,5)>40)
+meadow(pos,1,5)
+assert(not colony)
+meadow(pos,3,5)
+assert(colony and not colony.night and #colony==3)
+flutter(6)
+local daytime=colony.group
+night=true
+meadow(pos,2,7)
+assert(daytime.dead and colony.night and #colony==6)
+flutter(8)
+local nocturnal=colony.group
+weather="Rain"
+meadow(pos,2,9)
+assert(nocturnal.dead and not colony)
+night,weather=false,"Clear"
 assert(cycle(pos,1,10)<=21)
 assert(cycle(nil,1,15)==0)
 mode="Water"
 assert(cycle(pos,2,20)==0)
 mode="Snow"
 assert(cycle(v(-900,1000,-7684),2,25)>30)
+local function hasDetail(name)
+    for _,p in ipairs(parts) do
+        if p.Name==name and p.Parent.Parent==world then return true end
+    end
+    return false
+end
+assert(hasDetail("Wind crust"))
+mode="Glacier"
+assert(cycle(v(-900,1000,-6584),2,30)>30)
+assert(hasDetail("Glacial fin") and not hasDetail("Wind crust"))
+mode="Snow"
 local ridge=v(500,2800,-9884)
 for step,value in ipairs({1,-1,0}) do
     gust=value
@@ -106,6 +137,19 @@ end
 assert(cycle(nil,2,51)==0)
 for _,i in ipairs({0,12,17,25,30,144}) do assert(patch(i,2,false)==false) end
 for _,i in ipairs({68,80,98}) do assert(patch(i,1,true)==false) end
+for _,stop in ipairs({0,24,48,72,96,120,144}) do
+    local ring={Name="Ghanta",Position=pos,loaded=true,GetAttribute=function()return stop end,
+        IsDescendantOf=function(self)return self.loaded end}
+    rings={ring,{Name="Ridge bell"}}
+    bells(pos)
+    local group=garlands[ring]
+    assert(group and group.Parent==world and not garlands[rings[2]])
+    bells(pos)
+    assert(group==garlands[ring])
+    ring.loaded=false
+    bells(pos)
+    assert(not next(garlands) and group.dead)
+end
 fly(pos,2,0)
 assert(#birds==2 and birds[2].group.Parent==world)
 fly(pos,1,1)
@@ -120,7 +164,7 @@ assert(not birds[1].group.Parent)
 for _,p in ipairs(parts) do
     assert(p.Anchored and p.CanTouch==false and p.CanCollide==false and p.CanQuery==false and p.CastShadow==false)
 end
-print("Landscape retry, budgets, teleports, route exclusions, weather and cleanup passed")
+print("Landscape retry, budgets, teleports, route exclusions, weather, meadow, garlands, glacier and cleanup passed")
 ]==]
 assert(load(source))
 local before=assert(source:match("^(.-)local nextPatch=0"))

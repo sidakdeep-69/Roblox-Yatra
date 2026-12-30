@@ -44,6 +44,31 @@ function Party.new(states,send,save)
         end
         return false
     end
+    -- Both players must have legitimately reached the same gate. Only the
+    -- server checkpoint transition calls this. Inviting alone gives no coins.
+    function api.gate(p,day)
+        local g,a=groups[p],states[p]
+        if not g or not a or a.preview or not a.registered or a.k<2 then return end
+        local mates={}
+        for _,q in ipairs(g) do
+            local b=states[q]
+            if q~=p and b and b.registered and b.k==a.k and not b.preview and
+                b.lake==0 and b.branch==0 and near(p,q,24) then
+                mates[#mates+1]=q
+            end
+        end
+        if #mates==0 then return end
+        mates[#mates+1]=p
+        for _,q in ipairs(mates) do
+            local b=states[q]
+            if (b.teamDay or 0)<day then
+                b.teamDay=day
+                b.coins=math.min(1000000000,b.coins+40)
+                save(q,b)
+                send(q,"Note","Together at the gate • +40 daily coins")
+            end
+        end
+    end
     local supplies={Food={"snacks","food",48},Water={"bottles","water",55},Medicine={"meds","hp",45}}
     function api.request(p,key,q,t)
         if not states[p] or type(key)~="string" or #key>16 then return end

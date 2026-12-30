@@ -521,7 +521,11 @@ end
 -- Bind server actions to world positions. No client can request a stamp, a
 -- repair or new inventory through the equipment remote.
 local function commit(p,s)
+    local old=s.album
     Progress.record(s)
+    if s.gear and p.Character and ((old<3 and s.album>=3) or (old<7 and s.album>=7)) then
+        outfit(p.Character,s)
+    end
     sessions.changed(p)
 end
 local party=require(script.Parent:WaitForChild("Party")).start(states,commit)
@@ -748,6 +752,7 @@ local function act(p,key,anchor,radius,choice)
                 reset(p,char)
             elseif event then
                 if event=="PhotoDome" then
+                    if dirty then outfit(char,s) end
                     local pos=root.Position
                     root.CFrame=CFrame.lookAt(pos,V(points[N].X,pos.Y,points[N].Z))
                     p:SetAttribute("SummitView",os.clock())
@@ -779,6 +784,7 @@ local function act(p,key,anchor,radius,choice)
         return
     elseif key=="Darshan" then
         local completed=Progress.finish(s)
+        if completed then outfit(char,s) end
         s.hp,s.warmth,s.energy=100,100,100
         commit(p,s)
         notice(p,completed and "7 / 7 • Dadaji, I brought your passport home." or "Darshan • Take a quiet moment here.")
@@ -843,8 +849,11 @@ local function act(p,key,anchor,radius,choice)
         if choice==4 or choice==5 then outfit(char,s) end
         return
     end
-    local previous=s.delivery
+    local previous,wasStamped=s.delivery,s.stamped
     local message=Trek.act(s,key)
+    if key=="Stamp" and not wasStamped and s.stamped then
+        party.gate(p,math.floor(os.time()/86400))
+    end
     if anchor and s.delivery~=previous then
         party.mission(p,"delivery",previous,function(b) Trek.contract(b,key) end)
     end
@@ -973,6 +982,9 @@ booth(47,1,"Shop","सामान • SUPPLIES","Shop with coins",green)
 booth(72,1,"Meet","ASHA • HELP","Offer to guide",red)
 booth(96,1,"Reunite","TARA • RESCUE","Reunite group",green)
 booth(119,-1,"Shop","TREK KIT","Shop with coins",red)
+local updateErrands=require(script.Parent:WaitForChild("Encounters"))(map,points,states,commit,notice)
+local updateStats=require(script.Parent:WaitForChild("TrailStats"))
+print("[Yatra RC1] Trail goals and wayside rounds ready")
 require(script.Parent:WaitForChild("Highlands"))(map,points,station)
 local testShelf=require(script.Parent:WaitForChild("Alpine"))(map,points[N],station)
 Routes.build(map,points[N],station)
@@ -1259,6 +1271,7 @@ while true do
                     s.k=s.k+1
                     commit(p,s)
                     if s.registered then
+                        party.gate(p,math.floor(os.time()/86400))
                         local reward=Progress.quest(s,os.time())
                         if reward>0 then commit(p,s) end
                         notice(p,reward>0 and ("Checkpoint challenge • +"..reward.." coins") or s.k==7 and "Kedarnath • Enter for your final stamp" or (names[s.k].." • Passport stamped"))
@@ -1444,7 +1457,11 @@ while true do
             elseif index>=140 then hint="Kedarnath ahead • Follow the lamps" end
             p:SetAttribute("Darshan",s.darshan==true)
             p:SetAttribute("StampCount",Progress.current(s))
-            local today=math.floor(os.time()/86400)
+            local utc=os.time()
+            local today=math.floor(utc/86400)
+            updateErrands(p,s,today)
+            Progress.publish(p,s,utc)
+            updateStats(p,s,today)
             p:SetAttribute("GiftIndex",s.giftIndex or 0)
             p:SetAttribute("QuestDone",s.questDay==today)
             p:SetAttribute("WeekCount",s.weekStart==math.floor((today+3)/7) and s.weekCount or 0)

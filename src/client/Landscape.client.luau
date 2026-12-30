@@ -103,6 +103,78 @@ local function drift(group,at)
     return dust
 end
 
+-- The tagged bottom ring is the only anchor for these decorations. Ignore
+-- the small ridge bell, which has no lintel. Stream out with the rig.
+local tags=game:GetService("CollectionService")
+local garlands={}
+local function dressBell(p,stop)
+    local group=Instance.new("Folder")
+    group.Name="Bell garland"
+    local saffron,ochre,red=rgb(235,128,32),rgb(255,198,60),rgb(162,43,31)
+    local frame=C(p.Position+V(0,2.15,0))
+    local rich=stop==144 or stop==0
+    local count=rich and 8 or 6
+    for j=-count,count do
+        local t=j/count
+        local x=t*1.82
+        local sag=(rich and .72 or .42)*(1-t*t)
+        local color=(j+stop/24)%5<2 and ochre or saffron
+        local size=rich and .33 or .42
+        part(group,"Marigold",V(size,size,.34),frame*C(x,-sag,.27),
+            color,M.Fabric).Shape=Enum.PartType.Ball
+    end
+    for s=-1,1,2 do
+        local post=frame*C(1.55*s,0,0)
+        local length=rich and 1.9 or .83+(stop/24+s)%3*.22
+        part(group,"Woven band",V(.4,.48,.54),post*C(0,-.54,0),red,M.Fabric)
+        for j=-1,1,2 do
+            part(group,"Golden thread",V(.42,.052,.56),post*C(0,-.54+.15*j,0),ochre,M.Fabric)
+        end
+        local tail=post*C(.18*s,-.6,.21)*R(-.12,0,.13*s)
+        part(group,"Saffron tie",V(.31,length,.072),tail*C(0,-length*.5,0),
+            stop%48==0 and saffron or red,M.Fabric)
+        part(group,"Woven hem",V(.32,.1,.082),tail*C(0,-length+.09,0),ochre,M.Fabric)
+    end
+    group.Parent=world
+    return group
+end
+local function bells(pos)
+    for p,group in pairs(garlands) do
+        if not pos or not p:IsDescendantOf(workspace) or (p.Position-pos).Magnitude>126 then
+            group:Destroy()
+            garlands[p]=nil
+        end
+    end
+    if not pos then return end
+    for _,p in ipairs(tags:GetTagged("YatraBell")) do
+        if not garlands[p] and p.Name=="Ghanta" and p:IsDescendantOf(workspace)
+            and (p.Position-pos).Magnitude<105 then
+            local stop=p:GetAttribute("Stop")
+            if stop then garlands[p]=dressBell(p,stop) end
+        end
+    end
+end
+
+-- Low, elongated snow ribs run with the crosswind. Blue ice blades stay
+-- on surveyed glacier patches. Both replace an outcrop at the same cost.
+local function alpinePatch(group,ground,rng,ice)
+    local base=ground*R(0,rng:NextNumber(-.18,.18),0)
+    local scale=rng:NextNumber(.79,1.22)
+    for i=0,2 do
+        local f=base*C(i*.41*scale,0,(i-1)*1.12*scale)
+        if ice then
+            local height=scale*rng:NextNumber(1.4,3.3)
+            part(group,"Glacial fin",V(1.3*scale,height,2.5*scale),
+                f*R(-.21,.11*i,.31)*C(0,height*.23,0),
+                rgb(139+13*i,182+8*i,201+6*i),M.Glacier,"WedgePart")
+        else
+            local length=scale*rng:NextNumber(4,8)
+            part(group,"Wind crust",V(length,.63*scale,1.72*scale),
+                f*R(0,.045*i,.03),rgb(209+4*i,223+3*i,236+2*i),M.Snow).Shape=Enum.PartType.Ball
+        end
+    end
+end
+
 local function patch(i,j,alpine)
     local rng=Random.new((alpine and 393001 or 7613)+i*103+j)
     local t=rng:NextNumber(.04,.96)
@@ -142,15 +214,20 @@ local function patch(i,j,alpine)
     group.Name=bank and "Shore" or alpine and "Moraine" or "Verge"
     local up=hit.Normal
     local right=up:Cross(V(0,0,1)).Unit
-    local frame=CFrame.fromMatrix(hit.Position-up*.08,right,up)*R(0,rng:NextNumber(0,6.28),0)
+    local ground=CFrame.fromMatrix(hit.Position-up*.08,right,up)
+    local frame=ground*R(0,rng:NextNumber(0,6.28),0)
+    local meadowAt
     local grass=m==M.LeafyGrass or m==M.Grass or m==M.Ground
     if not alpine and hit.Normal.Y>.79 and ((grass and u<126) or (bank and u<70 and rng:NextNumber()<.35)) then
         foliage(group,frame,rng,bank,u>84)
+        if u<72 and grass and up.Y>.92 and i%3==1 then meadowAt=hit.Position end
+    elseif alpine and (m==M.Glacier or (m==M.Snow and up.Y>.88 and rng:NextNumber()<.56)) then
+        alpinePatch(group,ground,rng,m==M.Glacier)
     else
         outcrop(group,frame,rng,bank,m==M.Snow)
     end
     group.Parent=world
-    return group
+    return group,nil,meadowAt
 end
 
 -- Fixed thermals above selected bends. The birds bank into the turn,
@@ -207,6 +284,69 @@ local function fly(pos,detail,now)
 end
 
 local active={}
+-- At most one small colony per client. Select a live, terrain-backed
+-- meadow near the player. The encounter ends as soon as the patch unloads.
+local colony
+local function meadow(pos,detail,now)
+    local night=player:GetAttribute("Night")==true
+    local clear=(player:GetAttribute("Weather") or "Clear")=="Clear"
+    local show=pos and detail>=2 and clear
+    if colony and (not show or night~=colony.night or active[colony.key]~=colony.slot
+        or (pos-colony.origin).Magnitude>72) then
+        colony.group:Destroy()
+        colony=nil
+    end
+    if not show or colony then return end
+    local nearest,choice=59
+    for key,slot in pairs(active) do
+        if slot.meadow then
+            local dist=(pos-slot.meadow).Magnitude
+            if dist<nearest then nearest,choice=dist,key end
+        end
+    end
+    if not choice then return end
+    local target=active[choice]
+    local group=Instance.new("Folder")
+    group.Name=night and "Fireflies" or "Butterflies"
+    colony={group=group,origin=target.meadow,slot=target,key=choice,night=night,start=now}
+    local anchor=C(target.meadow)
+    for i=1,(night and 6 or 3) do
+        if night then
+            local glow=part(group,"Glow",V(.12,.12,.12),anchor,rgb(226,249,113),M.Neon)
+            glow.Shape=Enum.PartType.Ball
+            colony[i]=glow
+        else
+            local tint=i==1 and rgb(247,172,52) or rgb(240,228,184)
+            local wings={}
+            for s=-1,1,2 do
+                wings[s]=part(group,"Wing",V(.43,.06,.54),anchor,tint,M.Fabric,"WedgePart")
+            end
+            colony[i]=wings
+        end
+    end
+    group.Parent=world
+end
+local function flutter(now)
+    if not colony then return end
+    local fade=math.min(1,(now-colony.start)*2)
+    for i,bug in ipairs(colony) do
+        local t=now*(.72+i*.08)+colony.key+i*2.1
+        local at=colony.origin+V(2.2*math.sin(t),3.8+.85*math.sin(t*2.7),1.73*math.cos(t))
+        if colony.night then
+            bug.CFrame=C(at)
+            bug.Transparency=1-fade*(.5+.5*math.sin(t*3.5))^2
+        else
+            local forward=V(2.2*math.cos(t),.48*math.cos(t*2.7),-1.73*math.sin(t))
+            local frame=CFrame.lookAt(at,at+forward)
+            local beat=.56+.59*math.sin(now*23+i*3)
+            for s=-1,1,2 do
+                bug[s].CFrame=frame*R(0,0,s*beat)*C(s*.21,0,0)
+                bug[s].Transparency=1-fade
+            end
+        end
+    end
+end
+
 local function refresh(pos,detail,now)
     local alpine=pos and pos.Z< -5184
     local index=pos and math.floor((-pos.Z-(alpine and 5184 or 0))/(alpine and 50 or 36)) or -100
@@ -222,8 +362,8 @@ local function refresh(pos,detail,now)
                 wanted[key]=true
                 local slot=active[key]
                 if budget>0 and (not slot or (slot.retry and slot.retry<=now)) then
-                    local group,dust=patch(i,j,alpine)
-                    active[key]={group=group,dust=dust,retry=group==nil and now+2 or nil}
+                    local group,dust,meadowAt=patch(i,j,alpine)
+                    active[key]={group=group,dust=dust,meadow=meadowAt,retry=group==nil and now+2 or nil}
                     budget=budget-1
                 end
             end
@@ -249,10 +389,13 @@ while player.Parent do
     local now=workspace:GetServerTimeNow()
     if now>=nextPatch then
         refresh(pos,detail,now)
+        bells(pos)
+        meadow(pos,detail,now)
         nextPatch=now+.15
     end
     fly(pos,detail,now)
-    task.wait(birds[1] and birds[1].group.Parent and .04 or .15)
+    flutter(now)
+    task.wait((colony or (birds[1] and birds[1].group.Parent)) and .04 or .15)
 end
 for _,b in ipairs(birds) do b.group:Destroy() end
 world:Destroy()

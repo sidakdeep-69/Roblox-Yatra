@@ -8,6 +8,8 @@
       "$ignoreUnknownInstances": true,
       "RangeImport": {"$path": "src/server/RangeImport.server.luau"},
       "Stone": {"$path": "src/server/Stone.server.luau"},
+      "Encounters": {"$path": "src/server/Encounters.luau"},
+      "TrailStats": {"$path": "src/server/TrailStats.luau"},
       "Party": {"$path": "src/server/Party.luau"},
       "Trail": {
         "$path": "src/server/Trail.server.luau"
