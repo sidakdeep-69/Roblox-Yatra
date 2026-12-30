@@ -7,6 +7,7 @@
       "$className": "ServerScriptService",
       "$ignoreUnknownInstances": true,
       "RangeImport": {"$path": "src/server/RangeImport.server.luau"},
+      "Stone": {"$path": "src/server/Stone.server.luau"},
       "Party": {"$path": "src/server/Party.luau"},
       "Trail": {
         "$path": "src/server/Trail.server.luau"

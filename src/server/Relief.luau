@@ -259,6 +259,13 @@ local function tile(x0,z0)
                         m=not legacy and slope>.54 and M.Pebble or M.Ground
                     elseif heightBand<472 and slope<.82 then m=M.LeafyGrass end
                 end
+                -- Fracture bands follow the same tilted beds across tile edges.
+                -- Only repaint dry exposed rock. Keep all trail ice and snow.
+                if not legacy and m==M.Rock and slope>1.13 and not water[i][k] then
+                    local bed=h+.21*n-.13*d+33*math.noise(n/160,d/190,2.6)
+                    local vein=math.noise(n/87,d/112,bed/23)
+                    if vein>.26 then m=M.Slate end
+                end
                 skin[i][k]=m
             end
         end
