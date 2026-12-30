@@ -312,6 +312,19 @@ local function tile(x0,z0)
     terrain:WriteVoxels(Region3.new(V(x0,lo,z0),V(x0+64,hi,z0+64)),4,mat,occ)
 end
 local status={built=0,landings={}}
+-- Refresh only the changed summit tiles in a prebuilt Cota place.
+function status.refreshCrown()
+    local d=Dome.camps[8]
+    local _,axis=Dome.sample(d)
+    local dx,dz=Dome.offset(d,axis)
+    local x,z=base.X+dx,base.Z+dz
+    for a=math.floor((x-62)/64),math.floor((x+62)/64) do
+        for b=math.floor((z-68)/64),math.floor((z+34)/64) do
+            tile(a*64,b*64)
+        end
+    end
+    materials,occupancy={},{}
+end
 local function valley()
     local startTime=os.clock()
     local count,deadline=0,os.clock()+.008

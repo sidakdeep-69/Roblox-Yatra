@@ -266,11 +266,30 @@ for _,wall in ipairs({1,2}) do
     assert(not state.rope and not root.Anchored and state.passed==state.lakeStage)
 end
 for i=0,5 do
-    assert(D.ridge(4500,25*i+14)=="lull")
-    local w,n=D.ridge(4500,25*i+15)
+    assert(D.ridge(4500,28*i+9)=="lull")
+    local w,n=D.ridge(4500,28*i+10)
     assert(w=="warn" and n==6)
-    assert(D.exposure(4750,25*i+21)=="gust")
-    assert(not D.exposure(4660,25*i+21))
+    assert(D.exposure(4750,28*i+16)=="gust")
+    assert(not D.exposure(4660,28*i+16))
 end
 assert(not D.ridge(4489,21) and not D.ridge(4980,21))
 print("Both manual axe climbs and summit forecast cycles passed")
+
+for i=0,3 do
+    for t=16,27 do assert(D.ridge(4500,i*28+t)=="gust") end
+    assert(D.ridge(4500,i*28+28)=="lull")
+end
+assert(D.ridge(4500,21,6)=="lull" and D.ridge(4500,44,6)=="gust")
+assert(D.ridge(4500,21,5)=="gust")
+for d=4975,5020 do
+    local floor,n=D.sample(d)
+    for side=-31,31 do
+        if ((d-4991)*1.08)^2+side^2<=32^2 then
+            local h=D.surface(d,n+side,0)
+            assert(math.abs(h-floor)<2)
+            local s={lake=1,lakeStage=8,down=0}
+            assert(not select(2,D.update(s,d,h+3,n+side,0)))
+        end
+    end
+end
+print("Summit panorama walk, full wind duration and late arrivals passed")

@@ -88,6 +88,12 @@ local pos=v(0,80,-55*36)
 assert(cycle(pos,3,0)==0)
 mode="Grass"
 assert(cycle(pos,3,5)>40)
+local sedge,fern=false,false
+for _,leaf in ipairs(parts) do
+    if leaf.Name=="Sedge" then sedge=true end
+    if leaf.Name=="Fern frond" then fern=true end
+end
+assert(sedge and fern,"understory missing")
 meadow(pos,1,5)
 assert(not colony)
 meadow(pos,3,5)

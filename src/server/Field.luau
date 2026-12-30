@@ -18,7 +18,7 @@ function Field.act(s,key)
     if key=="Mode" then
         if s.registered or s.k~=1 then return "Choose your trek before registration at Gaurikund." end
         s.mode=(s.mode+1)%3
-        return ({"Standard • Night only above Linchauli","Night trek • Bring a torch","Hardcore • All night, faster cold, effort and battery drain"})[s.mode+1],true
+        return ({"Standard • Watch for nightfall","Night trek • Colder nights, bring a torch","Hardcore • Faster cold, effort and battery drain"})[s.mode+1],true
     end
     if key=="Spring" then
         s.energy,s.warmth,s.water=100,100,100

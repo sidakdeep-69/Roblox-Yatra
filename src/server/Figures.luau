@@ -329,4 +329,62 @@ function Figures.render()
         if not ok then warn("[Yatra] Sculptures",reason) end
     end)
 end
+-- Mission vendors face the approaching player (+Z). The booth supplies the
+-- parent and tags each piece of the guide so her entire silhouette can hide.
+function Figures.vendor(prop,key,tint)
+    local clinic=key=="Medic" or key=="Reunite"
+    local worker=key=="Worker" or key=="Shop"
+    local skin=clinic and rgb(178,117,78) or worker and rgb(153,94,62) or rgb(192,133,91)
+    local cloth=clinic and rgb(227,228,210) or key=="Meet" and rgb(175,67,39) or tint
+    local trim=clinic and rgb(32,112,117) or key=="Worker" and rgb(241,161,52) or wool
+    local function piece(name,x,y,z,w,h,d,col,mat,round,angle)
+        local p=prop(name,x,y,z,w,h,d,col)
+        p.Material=mat or M.SmoothPlastic
+        p.CanTouch=false
+        p.CanQuery=false
+        if round then p.Shape=Enum.PartType.Ball end
+        if angle then p.CFrame=p.CFrame*angle end
+        return p
+    end
+    for _,s in ipairs({-1,1}) do
+        piece("Trousers",s*.38,1.07,-.66,.63,1.98,.71,rgb(49,56,68),M.Fabric)
+        piece("Boot",s*.38,.19,-.49,.72,.49,1,leather)
+        piece("Sleeve",s*.97,3.34,-.53,.53,1.29,.69,cloth,M.Fabric,false,R(0,0,s*.16))
+        piece("Bent sleeve",s*.96,3.02,.01,.57,.58,1.18,cloth,M.Fabric,false,R(0,-s*.19,0))
+        piece("Cuff",s*.84,3.04,.54,.58,.56,.21,trim,M.Fabric)
+        piece("Hand",s*.81,3.04,.8,.5,.43,.6,skin,nil,true)
+    end
+    piece("Jacket",0,3,-.62,1.74,2.11,1.05,cloth,M.Fabric)
+    piece("Seam",0,3.44,-.08,.06,1,.05,trim,M.Fabric)
+    piece("Collar",0,4,-.57,1.59,.33,1.22,trim,M.Fabric)
+    piece("Face",0,4.65,-.55,1.46,1.52,1.32,skin,nil,true)
+    piece("Hair",0,4.86,-.78,1.57,1.55,1.22,ebony,nil,true)
+    for _,s in ipairs({-1,1}) do
+        piece("Eye",s*.258,4.66,.076,.10,.15,.065,ebony,nil,true)
+        piece("Brow",s*.264,4.84,.04,.215,.049,.045,ebony,nil,false,R(0,0,-s*.13))
+        piece("Ear",s*.68,4.57,-.54,.2,.32,.19,skin,nil,true)
+        if not worker then piece("Stud",s*.709,4.43,-.45,.116,.116,.105,brass,M.Metal,true) end
+    end
+    piece("Smile",0,4.38,.073,.236,.046,.052,rgb(109,48,41))
+    if clinic then
+        piece("Hair bun",0,5.21,-1.36,.82,.73,.68,ebony,nil,true)
+        piece("Bindi",0,4.96,.065,.086,.086,.075,rgb(151,47,36),nil,true)
+        piece("Clinic badge",.45,3.5,-.058,.48,.53,.08,trim,M.Fabric)
+        piece("Medical emblem",.45,3.5,-.006,.35,.09,.04,wool)
+        piece("Medical emblem",.45,3.5,-.006,.09,.35,.04,wool)
+        for _,s in ipairs({-1,1}) do
+            piece("Stethoscope tube",s*.22-.38,3.73,.07,.068,.77,.068,ebony,nil,false,R(0,0,-s*.4))
+        end
+        piece("Chestpiece",-.38,3.33,.115,.26,.26,.11,rgb(119,142,146),M.Metal,true)
+    else
+        piece("Wool hat",0,5.28,-.58,1.64,.93,1.54,key=="Meet" and brass or tint,M.Fabric,true)
+        piece("Knit brim",0,5.08,-.58,1.72,.25,1.59,trim,M.Fabric,true)
+        piece("Scarf end",-.43,3.55,.031,.4,1.02,.15,trim,M.Fabric,false,R(0,0,-.12))
+        if worker then
+            piece("Moustache",0,4.46,.075,.56,.12,.1,ebony,nil,true)
+            piece("Apron pocket",.47,3.37,-.047,.56,.43,.08,leather,M.Fabric)
+            piece("Pencil",.51,3.6,-.025,.07,.43,.07,brass,M.Wood)
+        end
+    end
+end
 return Figures

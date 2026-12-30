@@ -57,6 +57,81 @@ local function play(parent,name,level,range,pitch,duration,loop)
     if not loop then game:GetService("Debris"):AddItem(sound,duration) end
     return sound
 end
+-- Reuse one local Hindi voice. Authored recordings take priority if installed.
+local voice,voiceOrigin
+local function speak(emitter)
+    local ok,reason=pcall(function()
+        if not voice then
+            local speech=Instance.new("AudioTextToSpeech")
+            speech.VoiceId="601"
+            speech.Text="हर हर महादेव!"
+            speech.Parent=script
+            local output=Instance.new("AudioDeviceOutput",script)
+            output.Player=player
+            local wire=Instance.new("Wire",speech)
+            wire.SourceInstance=speech
+            wire.TargetInstance=output
+            voice=speech
+        end
+        voiceOrigin=emitter
+        voice.Volume=.52
+        voice:Play()
+    end)
+    if not ok then warn("[Yatra] Hindi call unavailable",reason) end
+end
+local function chant(emitter)
+    local custom=store:FindFirstChild("YatraAudio")
+    local clips={}
+    for i=1,3 do
+        local src=custom and custom:FindFirstChild("Palki"..i)
+        if src and src:IsA("Sound") and src.SoundId~="" then table.insert(clips,src.Name) end
+    end
+    local id=tonumber(workspace:GetAttribute("YatraPalki"))
+    if id and id>0 then
+        local sound=Instance.new("Sound")
+        sound.SoundId="rbxassetid://"..string.format("%.0f",id)
+        sound.RollOffMinDistance=16
+        sound.RollOffMaxDistance=72
+        sound.Volume=.85
+        sound.Parent=emitter
+        sound:Play()
+        game:GetService("Debris"):AddItem(sound,8)
+    elseif #clips>0 then
+        play(emitter,clips[rng:NextInteger(1,#clips)],.82,74,1,6)
+    else
+        speak(emitter)
+    end
+    local tag=Instance.new("BillboardGui")
+    tag.Size=UDim2.fromOffset(175,30)
+    tag.StudsOffset=V(0,4.65,0)
+    tag.MaxDistance=62
+    local words=Instance.new("TextLabel",tag)
+    words.Size=UDim2.fromScale(1,1)
+    words.BackgroundColor3=rgb(47,31,23)
+    words.BackgroundTransparency=.22
+    words.Font=Enum.Font.GothamBold
+    words.TextSize=15
+    words.TextColor3=rgb(255,222,145)
+    words.Text="Har Har Mahadev!"
+    Instance.new("UICorner",words)
+    tag.Parent=emitter
+    game:GetService("Debris"):AddItem(tag,2.5)
+end
+local music=Instance.new("Sound")
+music.Name="Yatra Dawn"
+music.Looped=true
+music.Volume=0
+music.Parent=game:GetService("SoundService")
+local function soundtrack()
+    local id=tonumber(workspace:GetAttribute("YatraMusic"))
+    music:Stop()
+    if id and id>0 then
+        music.SoundId="rbxassetid://"..string.format("%.0f",id)
+        music:Play()
+    end
+end
+workspace:GetAttributeChangedSignal("YatraMusic"):Connect(soundtrack)
+soundtrack()
 local bells={}
 local function bell(p) bells[p]={next=0} end
 for _,p in ipairs(tags:GetTagged("YatraBell")) do bell(p) end
@@ -66,6 +141,13 @@ local breeze,lastStep,lastPos,plant
 local distance=0
 local function ambience(root,t,dt)
     local pos=root.Position
+    if voice and voiceOrigin then
+        local d=voiceOrigin.Parent and (voiceOrigin.Position-pos).Magnitude or 80
+        voice.Volume=.7*math.clamp((65-d)/46,0,1)
+    end
+    local quiet=player:GetAttribute("RidgeStorm") or player:GetAttribute("FallUntil")
+    local target=quiet and .025 or player:GetAttribute("Night") and .09 or .15
+    music.Volume=music.Volume+(target-music.Volume)*math.min(1,dt*2)
     for p,b in pairs(bells) do
         local k=p:GetAttribute("Stop")
         local radius=k==144 and 165 or 85
@@ -205,6 +287,7 @@ local function travel(v,t,eye)
     local pos=a:Lerp(b,index-i)+V(0,.12,0)
     local dist=(pos-eye).Magnitude
     if dist>175 then
+        v.called=false
         if v.actor then v.actor.model:Destroy() v.actor=nil end
         return
     end
@@ -221,9 +304,11 @@ local function travel(v,t,eye)
     if not actor.model.Parent then actor.model.Parent=workspace end
     for _,l in ipairs(actor.limbs) do l[1].CFrame=cf*l[2]*R(.33*stride*l[4],0,0)*l[3] end
     if v.kind=="Palki" then
-        if dist<50 and t>nextChant and u<duration then
-            play(actor.emitter,"Palki"..rng:NextInteger(1,3),.56,74,1,5)
-            nextChant=t+rng:NextNumber(18,32)
+        if dist>65 then v.called=false end
+        if dist<34 and not v.called and t>=nextChant and u<duration then
+            v.called=true
+            nextChant=t+3
+            chant(actor.emitter)
         end
         return
     end

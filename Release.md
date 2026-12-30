@@ -1,4 +1,4 @@
-# YATRA RC1 — submission candidate
+# YATRA RC2 — submission candidate
 
 Use the existing Studio place with its saved terrain and material imports. This release preserves the Cota geography and route; it does not require another terrain import.
 
@@ -23,3 +23,11 @@ Original launch artwork: assets/launch/Icon.png (512 square), assets/launch/Thum
 Commerce and badge IDs are not configured here: leave disabled until actual products, prices, permissions, and receipts have been verified in the target experience. Do not enable purchases simply to meet the deadline.
 
 This is a release candidate, not a claim of a completed live-device test.
+
+## RC2 verification
+
+- Look for [Yatra RC2] in Output. Walk around the summit cairn and both sides of its shelf. The exposed final ridge uses a 28-second shared cycle with six seconds of warning and twelve seconds of gust. The cairn is sheltered.
+- Watch a fall through impact, check the menu, and test free camp plus Studio last-footing preview. No purchase is required to respawn. For live recovery configure CommerceConfig.recoveryProduct with a dedicated 16 Robux developer product and verify the other commerce configuration before enabling sales. An unsafe landing suppresses paid recovery.
+- Import Yatra-Dawn.mp3 as audio owned by or authorized for this experience. In Edit mode set the numeric Workspace attribute YatraMusic to its asset ID and save. Zero stops the loop. The Foley ID stays separate.
+- Set the numeric Workspace attribute YatraPalki to the uploaded Hindi clip ID for a spatial call. Otherwise palkis use any available Palki1, Palki2 or Palki3 Sound under ReplicatedStorage/YatraAudio. With none, Roblox Hindi voice 601 speaks the call. Test pronunciation, volume, and playback on device. Check that two players at different stops see night together.
+- Existing Cota bakes refresh summit tiles at runtime. Keep the current YatraStone import. Check the cliff map and snow size at close range and the village roofs at Bheembali and Rambara.

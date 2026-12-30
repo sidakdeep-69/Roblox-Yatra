@@ -15,9 +15,9 @@ local env=setmetatable({
     workspace={Terrain={SetMaterialColor=function(_,m,c)colors[m]=c end},GetAttribute=function()return off end},
     game={GetService=function(_,k)return services[k] end},warn=print,
     Color3={fromRGB=function(r)return r end},
-    Enum={Material={Rock="R",Pebble="P",Snow="S"},TerrainFace={Side=1},MaterialPattern={Organic=1}},
+    Enum={Material={Slate="L",Rock="R",Pebble="P",Snow="S"},TerrainFace={Side=1},MaterialPattern={Organic=1}},
     Instance={new=function(class)
-        return setmetatable({IsA=function(_,k)return k==class end},{__newindex=function(t,k,v)
+        return setmetatable({FindFirstChildOfClass=function(t)return t.wall end,IsA=function(_,k)return k==class end},{__newindex=function(t,k,v)
             if k=="Parent" then
                 if v==service then variants[t.Name]=t else v.wall=t end
             end
@@ -42,3 +42,5 @@ overrides.S="Custom"
 start()
 assert(overrides.R=="YatraRockSurface" and overrides.P=="YatraPebbleSurface" and overrides.S=="Custom")
 print("Stone fallback, preflight, side map, opt-out and conflict checks passed")
+
+assert(variants.YatraRockSurface.wall.StudsPerTile==43 and variants.YatraRockSurface.StudsPerTile==26 and colors.L==100)
