@@ -166,7 +166,7 @@ return function(parent,player,remote,widget,button,label,close)
         image.Image=photos[n] or ""
         empty.Visible=not photos[n]
         if empty.Visible then postcard() end
-        caption.Text=player.DisplayName.."   /   "..n.." of 12"
+        caption.Text=photos[n] and "Tap to enlarge  •  "..pages[n][1] or player.DisplayName.."   /   "..n.." of 12"
         info.Text="Session photos  •  "..(attr("trips") or 0).." trips\n"..(attr("SaveStatus") or "Loading…")
     end
     local turning=false
@@ -189,6 +189,39 @@ return function(parent,player,remote,widget,button,label,close)
         leaf:Destroy()
         turning=false
     end
+    -- Browse only captured pages without changing the open stamp page.
+    local album=widget(parent,"Frame","Trail album",0,0,1,1,ink)
+    album.Size=UDim2.fromScale(1,1)
+    album.Visible=false
+    album.Active=true
+    album.ZIndex=40
+    local printView=widget(album,"ImageLabel","Full photo",0,0,1,1)
+    printView.Size=UDim2.new(1,0,1,-60)
+    printView.ScaleType=Enum.ScaleType.Fit
+    local strip=widget(album,"Frame","Photo controls",0,0,304,50,ink)
+    strip.AnchorPoint=Vector2.new(.5,1)
+    strip.Position=UDim2.fromScale(.5,1)
+    local location=label(strip,47,3,134,41,"")
+    local focus=1
+    local function browse(step)
+        for _=1,#pages do
+            focus=(focus+step-1)%#pages+1
+            if photos[focus] then
+                printView.Image=photos[focus]
+                location.Text=pages[focus][1]
+                album.Visible=true
+                return
+            end
+        end
+    end
+    button(strip,2,3,42,41,"‹",function() browse(-1) end)
+    button(strip,184,3,42,41,"›",function() browse(1) end)
+    button(strip,230,3,72,41,"Done",function() album.Visible=false end)
+    local expand=button(frame,6,6,201,149,"",function()
+        if photos[n] and not turning then focus=n browse(0) end
+    end)
+    expand.BackgroundTransparency=1
+    expand:FindFirstChildOfClass("UIStroke").Enabled=false
     button(page,269,234,211,40,"Take photo for this page",function()
         local slot=n
         local token={}
@@ -245,7 +278,7 @@ return function(parent,player,remote,widget,button,label,close)
     end
     page:GetAttributeChangedSignal("Gifts"):Connect(function() gifts.Visible=page:GetAttribute("Gifts")==true refresh() end)
     page:GetPropertyChangedSignal("Visible"):Connect(function()
-        if page.Visible then refresh() else page:SetAttribute("Gifts",false) end
+        if page.Visible then refresh() else album.Visible=false page:SetAttribute("Gifts",false) end
     end)
     for _,key in ipairs({"DailyReady","WeekCount","QuestDone","GiftIndex","coins","StampCount","summits","mirror","album","SaveStatus","ridge","stone"}) do
         player:GetAttributeChangedSignal(key):Connect(refresh)
