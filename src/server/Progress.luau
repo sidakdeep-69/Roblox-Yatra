@@ -8,7 +8,7 @@ local limits={coins=1000000000,meds=4,bottles=4,snacks=4,k=7,delivery=3,album=7,
 local journal={mode=2,charge=150,guide=3,cleanup=7,spring=1,photoFalls=1,photoPeak=1,
     photoChora=1,photoVasuki=1,lake=2,lakeStage=3,hardWins=1000000,nightWins=1000000}
 local optional={
-    packFinish=2,poleFinish=2,expeditionWeek=200000,expeditionMask=7,
+    packFinish=2,poleFinish=3,claimStreak=7,expeditionWeek=200000,expeditionMask=7,
     teamDay=1000000,errandDay=1000000,errandMask=127,goalXP=1000000000,guided=1,
     dailyPeriod=1000000,dailyMask=131071,weeklyPeriod=200000,weeklyMask=131071,
     giftIndex=7,questDay=1000000,weekStart=200000,weekCount=3,lookChoice=10,ownsPack=1,ownsTools=1,ownsJacket=1,passStyle=6,style=6,ownsGreen=1,ownsBlue=1,ownsWhite=1}
@@ -127,7 +127,7 @@ function Progress.expedition(s,bit,utc)
     return false
 end
 function Progress.finishStyle(s,key,id)
-    if not s.gear or s.lake~=0 or (id~=0 and id~=1 and id~=2) then return false end
+    if not s.gear or s.lake~=0 or (id~=0 and id~=1 and id~=2 and not (key=="PoleTint" and id==3 and s.summits>=3)) then return false end
     if id==1 and s.album<3 then return false end
     if id==2 and s.album<7 and s.summits<1 then return false end
     if key=="PackTint" then
@@ -317,15 +317,21 @@ function Progress.quest(s,utc)
     s.coins=math.min(1000000000,s.coins+100+bonus)
     return 100+bonus
 end
+function Progress.giftBonus(s,day)
+    return s.day==day-1 and math.min(6,s.claimStreak or 0)*10 or 0
+end
 function Progress.daily(s,utc)
     local day=math.floor(utc/86400)
     if day<=s.day then return false end
     s.giftIndex=(s.giftIndex or 0)%7+1
     local week=math.floor((day+3)/7)
     if s.weekStart~=week then s.weekStart,s.weekCount=week,0 end
-    s.coins=math.min(1000000000,s.coins+Progress.gifts[s.giftIndex])
+    local bonus=Progress.giftBonus(s,day)
+    s.claimStreak=1+bonus/10
+    local amount=math.floor(Progress.gifts[s.giftIndex]*(100+bonus)/100)
+    s.coins=math.min(1000000000,s.coins+amount)
     s.day=day
-    return true
+    return true,amount
 end
 -- Sample three ordered sections between gates. A touch at the next gate by
 -- itself cannot advance a registered player. Use a wide band for timber detours.
@@ -347,3 +353,4 @@ function Progress.badges(s)
         Homecoming=s.trips>0,Explorer=s.ridge and s.stone}
 end
 return Progress
+
