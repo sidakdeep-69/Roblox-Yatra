@@ -183,6 +183,7 @@ return function(char,s)
         local shaft=tools and rgb(46,41,50) or rgb(137,84,46)
         if not tools and not vip then
             if s.poleFinish==1 then shaft,metal=rgb(65,42,37),rgb(95,209,162)
+            elseif s.poleFinish==3 then shaft,metal=rgb(62,27,97),rgb(255,111,207)
             elseif s.poleFinish==2 then shaft,metal=rgb(41,53,94),rgb(151,232,255) end
             if (s.poleFinish or 0)>0 then
                 for j=1,3 do ring(-.75-j*.12,.085,.24,metal,M.Metal) end
@@ -195,6 +196,9 @@ return function(char,s)
         end
         ring(.19,1.05,.23,rgb(67,44,31),M.Fabric)
         for j=-3,6 do ring(j*.092,.033,.245,j%3==0 and metal or ochre,M.Fabric) end
+        if not tools and s.poleFinish==3 then
+            attach(mount,grip*C(0,.98,0)*R(0,0,.785),V(.32,.32,.32),metal,M.Neon)
+        end
         ring(.77,.14,.3,metal,M.Metal)
         ring(-length+.08,.23,.19,rgb(158,176,188),M.Metal)
         ring(-length,.11,.23,dark,M.SmoothPlastic)
