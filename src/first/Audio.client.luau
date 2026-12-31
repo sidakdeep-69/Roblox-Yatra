@@ -41,19 +41,23 @@ local function loop(name,group,key,default,backup)
         task.spawn(function()
             local ids={id}
             if backup and backup~=id then table.insert(ids,backup) end
-            for _,asset in ipairs(ids) do
-                if ticket~=generation then return end
-                sound.SoundId="rbxassetid://"..string.format("%.0f",asset)
-                sound:Play()
-                local deadline=time()+10
-                repeat task.wait(.2) until sound.IsLoaded or ticket~=generation or time()>deadline
-                if ticket~=generation then return end
-                if sound.IsLoaded then
-                    if not sound.IsPlaying then sound:Play() end
-                    print("[Yatra audio]",key,sound.SoundId,"loaded")
-                    return
+            for attempt=1,3 do
+                if attempt>1 then task.wait(5*attempt) end
+                for _,asset in ipairs(ids) do
+                    if ticket~=generation then return end
+                    sound.SoundId="rbxassetid://"..string.format("%.0f",asset)
+                    sound:Play()
+                    local deadline=time()+10
+                    repeat task.wait(.2) until sound.IsLoaded or ticket~=generation or time()>deadline
+                    if ticket~=generation then return end
+                    if sound.IsLoaded then
+                        if not sound.IsPlaying then sound:Play() end
+                        print("[Yatra audio]",key,sound.SoundId,"loaded")
+                        return
+                    end
+                    sound:Stop()
+                    warn("[Yatra audio]",key,sound.SoundId,"failed to load. Check moderation and experience permissions.")
                 end
-                warn("[Yatra audio]",key,sound.SoundId,"failed to load. Check moderation and experience permissions.")
             end
         end)
     end
@@ -78,7 +82,8 @@ while music.Parent do
     local storm=sky=="Blizzard" or sky=="Thunderstorm"
     local ridge=player:GetAttribute("RidgeStorm")
     local quiet=ridge=="gust" or ridge=="warn" or player:GetAttribute("FallUntil") or storm
-    fade(music,level("MusicVolume")*(quiet and .12 or player:GetAttribute("Night") and .30 or .42))
+    if music.IsLoaded and not music.IsPlaying and music.SoundId~="" then music:Play() end
+    fade(music,level("MusicVolume")*(quiet and .21 or player:GetAttribute("Night") and .42 or .56))
     local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
     local spine=storage:FindFirstChild("YatraSpine")
     local high=player:GetAttribute("lake")==1
