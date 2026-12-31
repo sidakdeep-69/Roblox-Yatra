@@ -241,10 +241,11 @@ do
     end
     local info=label(panel,9,224,296,29,"")
     local function refreshSound()
-        info.Text=get("AudioStatus") or "Checking audio…"
+        info.Text=(get("AudioStatus") or "Checking audio…").."\nLast bell · "..(get("BellStatus") or "waiting")
     end
     refreshSound()
     player:GetAttributeChangedSignal("AudioStatus"):Connect(refreshSound)
+    player:GetAttributeChangedSignal("BellStatus"):Connect(refreshSound)
     local graphics=button(panel,11,257,292,38,quality.Text,function() setDetail(detail%3+1) end)
     quality:GetPropertyChangedSignal("Text"):Connect(function() graphics.Text=quality.Text end)
     button(panel,12,301,290,42,"Back to bag",function() panel.Visible=false end)
