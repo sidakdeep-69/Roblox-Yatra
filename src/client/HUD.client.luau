@@ -82,7 +82,66 @@ local guide=widget(gui,"Frame","Journey",0,0,286,66,ink)
 corner(guide,1,0,-9,6)
 local goal=label(guide,7,5,272,20,"KEDARNATH YATRA")
 goal.TextColor3=gold
-local hint=label(guide,8,27,270,33,"")
+local hint=label(guide,8,34,270,29,"")
+-- Six equal legs in the 17 km trail. Only count registered gates when
+-- choosing a destination, so walking past a missed stamp cannot skip it.
+local function journey(km,stamps,goalName,dome,ridge,down,oxygen)
+    if dome then
+        local returning=down==1
+        return "Dome "..(returning and "↓ " or "↑ ")..dome.."%  •  O₂ "..oxygen.."%",
+            (returning and 100-dome or dome)/100,"dome"
+    end
+    if ridge then return "Bhairavnath   /   "..ridge.."%   •   Optional",ridge/100,"ridge" end
+    local fraction=math.clamp(km/17,0,1)
+    if stamps>0 and km<17 then
+        local stops={"Jungle Chatti","Bheembali","Rambara","Linchauli","Base Camp","Kedarnath"}
+        local leg=math.min(stamps,#stops)
+        local left=math.floor((17*leg/#stops-km)*10+.5)
+        local distance=left>0 and string.format("%.1f km",left/10) or (left< -1 and "Check gate" or "At gate")
+        return stops[leg].."   •   "..distance.."   /   "..km.." of 17 km",fraction,"valley"
+    end
+    return goalName.."   /   "..km.." of 17 km",fraction,"valley"
+end
+local paintJourney
+do
+    local rail=widget(guide,"Frame","Route",13,27,260,4,rgb(65,91,92))
+    local fill=widget(rail,"Frame","Distance",0,0,0,4,gold)
+    local dots={}
+    for i=0,6 do
+        local pin=widget(rail,"Frame","Gate",0,0,7,7,cream)
+        pin.AnchorPoint=Vector2.new(.5,.5)
+        pin.Position=UDim2.fromScale(i/6,.5)
+        dots[i+1]=pin
+    end
+    local here=widget(rail,"Frame","You",0,0,9,9,cream)
+    here.AnchorPoint=Vector2.new(.5,.5)
+    here.Rotation=45
+    here:FindFirstChildOfClass("UICorner").CornerRadius=UDim.new(0,2)
+    local previous,route,motion,slide
+    paintJourney=function()
+        local title,fraction,mode=journey(get("Km") or 0,get("StampCount") or 0,get("Goal") or "Gaurikund",
+            get("LakePercent"),get("RidgePercent"),get("down"),get("Oxygen") or 100)
+        goal.Text=title
+        if previous==fraction and route==mode then return end
+        local tint=mode=="dome" and rgb(128,220,255) or mode=="ridge" and rgb(115,223,174) or gold
+        fill.BackgroundColor3=tint
+        for i,pin in ipairs(dots) do
+            pin.Visible=mode=="valley" or i==1 or i==7
+            pin.BackgroundColor3=(i-1)/6<=fraction and tint or rgb(111,139,140)
+        end
+        local size,position=UDim2.fromScale(fraction,1),UDim2.fromScale(fraction,.5)
+        if motion then motion:Cancel() slide:Cancel() motion,slide=nil,nil end
+        if route==mode and math.abs(previous-fraction)<.1 then
+            motion=tween:Create(fill,TweenInfo.new(.18),{Size=size})
+            slide=tween:Create(here,TweenInfo.new(.18),{Position=position})
+            motion:Play()
+            slide:Play()
+        else
+            fill.Size,here.Position=size,position
+        end
+        previous,route=fraction,mode
+    end
+end
 local note=widget(gui,"TextLabel","Note",0,0,350,55,ink,"")
 corner(note,.5,0,0,82)
 local menu=widget(gui,"Frame","Passport & pack",0,0,314,352,ink)
@@ -664,9 +723,7 @@ tags:GetInstanceRemovedSignal("YatraStop"):Connect(pointToStop)
 local function refresh()
     pointToStop()
     header.Text=(get("Altitude") or 1982).." m  •  "..((get("Night") and "☾ " or "")..(get("Weather") or "Dawn")).." • "..(get("coins") or 0).." coins"
-    goal.Text=(get("Goal") or "Jungle Chatti").."   /   "..(get("Km") or 0).." of 17 km"
-    if get("LakePercent") then goal.Text="Dome "..(get("down")==1 and "↓ " or "↑ ")..get("LakePercent").."%  •  O₂ "..(get("Oxygen") or 100).."%" end
-    if get("RidgePercent") then goal.Text="Bhairavnath   /   "..get("RidgePercent").."%   •   Optional" end
+    paintJourney()
     local storm=get("RidgeStorm")
     hint.TextColor3=storm=="warn" and rgb(255,199,78) or storm=="gust" and rgb(255,147,122) or rgb(245,241,221)
     hint.Text=get("Hint") or ""
