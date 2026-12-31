@@ -224,20 +224,20 @@ do
     panel.Active=true
     local head=widget(panel,"TextLabel","Header",8,8,298,43,gold,"SOUND  +  GRAPHICS")
     head.TextColor3=ink
-    for j,option in ipairs({{"MusicVolume","Music"},{"AmbientVolume","River & wind"},{"EffectsVolume","Bells, steps & alerts"}}) do
+    for j,option in ipairs({{"MusicVolume","Music"},{"RiverVolume","River",.5},{"AmbientVolume","Wind"},{"EffectsVolume","Bells & steps"}}) do
         local key=option[1]
-        local y=55+(j-1)*56
-        label(panel,76,y,162,23,option[2])
-        local level=label(panel,80,y+22,154,27,"")
+        local y=51+(j-1)*43
+        label(panel,76,y,162,20,option[2])
+        local level=label(panel,80,y+19,154,22,"")
         level.TextColor3=gold
         local function change(step)
-            local value=math.clamp(math.floor((get(key) or 1)*10+.5)+step,0,10)
+            local value=math.clamp(math.floor((get(key) or option[3] or 1)*10+.5)+step,0,10)
             player:SetAttribute(key,value/10)
             level.Text=(value==0 and "Muted" or value*10 .. "%")
         end
         change(0)
-        button(panel,15,y+3,58,45,"−",function() change(-1) end)
-        button(panel,241,y+3,58,45,"+",function() change(1) end)
+        button(panel,15,y+2,58,38,"−",function() change(-1) end)
+        button(panel,241,y+2,58,38,"+",function() change(1) end)
     end
     local info=label(panel,9,224,296,29,"")
     local function refreshSound()
@@ -864,8 +864,8 @@ local function refresh()
     local clip=get("Clip") or ""
     sprint.Text=clip~="" and clip or (get("Running") and "Walk" or "Sprint")
     pack.Text=input.TouchEnabled and "Bag" or "Bag  [B]"
-    dot.Visible=get("DailyReady")==true
-    giftLabel.Text=dot.Visible and "Claim!" or "Daily"
+    dot.Visible=get("DailyReady")==true or get("SpinReady")==true
+    giftLabel.Text=get("SpinReady") and "Spin!" or get("DailyReady") and "Claim!" or "Daily"
     local f,w=get("snacks") or 0,get("bottles") or 0
     stamps.Text="Passport   "..(get("StampCount") or 0).."/7"..(get("DailyReady") and "   •   Gift" or "")
     story.Text=get("stamped") and "Dadaji shared his last paratha with a traveller here." or
@@ -884,7 +884,7 @@ local function refresh()
     note.Text=get("Notice") or ""
     note.Visible=note.Text~="" and not menu.Visible and not passport.Visible and not journal.Visible and not kits.Visible
 end
-for _,key in ipairs({"FrontIn","album","ErrandHint","RidgeStorm","Clip","Oxygen","down","suit","mode","Weather","Night","Charge","guide","LakePercent","SaveStatus","StampCount","branch","RidgePercent","DailyReady","Darshan","coins","meds","delivery","layer","Altitude","Goal","Hint","Running","Km","snacks","bottles","visited","gear","danda","stamped","registered","repaired","Weight","light","Notice"}) do
+for _,key in ipairs({"FrontIn","album","ErrandHint","RidgeStorm","Clip","Oxygen","down","suit","mode","Weather","Night","Charge","guide","LakePercent","SaveStatus","StampCount","branch","RidgePercent","DailyReady","SpinReady","Darshan","coins","meds","delivery","layer","Altitude","Goal","Hint","Running","Km","snacks","bottles","visited","gear","danda","stamped","registered","repaired","Weight","light","Notice"}) do
     player:GetAttributeChangedSignal(key):Connect(refresh)
 end
 menu:GetPropertyChangedSignal("Visible"):Connect(refresh)

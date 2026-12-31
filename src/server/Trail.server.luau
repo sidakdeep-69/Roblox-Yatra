@@ -815,6 +815,7 @@ local function act(p,key,anchor,radius,choice)
             end
             s.lookChoice=s.lookChoice==choice and 0 or choice
             s.look=s.lookChoice
+            if s.look==8 or s.look==10 then s.danda=true end
             p:SetAttribute("VIPCamp",s.look==10)
             outfit(char,s)
             commit(p,s)
@@ -822,10 +823,12 @@ local function act(p,key,anchor,radius,choice)
             kit:FireClient(p,"KitResult","Style updated",true)
             return
         end
-        local first=not s.gear
         local message,ok=Dome.equip(s,choice,verified)
-        if ok and first then s.danda=true end
         if ok then
+            -- Every successful kit selection readies the pole, even after stowing it.
+            -- Outfit keeps the ice axe in hand during the Dome expedition.
+            s.danda=true
+            if s.lake==0 then message=Dome.tiers[choice].name.." kit equipped • Danda in hand" end
             s.desk=nil
             commit(p,s)
             outfit(char,s)
@@ -895,6 +898,15 @@ local function act(p,key,anchor,radius,choice)
         s.crossing=nil
         reset(p,char)
         notice(p,"Back at your last checkpoint • Free")
+        return
+    elseif key=="Spin" then
+        local won,payout=Progress.spin(s,os.time())
+        if won then
+            p:SetAttribute("SpinReady",false)
+            p:SetAttribute("SpinResult",s.spinDay*10+s.spinSlot)
+            commit(p,s)
+            notice(p,"Trail spin • +"..payout.." coins")
+        end
         return
     elseif key=="Daily" then
         local hadPin=s.winterPin==1
@@ -987,7 +999,7 @@ local function act(p,key,anchor,radius,choice)
     if message then commit(p,s) notice(p,message) end
     if key=="Layer" or key=="Gear" or key=="Danda" or key=="Torch" then outfit(char,s) end
 end
-local actions={ClubTravel=true,Catalogue=true,ReviewPass=true,ClubRestore=true,PackTint=true,PoleTint=true,Pole=true,UnlockCoins=true,BuySupport=true,BuyPass=true,ChooseSuit=true,ReturnToGate=true,Daily=true,Medicine=true,Layer=true,Buy=true,Eat=true,Drink=true,Danda=true,Torch=true}
+local actions={ClubTravel=true,Catalogue=true,ReviewPass=true,ClubRestore=true,PackTint=true,PoleTint=true,Pole=true,UnlockCoins=true,BuySupport=true,BuyPass=true,ChooseSuit=true,ReturnToGate=true,Spin=true,Daily=true,Medicine=true,Layer=true,Buy=true,Eat=true,Drink=true,Danda=true,Torch=true}
 kit.OnServerEvent:Connect(function(p,key,choice)
     local current=states[p]
     if current and current.fall then recover(p,current,key) return end
@@ -1362,7 +1374,7 @@ while true do
                 local bit=({[4]=1,[7]=2})[s.lakeStage]
                 local bonus=bit and Progress.expedition(s,bit,os.time())
                 if oldLake~=s.lake or ((oldStage or 0)>=4)~=((s.lakeStage or 0)>=4) then
-                    if s.lake>0 then s.gear=true end
+                    if s.lake>0 and not s.gear then s.gear,s.danda=true,true end
                     outfit(char,s)
                 end
                 commit(p,s)
@@ -1597,6 +1609,8 @@ while true do
             p:SetAttribute("QuestDone",s.questDay==today)
             p:SetAttribute("WeekCount",s.weekStart==math.floor((today+3)/7) and s.weekCount or 0)
             p:SetAttribute("DailyReady",s.day<today)
+            p:SetAttribute("SpinReady",(s.spinDay or 0)<today)
+            p:SetAttribute("SpinResult",(s.spinDay or 0)*10+(s.spinSlot or 0))
             for _,key in ipairs({"album","trips","branch","stone","ridge","everRepaired","everDelivered"}) do
                 p:SetAttribute(key,s[key])
             end

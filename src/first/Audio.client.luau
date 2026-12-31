@@ -10,9 +10,17 @@ local function bus(name)
 end
 local effects=bus("YatraEffects")
 local ambient=bus("YatraAmbience")
+-- Set gain before binding existing emitters, including water streamed in later.
+local waterBus=bus("YatraRiver")
+if player:GetAttribute("RiverVolume")==nil then player:SetAttribute("RiverVolume",.5) end
+local function setRiverVolume()
+    waterBus.Volume=math.clamp(player:GetAttribute("RiverVolume") or .5,0,1)
+end
+setRiverVolume()
+player:GetAttributeChangedSignal("RiverVolume"):Connect(setRiverVolume)
 local tags=game:GetService("CollectionService")
 local function water(sound)
-    if sound:IsA("Sound") then sound.SoundGroup=ambient end
+    if sound:IsA("Sound") then sound.SoundGroup=waterBus end
 end
 tags:GetInstanceAddedSignal("YatraWater"):Connect(water)
 for _,sound in ipairs(tags:GetTagged("YatraWater")) do water(sound) end
@@ -55,7 +63,7 @@ local function loop(name,group,key,default,backup)
 end
 local music=loop("Yatra Dawn",nil,"YatraMusic",110397662610483,78240435346238)
 local wind=loop("Valley wind",ambient,"YatraWind",5113213873)
-local river=loop("Mandakini",ambient,"YatraRiver",9116496231)
+local river=loop("Mandakini",waterBus,"YatraRiver",9116496231)
 local function level(key) return math.clamp(player:GetAttribute(key) or 1,0,1) end
 local function fade(sound,value) sound.Volume=sound.Volume+(value-sound.Volume)*.16 end
 local function state(sound)
