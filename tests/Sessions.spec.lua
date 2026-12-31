@@ -81,13 +81,16 @@ local function run(studio)
     api.changed(a)
     advance(.45)
     -- The save already took a snapshot but has not committed.
+    assert(a.SavedSummits==0)
+    states[a].summits=1
     states[a].coins=115
     api.changed(a)
     advance(.5)
+    assert(a.SavedSummits==0)
     assert(db.p_11.data.coins==250 and db.p_13.owner=="")
     assert(studio and not grants[11] or not studio and grants[11]==999)
     advance(10)
-    assert(db.p_11.data.coins==115)
+    assert(db.p_11.data.coins==115 and a.SavedSummits==1)
     if studio then
         api.preview(a).coins=5
         api.changed(a)
@@ -121,6 +124,7 @@ local function run(studio)
     local other=player(11)
     task.spawn(players.PlayerAdded.fire,other)
     advance(1)
+    assert(other.SavedSummits==1)
     assert(states[other].registered and states[other].coins==115)
     states[other].coins=71
     api.changed(other)

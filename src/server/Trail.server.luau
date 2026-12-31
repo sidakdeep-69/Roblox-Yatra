@@ -706,6 +706,29 @@ local function act(p,key,anchor,radius,choice)
         kit:FireClient(p,"CommerceNotice",commerce.promptSupport(p,choice,nearby))
         return
     end
+    if key=="PackTint" or key=="PoleTint" then
+        if not Progress.finishStyle(s,key,choice) then
+            notice(p,"Equip a trek kit in the valley and collect the required stamps.")
+            return
+        end
+        outfit(char,s)
+        commit(p,s)
+        notice(p,"Trail finish equipped")
+        return
+    end
+    if key=="TrailTea" or key=="TrailGuide" then
+        if not anchor or not anchor.Parent or s.lake~=0 or s.branch~=0 then return end
+        if (s.visitorUntil or 0)>now then notice(p,"Safe travels! Come back in a minute.") return end
+        s.visitorUntil=now+60
+        if key=="TrailTea" then
+            s.warmth=math.min(100,s.warmth+18)
+            notice(p,"Meera • Hot ginger tea for the climb. +18 warmth")
+        else
+            s.energy=math.min(100,s.energy+20)
+            notice(p,"Dev • Walk to save stamina. Rest by the fire. +20 stamina")
+        end
+        return
+    end
     if key=="Pole" then
         if not s.gear or s.lake~=0 then notice(p,"Use your trek kit on the valley trail.") return end
         if choice~=0 and choice~=8 and choice~=10 then return end
@@ -805,6 +828,7 @@ local function act(p,key,anchor,radius,choice)
                 reset(p,char)
             elseif event then
                 if event=="PhotoDome" then
+                    if Progress.expedition(s,4,os.time()) then msg="Weekly ascent complete • +250 bonus coins • Descend on the line" end
                     if dirty then outfit(char,s) end
                     local pos=root.Position
                     root.CFrame=CFrame.lookAt(pos,V(points[N].X,pos.Y,points[N].Z))
@@ -891,7 +915,7 @@ local function act(p,key,anchor,radius,choice)
         return
     elseif key=="Buy" then
         local shop=s.shop
-        if not shop or now>shop.expires or not ((root.Position-shop.anchor.Position).Magnitude<=9) then
+        if not shop or not shop.anchor.Parent or now>shop.expires or not ((root.Position-shop.anchor.Position).Magnitude<=9) then
             kit:FireClient(p,"Closed")
             notice(p,"Return to the shop to buy supplies.")
             return
@@ -915,7 +939,7 @@ local function act(p,key,anchor,radius,choice)
     if message then commit(p,s) notice(p,message) end
     if key=="Layer" or key=="Gear" or key=="Danda" or key=="Torch" then outfit(char,s) end
 end
-local actions={Pole=true,UnlockCoins=true,BuySupport=true,BuyPass=true,ChooseSuit=true,ReturnToGate=true,Daily=true,Medicine=true,Layer=true,Buy=true,Eat=true,Drink=true,Danda=true,Torch=true}
+local actions={PackTint=true,PoleTint=true,Pole=true,UnlockCoins=true,BuySupport=true,BuyPass=true,ChooseSuit=true,ReturnToGate=true,Daily=true,Medicine=true,Layer=true,Buy=true,Eat=true,Drink=true,Danda=true,Torch=true}
 kit.OnServerEvent:Connect(function(p,key,choice)
     local current=states[p]
     if current and current.fall then recover(p,current,key) return end
@@ -1034,9 +1058,12 @@ booth(47,1,"Shop","सामान • SUPPLIES","Shop with coins",green)
 booth(72,1,"Meet","ASHA • HELP","Offer to guide",red)
 booth(96,1,"Reunite","TARA • RESCUE","Reunite group",green)
 booth(119,-1,"Shop","TREK KIT","Shop with coins",red)
+task.spawn(function()
+    require(script.Parent:WaitForChild("Visitors"))(map,points,figures,act)
+end)
 local updateErrands=require(script.Parent:WaitForChild("Encounters"))(map,points,states,commit,notice)
 local updateStats=require(script.Parent:WaitForChild("TrailStats"))
-print("[Yatra G] Trail goals, summit and shared weather ready")
+print("[Yatra H] Trail hub, summit and shared weather ready")
 require(script.Parent:WaitForChild("Highlands"))(map,points,station)
 local testShelf=require(script.Parent:WaitForChild("Alpine"))(map,points[N],station)
 Routes.build(map,points[N],station)
@@ -1242,6 +1269,7 @@ while true do
             local preferred=s.lookChoice or 0
             if p:GetAttribute("StyleChoice")~=preferred then p:SetAttribute("StyleChoice",preferred) end
             local look=preferred>=7 and commerce.owns(p,s,preferred) and preferred or 0
+            if p:GetAttribute("ActiveAccent")~=look then p:SetAttribute("ActiveAccent",look) end
             if (s.look or 0)~=look or (p:GetAttribute("VIPCamp")==true)~=(look==10) then
                 s.look=look
                 p:SetAttribute("VIPCamp",look==10)
@@ -1258,7 +1286,7 @@ while true do
                 s.desk=nil
                 kit:FireClient(p,"KitResult","Come back to the counter.",true)
             end
-            if s.shop and (os.clock()>s.shop.expires or (root.Position-s.shop.anchor.Position).Magnitude>9) then
+            if s.shop and (not s.shop.anchor.Parent or os.clock()>s.shop.expires or (root.Position-s.shop.anchor.Position).Magnitude>9) then
                 s.shop=nil
                 kit:FireClient(p,"Closed")
             end
@@ -1283,6 +1311,8 @@ while true do
             end
             if s.lake>0 then relative=V(-d,relative.Y,-n) end
             if oldLake~=s.lake or oldStage~=s.lakeStage then
+                local bit=({[4]=1,[7]=2})[s.lakeStage]
+                local bonus=bit and Progress.expedition(s,bit,os.time())
                 if oldLake~=s.lake or ((oldStage or 0)>=4)~=((s.lakeStage or 0)>=4) then
                     if s.lake>0 then s.gear=true end
                     outfit(char,s)
@@ -1292,6 +1322,7 @@ while true do
                     if s.roundTrip then
                         s.roundTrip=nil
                         notice(p,"Round trip complete • Return by the west gate")
+                    elseif bonus then notice(p,"Weekly ascent complete • +250 bonus coins")
                     else notice(p,Dome.names[s.lakeStage].." • Checkpoint") end
                 end
             end

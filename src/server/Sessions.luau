@@ -59,6 +59,7 @@ function Sessions.start(states,reset)
         r.nextWrite=os.clock()+(ok and 8 or 4)
         if ok then
             r.saved=version
+            p:SetAttribute("SavedSummits",snapshot.summits)
             r.renew=os.clock()+45
             status(p,r,r.saved==r.version and (studio and "Studio saved" or "Saved") or "Save pending")
             if not release then award(p,r,snapshot) end
@@ -88,7 +89,10 @@ function Sessions.start(states,reset)
         local db,reason=open(p)
         r.store=db
         r.state=newState()
-        if db then Progress.restore(r.state,db.data) end
+        if db then
+            Progress.restore(r.state,db.data)
+            p:SetAttribute("SavedSummits",r.state.summits)
+        end
         r.loading=false
         if r.leaving then return end
         if closing or p.Parent~=Players then leave(p) return end

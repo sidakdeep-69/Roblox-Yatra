@@ -13,8 +13,7 @@ return function(player)
     local mobile=game:GetService("UserInputService").TouchEnabled
     local model,origin
     local layers={}
-    -- One framing change on a successful stamp. The standard Roblox camera
-    -- stays under the player's control, including first person and zoom.
+    -- Face the temple after the stamp, keeping first-person zoom intact.
     player:GetAttributeChangedSignal("SummitView"):Connect(function()
         local temple=workspace:GetAttribute("TempleCourt")
         local camera=workspace.CurrentCamera
@@ -24,6 +23,34 @@ return function(player)
         local direction=(temple-eye).Unit
         local distance=math.clamp((camera.Focus.Position-camera.CFrame.Position).Magnitude,0,28)
         camera.CFrame=CFrame.lookAt(eye-direction*distance,temple)
+        if distance<2 or camera.CameraType~=Enum.CameraType.Custom then return end
+        -- A brief dolly toward the valley. The regular camera continues
+        -- underneath, so a fall or a respawn never inherits Scriptable mode.
+        local started=os.clock()
+        local home=root.Position
+        local id="YatraSummitReveal"
+        local input=game:GetService("UserInputService")
+        local interrupted=false
+        local connection=input.InputBegan:Connect(function() interrupted=true end)
+        local motion=input.InputChanged:Connect(function(change)
+            if change.UserInputType==Enum.UserInputType.MouseWheel
+                or change.UserInputType==Enum.UserInputType.Touch then interrupted=true end
+        end)
+        run:UnbindFromRenderStep(id)
+        run:BindToRenderStep(id,Enum.RenderPriority.Camera.Value+1,function()
+            local t=(os.clock()-started)/3
+            if interrupted or t>=1 or not root.Parent or workspace.CurrentCamera~=camera
+                or camera.CameraType~=Enum.CameraType.Custom or player:GetAttribute("FallUntil")
+                or (root.Position-home).Magnitude>1.8 then
+                connection:Disconnect()
+                motion:Disconnect()
+                run:UnbindFromRenderStep(id)
+                return
+            end
+            local pulse=math.sin(math.pi*t)^2
+            local pos=eye-direction*(distance+5*pulse)+V(0,3*pulse,0)
+            camera.CFrame=camera.CFrame:Lerp(CFrame.lookAt(pos,temple),pulse)
+        end)
     end)
     local function build()
         model=Instance.new("Model")

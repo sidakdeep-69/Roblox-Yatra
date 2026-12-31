@@ -145,11 +145,39 @@ function Routes.build(map,base,station)
             else prev=nil end
         end
     end
+    -- Two optional timber balconies within the carved ridge corridor.
+    -- Both ends rejoin before the next checkpoint. Never change gate credit.
+    for _,fork in ipairs({{65,100,"CEDAR WALK"},{258,291,"GLACIER VIEW"}}) do
+        local first,last=fork[1],fork[2]
+        local y,z=Routes.sample(first)
+        sign(first,y,z-8,fork[3].."  /  OPTIONAL")
+        local previous
+        for j=0,26 do
+            local t=j/26
+            local x=first+(last-first)*t
+            local h,center=Routes.sample(x)
+            local bow=math.sin(math.pi*t)
+            local q=V(x,h+1.1*bow,center-11.7*bow)
+            if previous then
+                local delta=q-previous
+                local flat=V(delta.X,0,delta.Z)
+                local turn=CFrame.lookAt(Vector3.zero,flat)
+                local mid=(q+previous)/2
+                p("Balcony plank",mid-V(0,.32,0),V(5.7,.56,flat.Magnitude+1.15),
+                    j%2==0 and wood or rgb(140,96,62),m.WoodPlanks,true,turn)
+            end
+            if j%3==1 and j>=4 and j<=22 then
+                p("Balcony support",q-V(0,4.9,0),V(.84,9,.84),wood,m.Wood,true)
+                p("Amber edge",q+V(0,.06,-2.35),V(.38,.11,.38),trim,m.Metal)
+            end
+            previous=q
+        end
+    end
     sign(46,0,-44,"भैरवनाथ • RIDGE TRAIL")
     sign(169,27,-137,"HALFWAY • विश्राम")
     sign(319,72,-130,"RETURN  •  KEDARNATH")
     sign(326,72,-103,"भैरवनाथ  •  BHAIRAVNATH")
-    for _,x in ipairs({88,128,211,252,295}) do
+    for _,x in ipairs({105,128,211,252,295}) do
         local y,z=Routes.sample(x)
         p("Trail flagstaff",V(x,y-1,z-7),V(.26,16,.26),wood,m.Wood)
         p("Trail pennant",V(x+1.25,y+6,z-7),V(2.6,1.2,.1),trim,m.Fabric)

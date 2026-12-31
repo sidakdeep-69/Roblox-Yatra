@@ -34,8 +34,16 @@ return function(parent,player,widget,button,label)
     -- Players choose their own framing. Capture is opt-in and independent
     -- of coin awards and saved postcard IDs. Never read the gallery.
     local pending=false
+    local shutter
     local token=0
-    local cameraBar=widget(parent,"Frame","Camera controls",0,0,275,54,ink)
+    local overlay=Instance.new("ScreenGui")
+    overlay.Name="YatraCamera"
+    overlay.ResetOnSpawn=false
+    overlay.DisplayOrder=30
+    overlay.Parent=parent.Parent
+    local restore
+    local prompts=game:GetService("ProximityPromptService")
+    local cameraBar=widget(overlay,"Frame","Camera controls",0,0,275,54,ink)
     cameraBar.AnchorPoint=Vector2.new(.5,1)
     cameraBar.Position=UDim2.new(.5,0,1,-10)
     cameraBar.Visible=false
@@ -43,21 +51,45 @@ return function(parent,player,widget,button,label)
         token=token+1
         pending=false
         cameraBar.Visible=false
+        if restore then
+            parent.Enabled=restore.hud
+            prompts.Enabled=restore.prompts
+            if restore.party and restore.party.Parent then restore.party.Enabled=restore.enabled end
+            restore=nil
+        end
     end
+    player.CharacterRemoving:Connect(exitPhoto)
+    player:GetAttributeChangedSignal("FallUntil"):Connect(exitPhoto)
+    player:GetAttributeChangedSignal("RidgeStorm"):Connect(function()
+        local storm=player:GetAttribute("RidgeStorm")
+        if storm=="warn" or storm=="gust" then exitPhoto() end
+    end)
+    parent:GetAttributeChangedSignal("ExitPhoto"):Connect(exitPhoto)
     button(page,263,6,57,38,"Photo",function()
+        local storm=player:GetAttribute("RidgeStorm")
+        if restore or player:GetAttribute("FallUntil") or storm=="warn" or storm=="gust" then return end
         page.Visible=false
+        local party=parent.Parent:FindFirstChild("YatraParty")
+        restore={hud=parent.Enabled,prompts=prompts.Enabled,party=party,enabled=party and party.Enabled}
+        if party then party.Enabled=false end
+        prompts.Enabled=false
+        parent.Enabled=false
+        shutter.Text="Take photo"
         cameraBar.Visible=true
     end)
     button(cameraBar,178,5,92,44,"Cancel",exitPhoto)
-    local shutter
     local function take()
-        if pending then return end
+        if pending or not restore or shutter.Text~="Take photo" then return end
         pending=true
         token=token+1
         local current=token
+        cameraBar.Visible=false
         shutter.Text="Taking photo…"
         local function finish(msg)
             if token~=current then return end
+            if not pending then return end
+            pending=false
+            cameraBar.Visible=true
             shutter.Text=msg
             task.delay(2,function()
                 if token==current then
@@ -70,9 +102,11 @@ return function(parent,player,widget,button,label)
             if token==current and pending then finish("Capture timed out") end
         end)
         local ok=pcall(function()
+            game:GetService("RunService").RenderStepped:Wait()
+            if token~=current then return end
             local service=game:GetService("CaptureService")
             service:TakeScreenshotCaptureAsync(function(result,shot)
-                if token~=current then return end
+                if token~=current or not pending then return end
                 if result~=Enum.ScreenshotCaptureResult.Success or not shot then
                     finish("Photo unavailable")
                     return
@@ -91,9 +125,6 @@ return function(parent,player,widget,button,label)
         if not ok then finish("Photo unavailable") end
     end
     shutter=button(cameraBar,5,5,167,44,"Take photo",take)
-    cameraBar:GetPropertyChangedSignal("Visible"):Connect(function()
-        if cameraBar.Visible then shutter.Text="Take photo" end
-    end)
     page:GetPropertyChangedSignal("Visible"):Connect(function()
         if page.Visible then exitPhoto() end
     end)

@@ -158,15 +158,43 @@ remote.OnClientEvent:Connect(function(key,data)
 end)
 Players.PlayerAdded:Connect(function() if panel.Visible then render() end end)
 Players.PlayerRemoving:Connect(function(q) if invite==q then invite=nil end end)
+local titles={}
+Players.PlayerRemoving:Connect(function(q)
+    if titles[q] then titles[q].tag:Destroy() titles[q]=nil end
+end)
+local function nearbyTitles()
+    local root=me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+    for _,q in ipairs(Players:GetPlayers()) do
+        local head=q~=me and q.Character and q.Character:FindFirstChild("Head")
+        local item=titles[q]
+        local title=q:GetAttribute("Title")
+        if gui.Enabled and head and root and title and (head.Position-root.Position).Magnitude<48 then
+            if not item then
+                local tag=Instance.new("BillboardGui")
+                tag.Name="Trail title"
+                tag.Size=xy(150,21)
+                tag.MaxDistance=54
+                tag.Parent=gui
+                item={tag=tag,label=text(tag,"",0,0,150,21)}
+                titles[q]=item
+            end
+            item.tag.Adornee=head
+            item.tag.StudsOffset=Vector3.new(0,markers[q] and 5.6 or 3.5,0)
+            item.label.Text="Lv "..(q:GetAttribute("Level") or 1).."  •  "..title
+            item.tag.Enabled=true
+        elseif item then item.tag.Enabled=false end
+    end
+end
 send("Sync")
 while gui.Parent do
+    nearbyTitles()
     local warm=me:GetAttribute("SharedWarmth")
     local label=invite and "Invite!" or warm and "Party +" or "Party"
     if toggle.Text~=label then toggle.Text=label end
     for q,tag in pairs(markers) do
         local head=q.Character and q.Character:FindFirstChild("Head")
         tag.Adornee=head
-        tag.Enabled=head~=nil
+        tag.Enabled=gui.Enabled and head~=nil
         if stats[q] and panel.Visible then
             local hp=q:GetAttribute("Health") or 0
             local where=q:GetAttribute("lake")==1 and ("Dome "..(q:GetAttribute("LakePercent") or 0).."%") or ((q:GetAttribute("Km") or 0).." km")

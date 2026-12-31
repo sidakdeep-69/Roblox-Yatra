@@ -12,6 +12,8 @@
     "ServerScriptService": {
       "$className": "ServerScriptService",
       "$ignoreUnknownInstances": true,
+      "Visitors": {"$path": "src/server/Visitors.luau"},
+      "SummitBoard": {"$path": "src/server/SummitBoard.server.luau"},
       "RangeImport": {"$path": "src/server/RangeImport.server.luau"},
       "Stone": {"$path": "src/server/Stone.server.luau"},
       "Encounters": {"$path": "src/server/Encounters.luau"},
@@ -100,6 +102,7 @@
           "$path": "src/client/HUD.client.luau"
         },
         "Landscape": {"$path": "src/client/Landscape.client.luau"},
+        "TrailHub": {"$path": "src/client/TrailHub.luau"},
         "Bells": {"$path": "src/client/Bells.client.luau"},
         "TrailLife": {"$path": "src/client/TrailLife.client.luau"},
         "FallView": {"$path": "src/client/FallView.client.luau"},
