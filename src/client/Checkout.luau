@@ -14,7 +14,18 @@ function Checkout.offer(entry,offer,support,changed)
     elseif offer.pending then
         show("Verifying…",nil,"Check later")
     elseif not offer.enabled then
-        show(offer.price.." Robux · Preview",nil,"Sales off")
+        show(offer.price..(offer.monthly and " R$/mo · Preview" or " Robux · Preview"),nil,"Sales off")
+    elseif offer.monthly then
+        show("Checking…",nil,"Checking…")
+        task.defer(function()
+            local ok,info=pcall(function() return market:GetSubscriptionProductInfoAsync(offer.id) end)
+            if entry.version~=version then return end
+            local price=ok and info and (info.DisplayPrice or (info.PriceInRobux and tostring(info.PriceInRobux).." Robux"))
+            if price and price~="" and info.IsForSale~=false then
+                show(tostring(price).."/month","BuyPass","Review monthly")
+            else show("Unavailable",nil,"Check later") end
+            changed(entry)
+        end)
     else
         show("Checking price…",nil,"Checking…")
         task.defer(function()
@@ -33,3 +44,4 @@ function Checkout.offer(entry,offer,support,changed)
     end
 end
 return Checkout
+
