@@ -7,7 +7,7 @@ gui.ResetOnSpawn=false
 gui.DisplayOrder=6
 gui.Parent=me:WaitForChild("PlayerGui")
 local rgb=Color3.fromRGB
-local dark,teal,gold=rgb(16,38,46),rgb(29,84,83),rgb(255,201,106)
+local dark,teal,gold=rgb(31,34,66),rgb(46,109,151),rgb(255,201,106)
 local xy=UDim2.fromOffset
 local function make(parent,class,x,y,w,h,color)
     local o=Instance.new(class)
@@ -16,7 +16,7 @@ local function make(parent,class,x,y,w,h,color)
     o.BackgroundColor3=color or dark
     o.BorderSizePixel=0
     o.Parent=parent
-    Instance.new("UICorner",o).CornerRadius=UDim.new(0,9)
+    Instance.new("UICorner",o).CornerRadius=UDim.new(0,13)
     return o
 end
 local function text(parent,str,x,y,w,h,fn)
@@ -26,7 +26,7 @@ local function text(parent,str,x,y,w,h,fn)
     o.TextScaled=true
     Instance.new("UITextSizeConstraint",o).MaxTextSize=15
     o.TextWrapped=true
-    o.Font=Enum.Font.GothamMedium
+    o.Font=Enum.Font.FredokaOne
     if fn then o.Activated:Connect(fn) end
     return o
 end
@@ -44,7 +44,8 @@ end)
 local function resize()
     local size=gui.AbsoluteSize
     scale.Scale=math.min(1,(size.X-10)/370,(size.Y-10)/408)
-    toggle.Position=xy(8,size.Y<510 and 66 or 78)
+    toggle.Position=xy(8,size.X<590 and 117 or size.X<1140 and 10 or 70)
+    toggle.Size=xy(math.clamp(size.X-306,56,76),42)
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
 resize()
@@ -205,3 +206,4 @@ while gui.Parent do
     end
     task.wait(.5)
 end
+
