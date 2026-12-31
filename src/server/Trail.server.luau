@@ -1150,7 +1150,30 @@ station(points[2]+V(24,3,0),"Shop","Trail supplies","Shop with coins",8)
 station(points[2]+V(14,3,8),"PackWater","Free water","Fill bottle",5)
 station(points[12]+V(15,3,-7.1),"PackWater","Drinking water","Refill bottle",5)
 station(points[12]+V(21,3,6.5),"Lookout","Waterfall lookout","Read the note",5)
-station(points[15]:Lerp(points[19],.45)+V(3,2,0),"Repair","Trail seva","Tie the rope",7)
+do
+    local a,b=points[15],points[19]
+    local delta=b-a
+    local across=V(-delta.Z,0,delta.X).Unit
+    local edge=a:Lerp(b,.45)+across*3.21
+    station(edge+V(0,2,0),"Repair","Trail seva","Tie the rope",7)
+    -- Stand on a small maintenance platform outside the rail, clear of the crossing.
+    local seat=a:Lerp(b,.37)+across*4.4
+    local frame=CFrame.lookAt(seat,seat+across)
+    local function prop(name,x,y,z,w,h,d,col)
+        local part=block(name,V(w,h,d),frame*C(x,y,z),col,M.Wood)
+        part.CanCollide,part.CanTouch,part.CanQuery=false,false,false
+        return part
+    end
+    local platform=prop("Maintenance platform",0,-.26,0,3.9,.52,3.2,wood)
+    platform.CanCollide=true
+    platform.CanQuery=true
+    figures.vendor(prop,"Worker",rgb(43,106,93))
+    for i=1,4 do
+        local coil=prop("Coir rope",1.36,.09+i*.13,.45,.14,.88,.88,rgb(213,163,93))
+        coil.Shape=Enum.PartType.Cylinder
+        coil.CFrame=coil.CFrame*rot(0,0,math.pi/2)
+    end
+end
 station(points[24]+V(-7,3,-3),"Stamp","Jungle Chatti","Stamp passport",8)
 for prompt,counter in pairs(shops) do
     prompt.HoldDuration=2
