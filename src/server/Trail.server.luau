@@ -696,6 +696,29 @@ local function act(p,key,anchor,radius,choice)
     if anchor and not ((root.Position-anchor.Position).Magnitude<=radius) then return end
     s.nextAction=now+.36
     if s.rope and key~="ReturnToGate" then return end
+    if key=="Catalogue" then
+        kit:FireClient(p,"Kits",{tiers=Dome.tiers,offers=commerce.kits(p,s),browse=true,
+            poles=choice=="Danda",tab=choice=="Club"})
+        return
+    end
+    if key=="ClubRestore" then
+        if not commerce.owns(p,s,10) or not s.gear or s.hp<=0 then return end
+        if now<(s.restoreAt or 0) then
+            notice(p,"Full restore in "..math.ceil(s.restoreAt-now).."s")
+            return
+        end
+        s.restoreAt=now+90
+        Dome.refill(s)
+        notice(p,"Summit Club • Vitals and torch restored")
+        return
+    end
+    if key=="ReviewPass" then
+        if type(choice)~="number" or choice%1~=0 or choice<2 or choice>10 then return end
+        kit:FireClient(p,"CommerceNotice",commerce.promptKit(p,s,choice,function()
+            return states[p]==s and p.Character==char and hum.Health>0 and not s.fall and not s.rope
+        end))
+        return
+    end
     if key=="BuySupport" then
         local desk=s.support
         local function nearby()
@@ -939,7 +962,7 @@ local function act(p,key,anchor,radius,choice)
     if message then commit(p,s) notice(p,message) end
     if key=="Layer" or key=="Gear" or key=="Danda" or key=="Torch" then outfit(char,s) end
 end
-local actions={PackTint=true,PoleTint=true,Pole=true,UnlockCoins=true,BuySupport=true,BuyPass=true,ChooseSuit=true,ReturnToGate=true,Daily=true,Medicine=true,Layer=true,Buy=true,Eat=true,Drink=true,Danda=true,Torch=true}
+local actions={Catalogue=true,ReviewPass=true,ClubRestore=true,PackTint=true,PoleTint=true,Pole=true,UnlockCoins=true,BuySupport=true,BuyPass=true,ChooseSuit=true,ReturnToGate=true,Daily=true,Medicine=true,Layer=true,Buy=true,Eat=true,Drink=true,Danda=true,Torch=true}
 kit.OnServerEvent:Connect(function(p,key,choice)
     local current=states[p]
     if current and current.fall then recover(p,current,key) return end
@@ -1369,6 +1392,10 @@ while true do
                 s.partyWarm=party.warm(p)
                 p:SetAttribute("SharedWarmth",s.partyWarm)
             end
+            if s.gear and commerce.owns(p,s,10) then
+                s.energy=math.min(100,s.energy+dt*3)
+                s.warmth=math.min(100,s.warmth+dt*.35)
+            end
             if s.partyWarm then s.warmth=math.min(100,s.warmth+dt*.32) end
             local sky=Climate.localSky(mode,index)
             local ridge,beat
@@ -1628,3 +1655,4 @@ while true do
         end
     end
 end
+
