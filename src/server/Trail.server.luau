@@ -654,18 +654,19 @@ local function recover(p,s,key)
         rescue(p,s,char)
     elseif key=="UseRecovery" and f.safe and os.clock()>=(f.after or 0) then
         f.after=os.clock()+2
-        local balance=studio and 1 or p:GetAttribute("RecoveryCredits")
+        local test=studio or (s.preview and Sessions.canTest(p))
+        local balance=test and 1 or p:GetAttribute("RecoveryCredits")
         if not balance then return end
         if balance==0 then
             if not studio and not s.preview then commerce.promptRecovery(p,valid) end
             return
         end
-        if s.preview and not studio then return end
+        if s.preview and not test then return end
         f.busy=true
         p:SetAttribute("RecoveryState","Using")
-        local ok=studio or commerce.spendRecovery(p,f.token)
+        local ok=test or commerce.spendRecovery(p,f.token)
         if not valid() or not root.Parent then
-            if ok and not studio then commerce.restoreRecovery(p.UserId,f.token) end
+            if ok and not test then commerce.restoreRecovery(p.UserId,f.token) end
             return
         end
         if not ok then
@@ -696,6 +697,9 @@ local function act(p,key,anchor,radius,choice)
     if anchor and not ((root.Position-anchor.Position).Magnitude<=radius) then return end
     s.nextAction=now+.36
     if s.rope and key~="ReturnToGate" then return end
+    if s.preview and (key=="BuySupport" or key=="BuyPass" or key=="ReviewPass") then
+        notice(p,"Purchases disabled in test preview. Resume to purchase.") return
+    end
     if key=="Catalogue" then
         kit:FireClient(p,"Kits",{tiers=Dome.tiers,offers=commerce.kits(p,s),browse=true,
             poles=choice=="Danda",tab=choice=="Club",club=choice=="Club"})
@@ -1205,16 +1209,20 @@ local function animatePass(now)
         elseif b.Transparency~=1 then b.Transparency=1 end
     end
 end
-if studio then
+do
     local jump=Instance.new("RemoteEvent")
     jump.Name="StudioTravel"
     jump.Parent=game:GetService("ReplicatedStorage")
     jump.OnServerEvent:Connect(function(p,key)
+        if not Sessions.canTest(p) then return end
         local s=states[p]
         if not s or not p.Character or type(key)~="string" then return end
         local root=p.Character:FindFirstChild("HumanoidRootPart")
         if not root then return end
         if s.loadingDome or s.fall then return end
+        if not ({Resume=true,Start=true,Falls=true,Next=true,Back=true,Top=true,Rain=true,Market=true,Cold=true,Rescue=true,Pass=true,Boards=true,Ice=true,Ridge=true,Dome=true,Glacier=true,Lake=true,Wall=true,Summit=true,Asha=true,Night=true,Fog=true,Snow=true,Clear=true,Slide=true,Snowfall=true,Refill=true})[key] then return end
+        if (s.nextAdmin or 0)>os.clock() then return end
+        s.nextAdmin=os.clock()+.5
         if key=="Resume" then
             Climb.release(s,root)
             sessions.resume(p)
@@ -1223,13 +1231,18 @@ if studio then
         if key=="Night" then Climate.force(forecast,"Night",os.clock()) return end
         local override=({Rain="Thunderstorm",Fog="Fog",Snow="Snow",Clear="Clear"})[key]
         if override then Climate.force(forecast,override,os.clock()) return end
-        if key~="Rescue" and key~="Cold" then
+        if key=="Rescue" or key=="Cold" or key=="Refill" then
+            s=sessions.preview(p)
+            if not s then return end
+            if key=="Refill" then Dome.refill(s) return end
+        else
             if s.shop then
                 s.shop=nil
                 kit:FireClient(p,"Closed")
             end
             Climb.release(s,root)
             s=sessions.preview(p)
+            if not s then return end
             Dome.clear(s)
             s.preview=true
             s.branch=0
