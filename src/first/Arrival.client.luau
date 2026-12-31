@@ -74,6 +74,54 @@ local tips={
     "Open your passport to save a photo on each page for this session.",
     "On the final ridge, clip to a gold anchor before the gust hits."
 }
+local function flyIn()
+    local cam=workspace.CurrentCamera
+    local char=player.Character
+    local root=char and char:FindFirstChild("HumanoidRootPart")
+    if not root or not cam or cam.CameraType==Enum.CameraType.Scriptable or player:GetAttribute("registered") or player:GetAttribute("FallUntil") then return end
+    local origin=root.Position
+    if (origin-storage.YatraSpine:GetAttribute("P0")).Magnitude>160 then return end
+    local original,mode=cam.CFrame,cam.CameraType
+    local skip=Instance.new("TextButton")
+    skip.Size=offset(122,44)
+    skip.AnchorPoint=Vector2.new(1,1)
+    skip.Position=scale(.96,.89)
+    skip.Text="Skip intro  ›"
+    skip.Font=Enum.Font.FredokaOne
+    skip.TextSize=18
+    skip.TextColor3=ink
+    skip.BackgroundColor3=gold
+    skip.ZIndex=10
+    Instance.new("UICorner",skip)
+    skip.Parent=gui
+    local cancel=false
+    skip.Activated:Connect(function() cancel=true end)
+    local params=RaycastParams.new()
+    params.FilterDescendantsInstances={char}
+    params.RespectCanCollide=true
+    local ok,err=pcall(function()
+        cam.CameraType=Enum.CameraType.Scriptable
+        local start=time()
+        while not cancel and cam==workspace.CurrentCamera and cam.CameraType==Enum.CameraType.Scriptable do
+            if player.Character~=char or not root.Parent or player:GetAttribute("FallUntil") or (origin-root.Position).Magnitude>2 then break end
+            local u=math.min(1,(time()-start)/4.8)
+            local t=u*u*(3-2*u)
+            local aim=origin+Vector3.new(0,1,-38*(1-t))
+            local eye=origin+Vector3.new(-30*(1-t),6+45*(1-t),13+45*(1-t))
+            local ray=workspace:Raycast(origin,eye-origin,params)
+            if ray then eye=ray.Position+(origin-eye).Unit*1.5 end
+            cam.CFrame=CFrame.lookAt(eye,aim):Lerp(original,math.clamp((u-.75)*4,0,1))
+            if u==1 then break end
+            game:GetService("RunService").RenderStepped:Wait()
+        end
+    end)
+    if cam==workspace.CurrentCamera and cam.CameraType==Enum.CameraType.Scriptable and not player:GetAttribute("FallUntil") then
+        cam.CFrame=original
+        cam.CameraType=mode
+    end
+    skip:Destroy()
+    if not ok then warn("[Yatra intro]",err) end
+end
 local function show()
     local sky=rect(gui,"First light",.5,.5,1,1,Color3.new(1,1,1))
     local key=ColorSequenceKeypoint.new
@@ -176,6 +224,7 @@ local function show()
     task.wait(.27)
     sky:Destroy()
     move(curtain,.42,{BackgroundTransparency=1})
+    if stable and check()==5 then flyIn() end
     task.wait(.45)
 end
 player:SetAttribute("YatraArriving",true)
@@ -183,3 +232,4 @@ local ok,reason=pcall(show)
 gui:Destroy()
 player:SetAttribute("YatraArriving",false)
 if not ok then warn("[Yatra] Loading screen closed",reason) end
+
