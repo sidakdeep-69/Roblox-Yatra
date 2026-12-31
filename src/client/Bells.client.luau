@@ -81,6 +81,7 @@ local function strike(b,temple)
                 sound.TimePosition=clip[2]
             end
             sound:Play()
+            player:SetAttribute("BellStatus","playing")
             if not b.logged then
                 print("[Yatra G] Bell playback",sound.Name,clip[1],sound.TimePosition)
                 b.logged=true
@@ -94,6 +95,7 @@ local function strike(b,temple)
         sound:Destroy()
         b.sound=nil
     end
+    player:SetAttribute("BellStatus","unavailable")
 end
 local function request(temple)
     for p,b in pairs(bells) do
