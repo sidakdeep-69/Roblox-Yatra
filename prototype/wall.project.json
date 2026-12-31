@@ -1,0 +1,9 @@
+{
+  "name":"YatraWallLab",
+  "tree":{
+    "$className":"DataModel",
+    "ReplicatedStorage":{"$className":"ReplicatedStorage","WallRules":{"$path":"Rules.luau"}},
+    "ServerScriptService":{"$className":"ServerScriptService","WallLab":{"$path":"Wall.server.luau"}},
+    "StarterPlayer":{"$className":"StarterPlayer","StarterPlayerScripts":{"$className":"StarterPlayerScripts","WallView":{"$path":"Wall.client.luau"}}}
+  }
+}
