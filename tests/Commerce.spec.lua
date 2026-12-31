@@ -5,7 +5,7 @@ end
 local config=dofile("src/server/CommerceConfig.luau")
 local function setup(cfg)
     local marketplace={PromptProductPurchaseFinished=signal(),PromptGamePassPurchaseFinished=signal()}
-    local players={PlayerAdded=signal(),PlayerRemoving=signal()}
+    local players={UserSubscriptionStatusChanged=signal(),PlayerAdded=signal(),PlayerRemoving=signal()}
     local storage={online=true}
     local p={Parent=players,UserId=9876}
     local attrs,active,ledger,notices={},{},{},{}
@@ -14,6 +14,11 @@ local function setup(cfg)
     function p:SetAttribute(k,v) attrs[k]=v end
     function players:GetPlayers() return {p} end
     function players:GetPlayerByUserId(uid) if uid==p.UserId then return p end end
+    function marketplace:GetUserSubscriptionStatusAsync(who,id)
+        assert(who==p and id=="EXP-999")
+        if active.failure then error("unavailable") end
+        return {IsSubscribed=active[999]==true}
+    end
     function marketplace:UserOwnsGamePassAsync(uid,id)
         assert(uid==p.UserId)
         if active.failure then error("Marketplace unavailable") end
@@ -182,7 +187,7 @@ do
     assert(restored.lookChoice==7 and not off.owns(pl,restored,10))
     assert(not select(2,off.unlock(profile,10)))
     assert(not select(2,off.unlock({registered=true,coins=5},2)))
-    local shop,user,attributes,market,owned=setup({enabled=true,passes={[10]=999},products={},retiredProducts={}})
+    local shop,user,attributes,market,owned=setup({enabled=true,passes={},clubSubscription="EXP-999",products={},retiredProducts={}})
     assert(not shop.owns(user,profile,10))
     owned[999]=true
     assert(shop.verify(user,profile,10) and attributes.Pass10)
@@ -192,3 +197,4 @@ do
     assert(shop.verify(user,profile,10)==nil)
     print("Phase E coin unlocks, saved styles and VIP verification passed")
 end
+
