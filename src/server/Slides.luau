@@ -22,12 +22,24 @@ return function(points,oval)
             local p=oval(id,C(center),size*1.6,size,size*1.32,snow and rgb(222+j%3*8,232,242) or rgb(107,83,63),
                 snow and Enum.Material.Snow or Enum.Material.Rock)
             p.Transparency=1
-            if j<=5 then
+            if snow then
+                p.CastShadow=false
+                p.CanTouch=false
+                p.CanQuery=false
+                p.Size=V(size*1.6,size*.64,size*1.35)
+            end
+            if j<=5 or (snow and j%2==0) then
                 local dust=Instance.new("ParticleEmitter",p)
                 dust.Name="Powder"
                 dust.Enabled=false
                 dust.Texture="rbxasset://textures/particles/smoke_main.dds"
-                dust.Rate=8
+                dust.Rate=snow and 12 or 8
+                if snow then
+                    dust.SpreadAngle=Vector2.new(50,65)
+                    dust.Acceleration=V(-side*9,3,0)
+                    dust.Rotation=NumberRange.new(-180,180)
+                    dust.RotSpeed=NumberRange.new(-35,35)
+                end
                 dust.Speed=NumberRange.new(2,5)
                 dust.Lifetime=NumberRange.new(.45,.85)
                 dust.Size=NumberSequence.new(3,snow and 13 or 7)
@@ -56,22 +68,42 @@ return function(points,oval)
             if z.start and now-z.start<=10 then
                 local age=now-z.start
                 for j,p in ipairs(z.pieces) do
-                    local dust=j<=5 and age<6
-                    local t=dust and (age*.85+j*.22)%1 or math.clamp((age-5.6-(j-1)*.043)/2.23,0,1)
-                    if t>0 and t<1 then
-                        local x=dust and (31-17*t) or (43-68*t)
-                        local y=math.max(0,x-4)^1.25*.57+1.6+math.sin(t*3.14)*z.strength
-                        if j<=5 then p.Powder.Enabled=dust end
-                        p.Transparency=dust and 1 or (z.snow and .1 or 0)
-                        p.CFrame=C(z.pos+V(z.side*x,y,(j*7)%29-14))*R(j,t*5,t*8)
+                    if z.snow then
+                        -- Four overlapping waves. The first reaches the trail at six seconds.
+                        local row=math.floor((j-1)/7)
+                        local lane=(j-1)%7-3
+                        local start=4.75+row*.78+.07*math.abs(lane)+.05*math.sin(j)
+                        local t=math.clamp((age-start)/2.27,0,1)
+                        local crack=j<=5 and age>=1 and age<4.75
+                        local plume=p:FindFirstChild("Powder")
+                        if plume then plume.Enabled=crack or (t>0 and t<.91) end
+                        if crack or (t>0 and t<1) then
+                            local x=crack and (38-(age-1)*2) or 43-72*t^.93
+                            local height=math.max(0,x-4)^1.25*.57+1.1+row*.46
+                            local span=crack and (j-3)*5 or lane*(3.5+1.55*t)+math.sin(j+t*4)
+                            p.CFrame=C(z.pos+V(z.side*x,height,span))*R(.08*math.sin(j+t*6),.13*lane,.14*math.sin(j+5*t))
+                            p.Transparency=crack and 1 or 1-.78*math.clamp(math.min(t*6,(1-t)*4),0,1)
+                        else
+                            p.Transparency=1
+                        end
                     else
-                        if j<=5 then p.Powder.Enabled=false end
-                        if p.Transparency~=1 then p.Transparency=1 end
+                        local dust=j<=5 and age<6
+                        local t=dust and (age*.85+j*.22)%1 or math.clamp((age-5.6-(j-1)*.043)/2.23,0,1)
+                        if t>0 and t<1 then
+                            local x=dust and (31-17*t) or (43-68*t)
+                            local y=math.max(0,x-4)^1.25*.57+1.6+math.sin(t*3.14)*z.strength
+                            if j<=5 then p.Powder.Enabled=dust end
+                            p.Transparency=dust and 1 or (z.snow and .1 or 0)
+                            p.CFrame=C(z.pos+V(z.side*x,y,(j*7)%29-14))*R(j,t*5,t*8)
+                        else
+                            if p:FindFirstChild("Powder") then p.Powder.Enabled=false end
+                            if p.Transparency~=1 then p.Transparency=1 end
+                        end
                     end
                 end
             elseif z.start and not z.done then
                 for j,p in ipairs(z.pieces) do
-                    if j<=5 then p.Powder.Enabled=false end
+                    if p:FindFirstChild("Powder") then p.Powder.Enabled=false end
                     p.Transparency=1
                 end
                 z.done=true
