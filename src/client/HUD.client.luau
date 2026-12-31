@@ -78,43 +78,6 @@ for i,v in ipairs({{"Energy","Stamina",rgb(116,220,164)},{"Food","Food",gold},{"
     if key=="Weight" then player:GetAttributeChangedSignal("suit"):Connect(update) end
     update()
 end
-do
-    local splash=Instance.new("ScreenGui",gui.Parent)
-    splash.DisplayOrder=50
-    splash.IgnoreGuiInset=true
-    splash.ResetOnSpawn=false
-    local bg=widget(splash,"Frame","Arrival",0,0,0,0,ink)
-    bg.Size=UDim2.fromScale(1,1)
-    bg.BackgroundTransparency=.22
-    local box=widget(bg,"Frame","Route",0,0,308,154,ink)
-    corner(box,.5,.5,0,0)
-    local banner=widget(box,"TextLabel","Title",0,0,308,43,gold,"Y A T R A    /    केदारनाथ")
-    banner.TextColor3=ink
-    local status=label(box,8,49,292,30,"Opening trail…")
-    local track=widget(box,"Frame","Progress",14,83,280,8,rgb(53,85,88))
-    local fill=widget(track,"Frame","Ready",0,0,1,8,gold)
-    local tip=label(box,10,97,288,47,"Register at the left desk, then collect your free yellow kit.")
-    task.spawn(function()
-        local start=time()
-        repeat
-            local ch=player.Character
-            local root=ch and ch:FindFirstChild("HumanoidRootPart")
-            local stage=not storage:FindFirstChild("YatraSpine") and 0 or not root and 1 or not get("Health") and 2 or 3
-            if stage==3 then
-                local params=RaycastParams.new()
-                params.FilterDescendantsInstances={ch}
-                if workspace:Raycast(root.Position,Vector3.new(0,-15,0),params) then stage=4 end
-            end
-            fill.Size=xy(70*stage,8)
-            status.Text=({"Preparing valley","Finding camp","Opening passport","Checking ground","Ready"})[stage+1]
-            if stage==4 then break end
-            if time()-start>4 then tip.Text="Bag → Goals tracks your XP. Striped posts offer optional jobs." end
-            task.wait(.15)
-        until time()-start>25
-        task.wait(.25)
-        splash:Destroy()
-    end)
-end
 local guide=widget(gui,"Frame","Journey",0,0,286,66,ink)
 corner(guide,1,0,-9,6)
 local goal=label(guide,7,5,272,20,"KEDARNATH YATRA")
@@ -191,10 +154,43 @@ title.BackgroundColor3=gold
 title.BackgroundTransparency=0
 
 button(menu,261,5,45,41,"Close",toggle)
-button(menu,158,299,146,44,"★ Daily gifts",function()
-    openPassport()
-    passport:SetAttribute("Gifts",true)
-end)
+do
+    local panel=widget(menu,"Frame","Settings",0,0,314,352,ink)
+    panel.Visible=false
+    panel.BackgroundTransparency=0
+    panel.ZIndex=14
+    panel.Active=true
+    local head=widget(panel,"TextLabel","Header",8,8,298,43,gold,"SOUND   /   ध्वनि")
+    head.TextColor3=ink
+    for j,option in ipairs({{"MusicVolume","Music"},{"EffectsVolume","Bells & trail sounds"}}) do
+        local key=option[1]
+        local y=60+(j-1)*90
+        label(panel,12,y,290,25,option[2])
+        local level=label(panel,80,y+27,154,45,"")
+        level.TextColor3=gold
+        local function change(step)
+            local value=math.clamp(math.floor((get(key) or 1)*10+.5)+step,0,10)
+            player:SetAttribute(key,value/10)
+            level.Text=(value==0 and "Muted" or value*10 .. "%")
+        end
+        change(0)
+        button(panel,15,y+27,58,45,"−",function() change(-1) end)
+        button(panel,241,y+27,58,45,"+",function() change(1) end)
+    end
+    local info=label(panel,14,238,286,48,"")
+    local function refreshSound()
+        if (tonumber(workspace:GetAttribute("YatraMusic")) or 0)>0 then
+            info.Text="These settings last until you leave."
+        else
+            info.Text="Background music is unavailable. Trail sounds still play."
+        end
+    end
+    refreshSound()
+    workspace:GetAttributeChangedSignal("YatraMusic"):Connect(refreshSound)
+    button(panel,12,299,290,44,"Back to bag",function() panel.Visible=false end)
+    button(menu,158,299,146,44,"Sound settings",function() panel.Visible=true end)
+    menu:GetPropertyChangedSignal("Visible"):Connect(function() panel.Visible=false end)
+end
 do
     local styles=widget(menu,"Frame","Walking sticks",4,43,306,303,ink)
     styles.BackgroundTransparency=0

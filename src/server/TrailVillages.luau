@@ -10,6 +10,22 @@ local cream=rgb(236,213,167)
 local roofs={rgb(50,97,101),rgb(155,73,51),rgb(68,85,108)}
 local walls={rgb(214,190,143),rgb(186,202,184),rgb(216,167,124)}
 
+-- Two solid triangular ends share the same ridge as the roof. Each half has
+-- its tall (+Z) edge at the centre. No colliders or runtime mesh allocation.
+function Village.gable(parent,f,width,depth,rise,colour)
+    for _,side in ipairs({-1,1}) do
+        local p=Instance.new("WedgePart")
+        p.Name="Gable infill"
+        p.Size=V(width,rise,depth/2)
+        p.CFrame=f*C(0,rise/2,side*depth/4)*R(0,side==1 and math.pi or 0,0)
+        p.Color=colour
+        p.Material=M.WoodPlanks
+        p.Anchored=true
+        p.CanCollide,p.CanTouch,p.CanQuery=false,false,false
+        p.Parent=parent
+    end
+end
+
 function Village.build(ctx)
     local part,sign,points=ctx.part,ctx.sign,ctx.points
     local function box(f,name,x,y,z,w,h,d,col,mat,solid)
@@ -68,21 +84,35 @@ function Village.build(ctx)
     companion.Parent=game:GetService("ReplicatedStorage")
     local function lodge(f,label,floors,k,kind)
         Market.dress(f,kind,k,part,sign)
-        local tint,roof=walls[k],roofs[k]
+        local forest=floors==1
+        local tint,roof=forest and rgb(148,101,68) or walls[k],roofs[k]
+        local siding=forest and M.WoodPlanks or M.Plaster
+        local top=9*floors
         local function b(...) return box(f,...) end
         b("Terraced foundation",0,-5.28,0,26,10,18,slate,M.Cobblestone,true)
         b("Plank floor",0,.05,0,26,.18,18,timber,M.WoodPlanks,true)
+        Village.gable(ctx.folder,f*C(0,top,0),forest and 25.9 or 25,forest and 17.6 or 16,2.34,timber)
+        b("Folded ridge",0,top+2.55,0,28.25,.4,.76,roof,M.Metal)
+        b("Rear lattice",0,top-3.6,forest and 8.99 or 8.1,7.24,3.97,.32,roof,M.WoodPlanks)
+        b("Rear window sill",0,top-5.59,forest and 9.1 or 8.21,7.68,.39,.72,timber,M.Wood)
+        b("Stone wainscot",0,1.03,8.7,26.2,2.06,.73,slate,M.Cobblestone)
         b("Chimney",7,9*floors+2,4,2,7,2,slate,M.Brick)
         game:GetService("CollectionService"):AddTag(b("Flue cap",7,9*floors+5.6,4,2.55,.38,2.55,timber,M.Metal),"YatraFlue")
         for j=-2,2 do
             b("Roof rib",j*5,9*floors+2.9,0,.19,.34,1.55,timber,M.Wood)
             b("Rafter end",j*5,9*floors-.64,-10,.36,.42,2.5,timber,M.Wood)
         end
-        b("Rear wall",0,4.5,8.6,26,9,.65,tint,M.Plaster,true)
+        b("Rear wall",0,4.5,8.6,26,9,.65,tint,siding,true)
         for _,s in ipairs({-1,1}) do
-            b("Side wall",s*12.6,4.5,0,.7,9,17,tint,M.Plaster,true)
+            b("Side wall",s*12.6,4.5,0,.7,9,17,tint,siding,true)
+            b("Side wainscot",s*12.68,1.03,0,.78,2.06,17.2,slate,M.Cobblestone)
+            b("Barge trim",s*(forest and 13 or 12.55),top,0,.28,.48,18,roof,M.Wood)
+            b("Side casement",s*13,4.95,1,.26,4.15,5.35,roof,M.Wood)
+            b("Side glazing",s*13.15,4.95,1,.09,3.48,4.66,rgb(93,117,123),M.Glass)
+            b("Side mullion",s*13.22,4.95,1,.13,3.52,.24,timber,M.Wood)
             b("Post",s*11.3,4.5,-8,.62,9,.62,timber,M.Wood,true)
-            b("Canopy brace",s*6.6,7,-8.4,.33,2.6,.33,timber,M.Wood)
+            local brace=b("Canopy brace",s*10.36,6.3,-8.17,.38,2.83,.38,timber,M.Wood)
+            brace.CFrame=brace.CFrame*R(0,0,s*.77)
         end
         b("Lintel",0,8,-8.5,26,1.9,.45,timber,M.Wood,true)
         sign(f*C(0,8.51,-14.48),label,20,1.67)
@@ -90,6 +120,12 @@ function Village.build(ctx)
         for level=1,floors-1 do
             local y=level*9
             b("Limewash",0,y+4.5,0,25,9,16,tint,M.Plaster,true)
+            b("Storey band",0,y,0,26.18,.49,17.98,timber,M.Wood)
+            b("Gallery door",0,y+3.39,-8.11,3.17,6.75,.25,roof,M.WoodPlanks)
+            for _,s in ipairs({-1,1}) do
+                b("Loft shutter",s*12.57,y+4.4,0,.26,4.35,5.85,roof,M.WoodPlanks)
+                b("Shutter strap",s*12.72,y+3.1,0,.12,.34,6,timber,M.Metal)
+            end
             b("Balcony",0,y,-9,26,.48,4,timber,M.WoodPlanks,true)
             b("Wooden balustrade",0,y+2.6,-10.75,26,.27,.27,timber,M.Wood)
             for x=-12,12,3 do b("Baluster",x,y+1.3,-10.75,.2,2.6,.2,timber,M.Wood) end
@@ -109,7 +145,7 @@ function Village.build(ctx)
                     end
                 end
             end
-            for x=-9,9,6 do
+            for _,x in ipairs({-9.8,-4.18,4.18,9.8}) do
                 b("Window frame",x,y+4.5,-8.15,4.15,4.9,.4,roof,M.Wood)
                 game:GetService("CollectionService"):AddTag(b("Window",x,y+4.5,-8.42,3.45,4.2,.1,cream,M.Glass),"YatraWindow")
                 b("Mullion",x,y+4.5,-8.55,.18,4.25,.17,timber,M.Wood)
@@ -253,11 +289,22 @@ function Village.build(ctx)
     local function home(i,side,k,levels,width)
         local f=C(points[i]+V(side*27,0,0))*R(0,side*math.pi/2,0)
         local function b(...)return box(f,...)end
-        local roof=roofs[k]
+        local upper=i>=95
+        local riverside=i>=71 and i<=73
+        local roof=upper and ({rgb(52,93,97),rgb(152,67,43),rgb(74,81,94)})[k] or roofs[k]
         local top=levels*8
         b("Masonry plinth",0,-3.54,0,width+1,7,17,slate,M.Cobblestone,true)
         b("Slate courtyard",0,-3.26,-14,width,5.85,12,slate,M.Slate,true)
-        b("Limewashed home",0,top/2,0,width,top,15,walls[k],M.Plaster,true)
+        if upper then
+            b("Stone bunkhouse",0,top/2,0,width,top,15,rgb(153,146,133),M.Cobblestone,true)
+        else
+            b("Limewashed home",0,top/2,0,width,top,15,walls[k],M.Plaster,true)
+        end
+        Village.gable(ctx.folder,f*C(0,top,0),width,15,1.91,timber)
+        b("Wall plate",0,top-.22,0,width+.35,.54,15.43,timber,M.Wood)
+        b("Entry step",0,-.18,-8.93,5.75,.49,2.93,slate,M.Slate)
+        b("Rear shutter",0,top-3.62,7.6,4.58,3.69,.32,roof,M.WoodPlanks)
+        b("Rear shutter strap",0,top-4.53,7.81,4.89,.25,.15,timber,M.Metal)
         b("Stone skirting",0,.92,0,width+.24,1.84,15.24,slate,M.Cobblestone)
         b("Door frame",0,3.29,-7.72,4.23,6.58,.37,timber,M.Wood)
         b("Paneled door",0,3.01,-7.94,3.58,6.02,.2,roof,M.WoodPlanks)
@@ -265,6 +312,12 @@ function Village.build(ctx)
         for _,s in ipairs({-1,1}) do
             local p=b("Standing seam roof",0,top+1,s*4.35,width+2,.42,9.15,roof,M.Metal,true)
             p.CFrame=p.CFrame*R(.215*s,0,0)
+            b("Corner post",s*(width/2-.21),top/2,-7.57,.43,top,.39,timber,M.Wood)
+            if upper then
+                b("Stone buttress",s*(width/2-.54),2.1,-7.84,1.41,4.2,1.24,slate,M.Slate)
+            elseif riverside then
+                b("Painted eave",0,top-.08,s*8.73,width+2.12,.43,.26,cream,M.Wood)
+            end
             for j=0,levels-1 do
                 local h,x=j*8+4.45,s*width*.31
                 b("Painted frame",x,h,-7.67,4.6,4.22,.4,roof,M.Wood)
@@ -278,6 +331,8 @@ function Village.build(ctx)
         b("Chimney",4,top+1.91,4,1.53,4.85,1.53,slate,M.Brick)
         tags:AddTag(b("Smoke outlet",4,top+4.4,4,1.98,.22,1.98,timber,M.Metal),"YatraFlue")
         if levels>1 then
+            b("Upper door",0,11.29,-7.64,3.57,6.57,.33,roof,M.WoodPlanks)
+            b("Binding course",0,8,0,width+.38,.44,15.46,timber,M.Wood)
             b("Overhanging gallery",0,8,-8.88,width,.33,3.5,timber,M.WoodPlanks)
             b("Balcony rail",0,10.42,-10.42,width,.25,.26,timber,M.Wood)
             for j=-3,3 do b("Spindle",j*(width-1)/6,9.16,-10.42,.18,2.5,.18,timber,M.Wood) end
@@ -287,8 +342,22 @@ function Village.build(ctx)
                 b("Woven hem",x,8.64,-10.73,4.45,.18,.07,cream,M.Fabric)
             end
         else
-            b("Projecting canopy",0,6.91,-9.3,8,.25,3.82,roof,M.Metal)
+            local awning=b("Projecting canopy",0,6.98,-9.3,8,.25,3.86,roof,M.Metal)
+            awning.CFrame=awning.CFrame*R(-.12,0,0)
+            b("Veranda header",0,6.61,-10.82,8,.38,.44,timber,M.Wood)
             for _,x in ipairs({-3.68,3.68})do b("Veranda post",x,3.38,-10.82,.37,7.13,.41,timber,M.Wood)end
+        end
+        if upper then
+            -- Short stacks of split timber sit on the courtyard, off the path.
+            local x=side*(width/2-2.5)
+            for j=0,2 do
+                b("Fuelwood",x,.03+.72*j,-9.79,3.68,.74,.74,rgb(133+12*j,83+7*j,48),M.Wood).Shape=Enum.PartType.Cylinder
+            end
+            b("Woodpile cover",x,1.91,-9.79,4.02,.19,1.41,roof,M.Metal)
+        elseif riverside and levels==1 then
+            local x=width/2-2.75
+            b("Wool rack",x,1.19,-9.45,4.51,2.98,1.69,timber,M.WoodPlanks)
+            for j=0,2 do b("Woven roll",x,3.11+j*.74,-9.45,4.11,.8,.8,roofs[(k+j)%3+1],M.Fabric).Shape=Enum.PartType.Cylinder end
         end
     end
     home(49,-1,3,2,24)
@@ -298,6 +367,13 @@ function Village.build(ctx)
     home(72,-1,1,2,25)
     home(73,-1,3,1,20)
     home(73,1,2,2,27)
+    -- Linchauli's stone bunkhouses flank the inn. Leave the eastern centre
+    -- open for the rescue tent, tea stand and existing supply vendor.
+    home(95,-1,3,2,24)
+    home(95,1,2,1,24)
+    home(96,-1,1,1,22)
+    home(97,1,3,1,22)
+    home(97,-1,2,1,22)
     -- A lookout on the flat bend in front of the cascade.
     local f=C(points[12])
     seat(f*C(-20,0,0)*R(0,-math.pi/2,0))

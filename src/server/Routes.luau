@@ -167,7 +167,23 @@ function Routes.build(map,base,station)
             p("Shelter beam",V(181+dx,33,-134+dz),V(.45,8,.45),wood,m.Wood,true)
         end
     end
-    p("Shelter roof",V(181,37,-134),V(21,.55,15),blue,m.Metal,true,R(.09,0,0))
+    -- Shelter the tea bench from the uphill wind. Keep the downhill face
+    -- and both ends open so the steps and checkpoint stay accessible.
+    p("Shelter back",V(181,30.55,-140.6),V(18,3.1,.76),stone,m.Cobblestone,true)
+    for _,side in ipairs({-1,1}) do
+        p("Timber rail",V(181,36.82,-134+side*5),V(20,.58,.64),wood,m.Wood)
+        p("Shelter roof",V(181,38.06,-134+side*3.75),V(21,.43,8.06),blue,m.Metal,true,R(side*.292,0,0))
+        p("Wind screen",V(181+side*6.24,34.53,-140.6),V(5.47,4.86,.32),wood,m.WoodPlanks)
+        for j=0,2 do
+            p("Cedar brace",V(181+side*(2.6+j*2.71),34.42,-140.29),V(.26,5,.39),wood,m.Wood)
+        end
+        p("Painted beam",V(181+side*8,37.43,-134),V(.48,.51,12),red,m.Wood)
+        p("Capital",V(181+side*8,36.34,-129),V(1.2,.6,1.2),trim,m.Wood)
+    end
+    p("Ridge cap",V(181,39.28,-134),V(21.3,.42,.6),wood,m.Metal)
+    p("Lamp hook",V(181,37.43,-137.7),V(.09,2.86,.09),wood,m.Metal)
+    p("Tea lamp",V(181,35.76,-137.7),V(.65,.91,.65),trim,m.Neon)
+    p("Lamp shade",V(181,36.22,-137.7),V(1.3,.21,1.3),red,m.Metal)
     p("Tea bench",V(181,30,-139),V(11,2,2),wood,m.WoodPlanks,true)
     station(base+V(181,32,-137),"RidgeRest","Halfway shelter","Warm up • Free",9)
     foundation(342,72,-116,46,40)
@@ -184,7 +200,15 @@ function Routes.build(map,base,station)
     p("Rear stone",V(356,76,-116),V(1,8,16),stone,m.Cobblestone,true)
     p("Carved threshold",V(354,76,-116),V(2,8,7),wood,m.WoodPlanks,true)
     p("Lintel",V(341,79.8,-116),V(1,1.1,12),trim,m.Wood)
-    p("Bell",V(341,78.6,-116),V(.9,1.25,.9),trim,m.Metal).Shape=Enum.PartType.Ball
+    local lip
+    for i=1,5 do
+        local w=.61+.043*i*i
+        lip=p("Ridge bell",V(341,79.22-i*.26,-116),V(.29,w,w),trim,m.Metal,false,R(0,0,math.pi/2))
+        lip.Shape=Enum.PartType.Cylinder
+    end
+    p("Striker",V(341,77.7,-116),V(.38,.59,.38),wood,m.Metal).Shape=Enum.PartType.Ball
+    lip:SetAttribute("Stop",144)
+    game:GetService("CollectionService"):AddTag(lip,"YatraBell")
     p("Finial",V(348,85,-116),V(.55,3,.55),trim,m.Metal)
     station(base+V(349,75,-116),"RidgeStamp","Bhairavnath • optional","Visit and stamp",9)
     station(base+V(322,75,-130),"RidgeReturn","Kedarnath courtyard","Return free",8)

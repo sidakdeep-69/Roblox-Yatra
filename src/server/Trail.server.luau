@@ -49,13 +49,34 @@ mist.Color=rgb(204,221,232)
 mist.Decay=rgb(114,136,164)
 mist.Parent=light
 light.GlobalShadows=true
-local function house(pos,side,tint)
+local function house(pos,side,tint,i)
+    local high=i>=119
+    local mat=Enum.Material
+    -- The food stalls occupy the outer edge of the lane on the right.
+    local recessed=side==1 and (i==48 or i==120)
+    if recessed then pos=pos+V(5.5,0,0) end
+    if high then tint=side==1 and rgb(66,84,105) or rgb(153,79,43) end
     local function part(n,x,y,z,w,h,d,color,mat)
         return block(n,V(w,h,d),C(pos+V(x*side,y,z)),color,mat)
     end
+    local function trim(...)
+        local p=part(...)
+        p.CanCollide,p.CanTouch,p.CanQuery=false,false,false
+        return p
+    end
     part("Stone footings",0,-6,0,18,12,23,stone)
+    part("Porch foundation",recessed and -11.9 or -11,-3.35,0,recessed and 9 or 6,6,21,stone,mat.Cobblestone)
+    require(script.Parent:WaitForChild("TrailVillages")).gable(map,C(pos+V(0,12,0)),16,21,3.81,wood)
+    trim("Attic surround",-8.11,13.45,0,.26,1.94,4.51,tint,mat.Wood)
+    trim("Attic light",-8.29,13.45,0,.14,1.46,3.92,rgb(91,118,131),mat.Glass)
+    trim("Attic mullion",-8.41,13.45,0,.15,1.52,.23,wood,mat.Wood)
+    trim("Timber belt",0,11.68,0,16.5,.63,21.55,wood,mat.Wood)
+    trim("Back shutters",8.12,6,-2,.35,4.1,6.7,tint,mat.WoodPlanks)
+    trim("Shutter strap",8.34,5.12,-2,.14,.29,6.9,wood,mat.Metal)
+    trim("Painted door crown",-8.66,8.67,0,.52,.51,5.1,tint,mat.Wood)
     part("Masonry",0,1.4,0,16.4,2.8,21.4,stone,Enum.Material.Cobblestone)
-    part("Plaster",0,6,0,16,12,21,rgb(228,207,171),Enum.Material.Concrete)
+    local finish=high and rgb(165,157,144) or (i==47 and rgb(228,207,171) or rgb(198,175,143))
+    part("Plaster",0,6,0,16,12,21,finish,high and mat.Cobblestone or mat.Plaster)
     part("Door",-8.22,4,0,.4,8,4,wood)
     part("Threshold",-9.02,.3,0,2.2,.56,5.4,stone,Enum.Material.Cobblestone)
     part("Lintel",-8.7,8.15,0,.68,.52,5.6,wood)
@@ -65,12 +86,21 @@ local function house(pos,side,tint)
     part("Ridge flashing",0,16,0,20.4,.32,.69,tint,Enum.Material.Metal)
     part("Chimney",3,15.1,4,1.55,6,1.55,stone,Enum.Material.Brick)
     game:GetService("CollectionService"):AddTag(part("Chimney cap",3,18.16,4,2,.24,2,stone),"YatraFlue")
-    for x=-8,8,4 do part("Exposed rafter",x,12,0,.28,.33,24.2,wood) end
+    for x=-8,8,4 do trim("Exposed rafter",x,12,0,.28,.33,24.2,wood,mat.Wood) end
     for _,j in ipairs({-1,1}) do
         local roof=part("Tin roof",0,14,6*j,20,.65,13,tint,Enum.Material.Metal)
         roof.CFrame=roof.CFrame*CFrame.Angles(j*.31,0,0)
+        trim("Timber corner",-8.07,6,j*10.37,.36,12,.42,wood,mat.Wood)
+        trim("Side shutters",1,6.8,j*10.57,5.8,4.79,.31,tint,mat.WoodPlanks)
+        trim("Side window",1,6.8,j*10.79,3.84,4.03,.14,rgb(91,116,121),mat.Glass)
+        trim("Side muntin",1,6.8,j*10.91,.21,4.07,.15,wood,mat.Wood)
+        if high then
+            trim("Snow guard",0,13.31,j*9.53,19.91,.34,.33,rgb(163,165,161),mat.Metal)
+        else
+            trim("Porch trim",-12.32,8.91,j*6,.16,.21,7.82,gold,mat.Wood)
+        end
         part("Porch post",-11.4,4.42,j*8.9,.44,8.9,.44,wood)
-        part("Carved foot",-11.4,.95,j*8.9,.76,1.97,.76,stone)
+        part("Carved foot",-11.4,.8,j*8.9,.76,2.32,.76,stone)
         part("Sill",-8.52,3.67,j*6,.81,.27,5.4,wood)
         part("Transom",-8.6,6,j*6,.2,.22,4,wood)
         part("Shutters",-8,6,j*6,.5,5,5,tint)
@@ -250,7 +280,7 @@ path()
 for _,i in ipairs({47,48,119,120}) do
     block("Village terrace",V(33,8,35.98),C(points[i]-V(0,4.34,0)),stone,M.Cobblestone)
     for _,s in ipairs({-1,1}) do
-        house(points[i]+V(s*24,0,0),s,s==1 and rgb(37,91,95) or rgb(142,57,41))
+        house(points[i]+V(s*24,0,0),s,s==1 and rgb(37,91,95) or rgb(142,57,41),i)
     end
 end
 -- Cables hang between two pairs of pylons.
@@ -371,7 +401,7 @@ golaPrompt.ActionText="Free gola"
 golaPrompt.RequiresLineOfSight=false
 golaPrompt.MaxActivationDistance=7
 shops[golaPrompt]=gola
-local finish=Summit.build(map,points[N])
+local finish=Summit.build(map,points[N],surface)
 -- Timber desk and a pinned letter at the two story interactions.
 block("Stamp desk",V(3.4,2.96,1.8),C(points[24]+V(-7,1.5,-3)),wood,M.WoodPlanks)
 block("Passport",V(1.2,.16,.92),C(points[24]+V(-7,3.05,-3)),gold,M.Fabric)
@@ -767,6 +797,7 @@ local function act(p,key,anchor,radius,choice)
         if not msg then msg,dirty,event=Field.act(s,key) end
         if msg then
             if s.guide~=oldGuide then
+                if key=="Signal" then p:SetAttribute("BeaconStrike",os.clock()) end
                 party.mission(p,"guide",oldGuide,function(b) Field.act(b,key) end)
             end
             if event=="return" then
@@ -805,6 +836,7 @@ local function act(p,key,anchor,radius,choice)
         else notice(p,"Today’s gift is already in your wallet.") end
         return
     elseif key=="Darshan" then
+        p:SetAttribute("BellStrike",os.clock())
         local completed=Progress.finish(s)
         if completed then outfit(char,s) end
         s.hp,s.warmth,s.energy=100,100,100
@@ -817,6 +849,7 @@ local function act(p,key,anchor,radius,choice)
         return
     elseif key=="RidgeStamp" then
         if s.branch==3 then
+            p:SetAttribute("BellStrike",os.clock())
             s.ridge=true
             commit(p,s)
             notice(p,"Bhairavnath • From here I can see the whole courtyard.")
@@ -1003,7 +1036,7 @@ booth(96,1,"Reunite","TARA • RESCUE","Reunite group",green)
 booth(119,-1,"Shop","TREK KIT","Shop with coins",red)
 local updateErrands=require(script.Parent:WaitForChild("Encounters"))(map,points,states,commit,notice)
 local updateStats=require(script.Parent:WaitForChild("TrailStats"))
-print("[Yatra RC2] Trail goals, summit and shared weather ready")
+print("[Yatra G] Trail goals, summit and shared weather ready")
 require(script.Parent:WaitForChild("Highlands"))(map,points,station)
 local testShelf=require(script.Parent:WaitForChild("Alpine"))(map,points[N],station)
 Routes.build(map,points[N],station)

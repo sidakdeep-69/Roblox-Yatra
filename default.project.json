@@ -3,6 +3,12 @@
   "tree": {
     "$className": "DataModel",
     "$ignoreUnknownInstances": true,
+    "ReplicatedFirst": {
+      "$className": "ReplicatedFirst",
+      "$ignoreUnknownInstances": true,
+      "Audio": {"$path": "src/first/Audio.client.luau"},
+      "Arrival": {"$path": "src/first/Arrival.client.luau"}
+    },
     "ServerScriptService": {
       "$className": "ServerScriptService",
       "$ignoreUnknownInstances": true,
@@ -94,6 +100,7 @@
           "$path": "src/client/HUD.client.luau"
         },
         "Landscape": {"$path": "src/client/Landscape.client.luau"},
+        "Bells": {"$path": "src/client/Bells.client.luau"},
         "TrailLife": {"$path": "src/client/TrailLife.client.luau"},
         "FallView": {"$path": "src/client/FallView.client.luau"},
         "MarketLife": {

@@ -90,9 +90,6 @@ return function(map,points,station)
         end
         part("Clapper",q+V(0,4.64,0),V(.37,.48,.37),oak,M.Metal).Shape=Enum.PartType.Ball
     end
-    local bell=part("Ridge bell",points[144]+V(349,78,-116),V(.8,1,1),amber,M.Metal)
-    bell:SetAttribute("Stop",144)
-    tags:AddTag(bell,"YatraBell")
     local home=points[0]
     sign(home+V(-8,0,109),"TREK MODE  •  यात्रा",.27)
     station(home+V(-8,2,109),"Mode","Before registration","Change trek mode",6)

@@ -8,11 +8,11 @@ local rng=Random.new()
 local spine=store:WaitForChild("YatraSpine")
 local figures=require(store:WaitForChild("Figures"))
 local sounds={
-    Temple=9126005605,Stop=9126005605,MuleBell=17609377078,Hoof=9120906684,
+    MuleBell=17609377078,Hoof=9120906684,
     Danda=9120906684,Axe=9114858178,Wind=5113213873,Crowd=9114012248
 }
 -- The one uploaded reel uses isolated playback regions in seconds.
-local regions={MuleCall={0,2.65},Temple={3,9.85},Stop={10,13.82},
+local regions={MuleCall={0,2.65},
     MuleBell={14,15.32},Danda={15.5,15.87},Hoof={16.5,16.92},Axe={17.5,18.55}}
 local reel=Instance.new("Sound")
 local function loadReel()
@@ -28,10 +28,12 @@ local function loadReel()
 end
 workspace:GetAttributeChangedSignal("YatraFoley"):Connect(loadReel)
 loadReel()
+local effects=game:GetService("SoundService"):WaitForChild("YatraEffects",8)
 local function play(parent,name,level,range,pitch,duration,loop)
     local custom=store:FindFirstChild("YatraAudio")
     local src=custom and custom:FindFirstChild(name)
     local sound=Instance.new("Sound")
+    sound.SoundGroup=effects
     sound.Name=name
     if src and src:IsA("Sound") and src.SoundId~="" then
         sound.SoundId=src.SoundId
@@ -74,7 +76,7 @@ local function speak(emitter)
             voice=speech
         end
         voiceOrigin=emitter
-        voice.Volume=.52
+        voice.Volume=.52*(player:GetAttribute("EffectsVolume") or 1)
         voice:Play()
     end)
     if not ok then warn("[Yatra] Hindi call unavailable",reason) end
@@ -89,6 +91,7 @@ local function chant(emitter)
     local id=tonumber(workspace:GetAttribute("YatraPalki"))
     if id and id>0 then
         local sound=Instance.new("Sound")
+        sound.SoundGroup=effects
         sound.SoundId="rbxassetid://"..string.format("%.0f",id)
         sound.RollOffMinDistance=16
         sound.RollOffMaxDistance=72
@@ -117,23 +120,8 @@ local function chant(emitter)
     tag.Parent=emitter
     game:GetService("Debris"):AddItem(tag,2.5)
 end
-local music=Instance.new("Sound")
-music.Name="Yatra Dawn"
-music.Looped=true
-music.Volume=0
-music.Parent=game:GetService("SoundService")
-local function soundtrack()
-    local id=tonumber(workspace:GetAttribute("YatraMusic"))
-    music:Stop()
-    if id and id>0 then
-        music.SoundId="rbxassetid://"..string.format("%.0f",id)
-        music:Play()
-    end
-end
-workspace:GetAttributeChangedSignal("YatraMusic"):Connect(soundtrack)
-soundtrack()
 local bells={}
-local function bell(p) bells[p]={next=0} end
+local function bell(p) bells[p]={} end
 for _,p in ipairs(tags:GetTagged("YatraBell")) do bell(p) end
 tags:GetInstanceAddedSignal("YatraBell"):Connect(bell)
 tags:GetInstanceRemovedSignal("YatraBell"):Connect(function(p) bells[p]=nil end)
@@ -143,19 +131,12 @@ local function ambience(root,t,dt)
     local pos=root.Position
     if voice and voiceOrigin then
         local d=voiceOrigin.Parent and (voiceOrigin.Position-pos).Magnitude or 80
-        voice.Volume=.7*math.clamp((65-d)/46,0,1)
+        voice.Volume=.7*(player:GetAttribute("EffectsVolume") or 1)*math.clamp((65-d)/46,0,1)
     end
-    local quiet=player:GetAttribute("RidgeStorm") or player:GetAttribute("FallUntil")
-    local target=quiet and .025 or player:GetAttribute("Night") and .09 or .15
-    music.Volume=music.Volume+(target-music.Volume)*math.min(1,dt*2)
     for p,b in pairs(bells) do
         local k=p:GetAttribute("Stop")
         local radius=k==144 and 165 or 85
         if p:IsDescendantOf(workspace) and (p.Position-pos).Magnitude<radius then
-            if t>=b.next then
-                play(p,k==144 and "Temple" or "Stop",.58,radius,k==144 and 1.12 or 1.65,8)
-                b.next=t+rng:NextNumber(9,18)
-            end
             if k~=144 and not b.crowd then b.crowd=play(p,"Crowd",k==0 and .22 or .11,76,1,0,true) end
         elseif b.crowd then b.crowd:Destroy() b.crowd=nil end
     end
