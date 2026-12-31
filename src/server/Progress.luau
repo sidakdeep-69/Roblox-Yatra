@@ -8,7 +8,7 @@ local limits={coins=1000000000,meds=4,bottles=4,snacks=4,k=7,delivery=3,album=7,
 local journal={mode=2,charge=150,guide=3,cleanup=7,spring=1,photoFalls=1,photoPeak=1,
     photoChora=1,photoVasuki=1,lake=2,lakeStage=3,hardWins=1000000,nightWins=1000000}
 local optional={
-    packFinish=2,poleFinish=3,claimStreak=7,expeditionWeek=200000,expeditionMask=7,
+    winterPin=1,packFinish=2,poleFinish=3,claimStreak=7,expeditionWeek=200000,expeditionMask=7,
     teamDay=1000000,errandDay=1000000,errandMask=127,goalXP=1000000000,guided=1,
     dailyPeriod=1000000,dailyMask=131071,weeklyPeriod=200000,weeklyMask=131071,
     giftIndex=7,questDay=1000000,weekStart=200000,weekCount=3,lookChoice=10,ownsPack=1,ownsTools=1,ownsJacket=1,passStyle=6,style=6,ownsGreen=1,ownsBlue=1,ownsWhite=1}
@@ -330,6 +330,7 @@ function Progress.daily(s,utc)
     s.claimStreak=1+bonus/10
     local amount=math.floor(Progress.gifts[s.giftIndex]*(100+bonus)/100)
     s.coins=math.min(1000000000,s.coins+amount)
+    if day>=20819 and day<20850 then s.winterPin=1 end
     s.day=day
     return true,amount
 end
