@@ -419,6 +419,59 @@ function A1.new(ctx)
         local delta=to-from
         local across=V(-delta.Z,0,delta.X).Unit
         local function deck(t) return from:Lerp(to,t) end
+        -- Only the central timber span closes. Never materialize rocks inside a traveler.
+        task.spawn(function()
+            local players=game:GetService("Players")
+            local random=Random.new()
+            local rocks={}
+            local mid=deck(.5)
+            local function occupied()
+                for _,who in ipairs(players:GetPlayers()) do
+                    local root=who.Character and who.Character:FindFirstChild("HumanoidRootPart")
+                    if root and (root.Position-mid).Magnitude<24 then return true end
+                end
+                return false
+            end
+            local function signal(words)
+                for _,who in ipairs(players:GetPlayers()) do
+                    local root=who.Character and who.Character:FindFirstChild("HumanoidRootPart")
+                    if root and (root.Position-mid).Magnitude<170 then
+                        who:SetAttribute("Notice",words)
+                        task.delay(5,function()
+                            if who.Parent and who:GetAttribute("Notice")==words then who:SetAttribute("Notice","") end
+                        end)
+                    end
+                end
+            end
+            for i=1,7 do
+                local p=rock("Timber walk rockfall",mid,V(4,4,5),rgb(103,89,76),M.Slate)
+                p.Transparency=1
+                rocks[i]={p=p,at=C(mid+across*((i-1)%3-1)*2.2+V(0,i==7 and 5.2 or 1.5,i==7 and 0 or i<=3 and -2 or 2))*rot(i*.57,i,.22)}
+            end
+            while folder.Parent do
+                task.wait(random:NextInteger(55,115))
+                if not folder.Parent then return end
+                signal("Rockfall in 7s • Leave the timber walk or take the stairs")
+                task.wait(7)
+                if not occupied() then
+                    for frame=1,15 do
+                        local t=frame/15
+                        for i,r in ipairs(rocks) do
+                            r.p.Transparency=0
+                            r.p.CFrame=r.at+V(-9*(1-t),(11+i)*(1-t*t),0)
+                        end
+                        task.wait(.055)
+                    end
+                    if not occupied() then
+                        for _,r in ipairs(rocks) do r.p.CanQuery=true r.p.CanCollide=true end
+                        signal("Timber walk blocked • Stone stairs open")
+                        task.wait(random:NextInteger(19,32))
+                    end
+                    for _,r in ipairs(rocks) do r.p.CanCollide=false r.p.CanQuery=false r.p.Transparency=1 end
+                end
+                signal("Timber walk clear")
+            end
+        end)
         for j=1,58 do
             local a,b=deck((j-1)/58),deck(j/58)
             local tone=104+j%5*6
@@ -731,3 +784,4 @@ function A1.new(ctx)
 end
 
 return A1
+

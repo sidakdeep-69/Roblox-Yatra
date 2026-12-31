@@ -78,6 +78,12 @@ return function(char,s)
         attach(torso,base,V(.19,.19,.045),cloth).Name=name
         attach(torso,base*C(0,0,.03)*R(0,0,math.pi/4),V(.115,.115,.03),color,M.Metal)
     end
+    if s.winterPin==1 then
+        local pos=pack*C(.72,-.18,.69)
+        for i=0,2 do
+            attach(torso,pos*R(0,0,i*math.pi/3),V(.053,.38,.045),rgb(143,233,255),M.Neon).Name="Winter star"
+        end
+    end
     if (s.album or 0)>=3 then pin(-.26,"Jhula pin",rgb(120,225,188)) end
     if (s.album or 0)>=7 then pin(0,"Kedarnath pin",rgb(255,208,97)) end
     if (s.summits or 0)>0 then pin(.26,"Dome pin",rgb(188,230,255)) end

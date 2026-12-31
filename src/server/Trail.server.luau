@@ -897,10 +897,14 @@ local function act(p,key,anchor,radius,choice)
         notice(p,"Back at your last checkpoint • Free")
         return
     elseif key=="Daily" then
+        local hadPin=s.winterPin==1
         local received,amount=Progress.daily(s,os.time())
         if received then
             commit(p,s)
-            notice(p,"Daily gift • +"..amount.." coins")
+            if not hadPin and s.winterPin==1 then
+                outfit(char,s)
+                notice(p,"Winter star pin unlocked • +"..amount.." coins")
+            else notice(p,"Daily gift • +"..amount.." coins") end
         else notice(p,"Today’s gift is already in your wallet.") end
         return
     elseif key=="Darshan" then

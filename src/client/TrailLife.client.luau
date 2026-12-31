@@ -144,6 +144,7 @@ local function ambience(root,t,dt)
     local volume=({gust=.84,warn=.47,lull=.24,entry=.1})[phase] or 0
     if volume>0 and not breeze then breeze=play(game:GetService("SoundService"),"Wind",0,100,1,0,true) end
     if breeze then
+        breeze.SoundGroup=game:GetService("SoundService"):FindFirstChild("YatraAmbience") or effects
         breeze.Volume=breeze.Volume+(volume-breeze.Volume)*math.min(1,dt*3)
         if volume==0 and breeze.Volume<.01 then breeze:Destroy() breeze=nil end
     end
@@ -327,4 +328,71 @@ run.Heartbeat:Connect(function(dt)
     if not body or not store:FindFirstChild("YatraAsha") then return end
     local range=player:GetAttribute("YatraDetail")==1 and 125 or 175
     for _,v in ipairs(traffic) do travel(v,t,root.Position,range) end
+end)
+
+
+-- Shared time slots and flight paths. No replicated physics or per-frame remotes.
+task.spawn(function()
+    local last=-1
+    while task.wait(2) do
+        local now=workspace:GetServerTimeNow()
+        local slot=math.floor(now/88)
+        local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+        if root and last~=slot and now%88<14 and not player:GetAttribute("Night") and
+            player:GetAttribute("lake")==0 and not player:GetAttribute("YatraArriving") then
+            local k=math.clamp(math.floor(-root.Position.Z/36+.5),0,144)
+            local gate=math.floor(k/12)*12+6
+            local start=spine:GetAttribute("P"..gate)
+            local roll=Random.new(slot*157+gate)
+            if start and roll:NextNumber()<.42 and (start-root.Position).Magnitude<205 then
+                last=slot
+                local eagle=gate<78
+                local bird=Instance.new("Model")
+                bird.Name=eagle and "Golden eagle" or "Himalayan griffon"
+                local brown=eagle and rgb(82,51,31) or rgb(175,150,112)
+                local dark=rgb(50,39,36)
+                local pieces={}
+                local function feather(size,tint,place,side)
+                    local p=Instance.new("Part")
+                    p.Anchored=true
+                    p.CanCollide=false
+                    p.CanTouch=false
+                    p.CanQuery=false
+                    p.Shape=Enum.PartType.Ball
+                    p.Size=size
+                    p.Material=Enum.Material.SmoothPlastic
+                    p.Color=tint
+                    p.Parent=bird
+                    table.insert(pieces,{p,place,side})
+                end
+                feather(V(.78,.67,2.9),brown,C())
+                feather(V(.58,.59,.85),eagle and rgb(211,149,68) or rgb(235,220,198),C(0,.13,-1.35))
+                feather(V(.32,.29,.6),rgb(222,166,65),C(0,.07,-1.81))
+                feather(V(1.54,.18,1.8),dark,C(0,0,1.49))
+                for _,side in ipairs({-1,1}) do
+                    feather(V(4.5,.36,1.89),brown,C(2*side,0,0),side)
+                    feather(V(3,.23,1.3),dark,C(3.85*side,0,.17),side)
+                    for j=1,5 do
+                        feather(V(1.8,.13,.32),dark,C((4.86-.08*j)*side,0,j*.36-.83)*R(0,(3-j)*side*.17,0),side)
+                    end
+                end
+                local function path(u)
+                    return start+V(42*math.sin(u),44+7*math.cos(u*2),95*math.cos(u))
+                end
+                while root.Parent and workspace:GetServerTimeNow()<(slot*88+26) do
+                    local age=workspace:GetServerTimeNow()-slot*88
+                    local u=age*.29
+                    local base=CFrame.lookAt(path(u),path(u+.03))*R(0,0,.24*math.sin(u))
+                    local flap=.14+math.max(0,math.sin(age*1.5))*.36*math.sin(age*8)
+                    for _,item in ipairs(pieces) do
+                        item[1].CFrame=base*R(0,0,(item[3] or 0)*flap)*item[2]
+                        item[1].Transparency=1-math.clamp(math.min(age,26-age),0,1)
+                    end
+                    bird.Parent=workspace
+                    task.wait(player:GetAttribute("YatraDetail")==1 and .08 or .04)
+                end
+                bird:Destroy()
+            end
+        end
+    end
 end)
