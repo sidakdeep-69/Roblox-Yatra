@@ -222,13 +222,13 @@ do
     panel.BackgroundTransparency=0
     panel.ZIndex=14
     panel.Active=true
-    local head=widget(panel,"TextLabel","Header",8,8,298,43,gold,"SOUND   /   ध्वनि")
+    local head=widget(panel,"TextLabel","Header",8,8,298,43,gold,"SOUND  +  GRAPHICS")
     head.TextColor3=ink
-    for j,option in ipairs({{"MusicVolume","Music"},{"EffectsVolume","Bells & trail sounds"}}) do
+    for j,option in ipairs({{"MusicVolume","Music"},{"AmbientVolume","River & wind"},{"EffectsVolume","Bells, steps & alerts"}}) do
         local key=option[1]
-        local y=60+(j-1)*90
-        label(panel,12,y,290,25,option[2])
-        local level=label(panel,80,y+27,154,45,"")
+        local y=55+(j-1)*56
+        label(panel,76,y,162,23,option[2])
+        local level=label(panel,80,y+22,154,27,"")
         level.TextColor3=gold
         local function change(step)
             local value=math.clamp(math.floor((get(key) or 1)*10+.5)+step,0,10)
@@ -236,21 +236,19 @@ do
             level.Text=(value==0 and "Muted" or value*10 .. "%")
         end
         change(0)
-        button(panel,15,y+27,58,45,"−",function() change(-1) end)
-        button(panel,241,y+27,58,45,"+",function() change(1) end)
+        button(panel,15,y+3,58,45,"−",function() change(-1) end)
+        button(panel,241,y+3,58,45,"+",function() change(1) end)
     end
-    local info=label(panel,14,238,286,48,"")
+    local info=label(panel,9,224,296,29,"")
     local function refreshSound()
-        if (tonumber(workspace:GetAttribute("YatraMusic")) or 0)>0 then
-            info.Text="These settings last until you leave."
-        else
-            info.Text="Background music is unavailable. Trail sounds still play."
-        end
+        info.Text=get("AudioStatus") or "Checking audio…"
     end
     refreshSound()
-    workspace:GetAttributeChangedSignal("YatraMusic"):Connect(refreshSound)
-    button(panel,12,299,290,44,"Back to bag",function() panel.Visible=false end)
-    button(menu,158,299,146,44,"Sound settings",function() panel.Visible=true end)
+    player:GetAttributeChangedSignal("AudioStatus"):Connect(refreshSound)
+    local graphics=button(panel,11,257,292,38,quality.Text,function() setDetail(detail%3+1) end)
+    quality:GetPropertyChangedSignal("Text"):Connect(function() graphics.Text=quality.Text end)
+    button(panel,12,301,290,42,"Back to bag",function() panel.Visible=false end)
+    button(menu,158,299,146,44,"Settings",function() panel.Visible=true end)
     menu:GetPropertyChangedSignal("Visible"):Connect(function() panel.Visible=false end)
 end
 require(script.Parent:WaitForChild("TrailHub"))(menu,player,actions,widget,button,label)
