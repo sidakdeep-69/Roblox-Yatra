@@ -903,9 +903,9 @@ updateFeedback()
 workspace:GetAttributeChangedSignal("Sky"):Connect(refresh)
 refresh()
 local travel
-if run:IsStudio() then
-    travel=storage:WaitForChild("StudioTravel")
-    local admin=widget(gui,"Frame","Studio only",0,0,404,326,ink)
+do
+    travel=storage:WaitForChild("StudioTravel",60)
+    local admin=widget(gui,"Frame","Tester tools",0,0,404,326,ink)
     admin.Visible=false
     corner(admin,1,.5,-8,0)
     local adminScale=Instance.new("UIScale",admin)
@@ -922,7 +922,13 @@ if run:IsStudio() then
         admin.Visible=not admin.Visible
     end)
     corner(open,0,0,9,gui.AbsoluteSize.X<590 and 172 or 121)
-    for i,key in ipairs({"Start","Falls","Next","Back","Top","Rain","Market","Cold","Rescue","Pass","Boards","Ice","Ridge","Dome","Glacier","Lake","Wall","Summit","Asha","Night","Fog","Snow","Clear","Slide","Snowfall","Resume"}) do
+    local function testerVisibility()
+        open.Visible=travel~=nil and (run:IsStudio() or get("YatraTester")==true)
+        if not open.Visible then admin.Visible=false end
+    end
+    player:GetAttributeChangedSignal("YatraTester"):Connect(testerVisibility)
+    testerVisibility()
+    for i,key in ipairs({"Start","Falls","Next","Back","Top","Rain","Market","Cold","Rescue","Pass","Boards","Ice","Ridge","Dome","Glacier","Lake","Wall","Summit","Asha","Night","Fog","Snow","Clear","Slide","Snowfall","Resume","Refill"}) do
         button(admin,3+(i-1)%4*100,3+math.floor((i-1)/4)*46,97,44,key=="Snowfall" and "Avalanche" or key,function()
             admin.Visible=false
             travel:FireServer(key)
@@ -936,7 +942,7 @@ input.InputBegan:Connect(function(key,used)
     end
     if used then return end
     local name=key.KeyCode.Name
-    if name=="T" and travel then travel:FireServer("Top")
+    if name=="T" and travel and (run:IsStudio() or get("YatraTester")==true) then travel:FireServer("Top")
     elseif name=="LeftShift" then remote:FireServer()
     elseif name=="J" then openJournal()
     elseif name=="P" then openPassport()
@@ -980,7 +986,7 @@ do
         overlay.Enabled=state~=nil
         if not state then return end
         local count=get("RecoveryCredits") or 0
-        local preview=run:IsStudio()
+        local preview=run:IsStudio() or get("YatraPreview")==true
         free.Visible=state~="Using"
         available=state=="Choice" and (preview or count>0 or price==16)
         paid.Visible=available
@@ -988,7 +994,7 @@ do
             or state=="Camp" and "No safe footing nearby. Return to your last camp."
             or available and "Return to camp for free or use a credit for your last safe footing."
             or "Respawn at your last camp for free."
-        paid.Text=preview and "Last footing  •  Studio test (free)"
+        paid.Text=preview and "Last footing  •  Test preview (free)"
             or count>0 and "Last footing  •  Use 1 credit ("..count.." left)"
             or "Buy 1 recovery credit  •  16 Robux"
         local product=get("RecoveryProduct")
@@ -1005,7 +1011,7 @@ do
             end)
         end
     end
-    for _,key in ipairs({"RecoveryState","RecoveryCredits","RecoveryProduct"}) do
+    for _,key in ipairs({"RecoveryState","RecoveryCredits","RecoveryProduct","YatraPreview"}) do
         player:GetAttributeChangedSignal(key):Connect(refreshRescue)
     end
     refreshRescue()
