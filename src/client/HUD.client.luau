@@ -191,26 +191,7 @@ do
     button(menu,158,299,146,44,"Sound settings",function() panel.Visible=true end)
     menu:GetPropertyChangedSignal("Visible"):Connect(function() panel.Visible=false end)
 end
-do
-    local styles=widget(menu,"Frame","Walking sticks",4,43,306,303,ink)
-    styles.BackgroundTransparency=0
-    styles.ZIndex=5
-    styles.Visible=false
-    local h=widget(styles,"TextLabel","Styles",5,5,296,40,gold,"DANDA   /   Select a finish")
-    h.TextColor3=ink
-    for j,row in ipairs({{0,"Cedar • Free"},{8,"Copper • Tools pass"},{10,"Royal • VIP pass"}}) do
-        local pick=button(styles,9,49+(j-1)*49,288,44,row[2],function()
-            actions:FireServer("Pole",row[1])
-            styles.Visible=false
-            menu.Visible=false
-        end)
-        pick.TextColor3=({cream,rgb(255,178,117),gold})[j]
-    end
-    label(styles,8,198,290,46,"Paid finishes unlock at the kit desk. Selecting a finish replaces your active outfit accent.")
-    button(styles,8,250,290,44,"Back",function() styles.Visible=false end)
-    button(menu,184,7,67,32,"Poles",function() styles.Visible=true end)
-    menu:GetPropertyChangedSignal("Visible"):Connect(function() styles.Visible=false end)
-end
+require(script.Parent:WaitForChild("TrailHub"))(menu,player,actions,widget,button,label)
 -- A single panel inside the scaled bag keeps the trail HUD clear on phones.
 do
     local goals=widget(menu,"Frame","Trail goals",0,0,314,352,ink)
@@ -554,12 +535,31 @@ counter=function(event,data)
     end
     kits.Visible=true
 end
+local function celebrate()
+    local banner=button(gui,0,0,288,58,"KEDAR DOME    /    6,831 m\n+150 coins    •    View postcard   ›",function()
+        openJournal("PhotoDome")
+    end)
+    banner.TextColor3=ink
+    banner.BackgroundColor3=gold
+    banner.AnchorPoint=Vector2.new(.5,1)
+    banner.Position=UDim2.new(.5,0,1,70)
+    local lift=gui.AbsoluteSize.X<680 and -115 or -28
+    tween:Create(banner,TweenInfo.new(.6,Enum.EasingStyle.Back,Enum.EasingDirection.Out),
+        {Position=UDim2.new(.5,0,1,lift)}):Play()
+    banner.Activated:Connect(function() banner.Visible=false end)
+    task.delay(5,function()
+        tween:Create(banner,TweenInfo.new(.35),{Position=UDim2.new(.5,0,1,70)}):Play()
+        game:GetService("Debris"):AddItem(banner,.4)
+    end)
+end
 actions.OnClientEvent:Connect(function(event,data,success)
+    if not gui.Enabled then gui:SetAttribute("ExitPhoto",os.clock()) end
     if event=="Kits" or event=="Support" or event=="Shop" or event=="Page" then counter(event,data)
     elseif event=="CommerceNotice" then
         if kits.Visible then tip.Text=data end
     elseif event=="SupportClosed" and kind=="Support" then kits.Visible=false
     elseif event=="KitResult" and kind=="ChooseSuit" then tip.Text=data kits.Visible=not success
+    elseif event=="Postcard" and data=="PhotoDome" then celebrate()
     elseif event=="Postcard" then openJournal(data)
     elseif event=="Result" then tip.Text=data
     elseif event=="Closed" and kind=="Buy" then kits.Visible=false end
@@ -656,8 +656,9 @@ local function pointToStop()
             break
         end
     end
-    marker.Enabled=marker.Adornee~=nil and not menu.Visible and not passport.Visible and not journal.Visible and not kits.Visible
+    marker.Enabled=gui.Enabled and marker.Adornee~=nil and not menu.Visible and not passport.Visible and not journal.Visible and not kits.Visible
 end
+gui:GetPropertyChangedSignal("Enabled"):Connect(pointToStop)
 tags:GetInstanceAddedSignal("YatraStop"):Connect(pointToStop)
 tags:GetInstanceRemovedSignal("YatraStop"):Connect(pointToStop)
 local function refresh()
@@ -669,8 +670,19 @@ local function refresh()
     local storm=get("RidgeStorm")
     hint.TextColor3=storm=="warn" and rgb(255,199,78) or storm=="gust" and rgb(255,147,122) or rgb(245,241,221)
     hint.Text=get("Hint") or ""
-    if not get("registered") and (get("Km") or 0)<.1 then
-        hint.Text=({"Standard","Night","Hardcore"})[(get("mode") or 0)+1].." • Change mode at sign or register at the left desk"
+    -- Keep hazard and weather guidance on the second line throughout.
+    local km=get("Km") or 0
+    if (get("album") or 0)<=1 and not get("stamped") and km<3.1 and not get("LakePercent") then
+        if not get("registered") and km<.4 then
+            goal.Text="1 / 4   •   Register on the left"
+            if km<.1 and (get("FrontIn") or 99)>6 then
+                hint.Text=({"Standard","Night","Hardcore"})[(get("mode") or 0)+1].." • Choose mode at sign, then hold Register"
+            end
+        elseif get("registered") then
+            if not get("gear") and km<.4 then goal.Text="2 / 4   •   Hold Browse kits, pick Yellow"
+            elseif not get("visited") then goal.Text="3 / 4   •   Read the waterfall note"
+            else goal.Text="4 / 4   •   Stamp at Jungle Chatti" end
+        end
     end
     if hint.Text=="" then hint.Text="Follow the trail to the next gate" end
     local clip=get("Clip") or ""
@@ -695,7 +707,7 @@ local function refresh()
     note.Text=get("Notice") or ""
     note.Visible=note.Text~="" and not menu.Visible and not passport.Visible and not journal.Visible and not kits.Visible
 end
-for _,key in ipairs({"ErrandHint","RidgeStorm","Clip","Oxygen","down","suit","mode","Weather","Night","Charge","guide","LakePercent","SaveStatus","StampCount","branch","RidgePercent","DailyReady","Darshan","coins","meds","delivery","layer","Altitude","Goal","Hint","Running","Km","snacks","bottles","visited","gear","danda","stamped","registered","repaired","Weight","light","Notice"}) do
+for _,key in ipairs({"FrontIn","album","ErrandHint","RidgeStorm","Clip","Oxygen","down","suit","mode","Weather","Night","Charge","guide","LakePercent","SaveStatus","StampCount","branch","RidgePercent","DailyReady","Darshan","coins","meds","delivery","layer","Altitude","Goal","Hint","Running","Km","snacks","bottles","visited","gear","danda","stamped","registered","repaired","Weight","light","Notice"}) do
     player:GetAttributeChangedSignal(key):Connect(refresh)
 end
 menu:GetPropertyChangedSignal("Visible"):Connect(refresh)
@@ -741,6 +753,10 @@ if run:IsStudio() then
     end
 end
 input.InputBegan:Connect(function(key,used)
+    if not gui.Enabled then
+        if key.KeyCode==Enum.KeyCode.J then gui:SetAttribute("ExitPhoto",os.clock()) end
+        return
+    end
     if used then return end
     local name=key.KeyCode.Name
     if name=="T" and travel then travel:FireServer("Top")

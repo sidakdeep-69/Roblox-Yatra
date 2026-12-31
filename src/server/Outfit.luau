@@ -37,6 +37,11 @@ return function(char,s)
     if vip or s.look==9 then suit=vip and rgb(40,36,72) or rgb(43,179,192) end
     if vip or s.look==7 then ochre=vip and trim or rgb(195,46,92) end
     local dark=rgb(33,62,65)
+    local cloth,edge=dark,ochre
+    if not vip and s.look~=7 then
+        if s.packFinish==1 then cloth,edge=rgb(25,77,65),rgb(127,196,141)
+        elseif s.packFinish==2 then cloth,edge=rgb(44,60,103),rgb(148,217,239) end
+    end
     if vip then
         local tag=Instance.new("BillboardGui")
         tag.Name="Summit Club"
@@ -57,26 +62,26 @@ return function(char,s)
         attach(torso,C(0,.25,-torso.Size.Z*.5-.09),V(torso.Size.X,.14,.06),vip and trim or rgb(231,249,255))
     end
     local pack=C(0,-torso.Size.Y*.07,torso.Size.Z*.5+(mountain and .57 or .42))
-    attach(torso,pack,V(1.56,1.75,.8),dark)
-    attach(torso,pack*C(0,.54,.17),V(1.76,.79,.83),ochre).Shape=Enum.PartType.Ball
+    attach(torso,pack,V(1.56,1.75,.8),cloth)
+    attach(torso,pack*C(0,.54,.17),V(1.76,.79,.83),edge).Shape=Enum.PartType.Ball
     for sign=-1,1,2 do
-        attach(torso,pack*C(sign*.76,-.35,.11),V(.39,.88,.61),dark).Shape=Enum.PartType.Ball
+        attach(torso,pack*C(sign*.76,-.35,.11),V(.39,.88,.61),cloth).Shape=Enum.PartType.Ball
         attach(torso,pack*C(sign*.76,-.01,.11),V(.27,.19,.36),rgb(146,175,179))
         attach(torso,pack*C(sign*.53,-.06,.66),V(.22,.18,.08),rgb(189,199,196),M.Metal)
     end
-    attach(torso,pack*C(0,-.28,.5),V(1.37,.83,.26),ochre)
+    attach(torso,pack*C(0,-.28,.5),V(1.37,.83,.26),edge)
     -- Sew a row of earned pins onto the rear pocket. In climbing gear
     -- shift the row below the rope coil. Pins never grant equipment stats.
     local pinY=mountain and -.55 or -.33
     local function pin(x,name,color)
         local base=pack*C(x,pinY,.657)
-        attach(torso,base,V(.19,.19,.045),dark).Name=name
+        attach(torso,base,V(.19,.19,.045),cloth).Name=name
         attach(torso,base*C(0,0,.03)*R(0,0,math.pi/4),V(.115,.115,.03),color,M.Metal)
     end
     if (s.album or 0)>=3 then pin(-.26,"Jhula pin",rgb(120,225,188)) end
     if (s.album or 0)>=7 then pin(0,"Kedarnath pin",rgb(255,208,97)) end
     if (s.summits or 0)>0 then pin(.26,"Dome pin",rgb(188,230,255)) end
-    attach(torso,pack*C(0,.89,0),V(1.96,.55,.55),ochre).Shape=Enum.PartType.Cylinder
+    attach(torso,pack*C(0,.89,0),V(1.96,.55,.55),edge).Shape=Enum.PartType.Cylinder
     for _,side in ipairs({-1,1}) do
         attach(torso,pack*C(side*.55,.25,.48),V(.13,1.59,.14),rgb(224,191,127))
     end
@@ -173,7 +178,15 @@ return function(char,s)
             p.Name="Danda"
         end
         local metal=tools and trim or rgb(159,122,70)
-        ring(-length/2,length,.155,tools and rgb(46,41,50) or rgb(137,84,46),tools and M.Metal or M.Wood)
+        local shaft=tools and rgb(46,41,50) or rgb(137,84,46)
+        if not tools and not vip then
+            if s.poleFinish==1 then shaft,metal=rgb(65,42,37),rgb(95,209,162)
+            elseif s.poleFinish==2 then shaft,metal=rgb(41,53,94),rgb(151,232,255) end
+            if (s.poleFinish or 0)>0 then
+                for j=1,3 do ring(-.75-j*.12,.065,.19,metal,M.Metal) end
+            end
+        end
+        ring(-length/2,length,.155,shaft,tools and M.Metal or M.Wood)
         ring(.19,1.05,.23,rgb(67,44,31),M.Fabric)
         for j=-3,6 do ring(j*.092,.033,.245,j%3==0 and metal or ochre,M.Fabric) end
         ring(.77,.14,.3,metal,M.Metal)

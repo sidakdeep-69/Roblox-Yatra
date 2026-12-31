@@ -255,7 +255,14 @@ for i,section in ipairs({{0,11},{12,22},{31,46},{49,70},{73,94},{97,118},{121,14
     end
 end
 local nextChant=0
-local function travel(v,t,eye)
+local function travel(v,t,eye,range)
+    -- All traffic paths use negative 36-stud Z intervals. Skip entire
+    -- sections before reading the replicated spine or posing an actor.
+    if eye.Z>range-v.a*36 or eye.Z< -range-v.b*36 then
+        v.called=false
+        if v.actor then v.actor.model:Destroy() v.actor=nil end
+        return
+    end
     local duration=(v.b-v.a)*36/v.speed
     local cycle=(t+v.phase)%(2*duration+12)
     local back=cycle>=duration+6
@@ -267,7 +274,7 @@ local function travel(v,t,eye)
     local axis=V(b.X-a.X,0,-36).Unit
     local pos=a:Lerp(b,index-i)+V(0,.12,0)
     local dist=(pos-eye).Magnitude
-    if dist>175 then
+    if dist>range then
         v.called=false
         if v.actor then v.actor.model:Destroy() v.actor=nil end
         return
@@ -318,5 +325,6 @@ run.Heartbeat:Connect(function(dt)
     ambience(root,t,elapsed)
     elapsed=0
     if not body or not store:FindFirstChild("YatraAsha") then return end
-    for _,v in ipairs(traffic) do travel(v,t,root.Position) end
+    local range=player:GetAttribute("YatraDetail")==1 and 125 or 175
+    for _,v in ipairs(traffic) do travel(v,t,root.Position,range) end
 end)

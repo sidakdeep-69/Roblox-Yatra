@@ -8,6 +8,7 @@ local limits={coins=1000000000,meds=4,bottles=4,snacks=4,k=7,delivery=3,album=7,
 local journal={mode=2,charge=150,guide=3,cleanup=7,spring=1,photoFalls=1,photoPeak=1,
     photoChora=1,photoVasuki=1,lake=2,lakeStage=3,hardWins=1000000,nightWins=1000000}
 local optional={
+    packFinish=2,poleFinish=2,expeditionWeek=200000,expeditionMask=7,
     teamDay=1000000,errandDay=1000000,errandMask=127,goalXP=1000000000,guided=1,
     dailyPeriod=1000000,dailyMask=131071,weeklyPeriod=200000,weeklyMask=131071,
     giftIndex=7,questDay=1000000,weekStart=200000,weekCount=3,lookChoice=10,ownsPack=1,ownsTools=1,ownsJacket=1,passStyle=6,style=6,ownsGreen=1,ownsBlue=1,ownsWhite=1}
@@ -109,6 +110,35 @@ end
 -- Character resets and admin preview can swap the state for the same Player.
 -- Cache only the most recent publication, never the authoritative profile.
 local published=setmetatable({},{__mode="k"})
+-- Only the checkpoint transition and the actual stamp can add a bit.
+function Progress.expedition(s,bit,utc)
+    if s.preview or not s.registered or s.lake~=1 then return false end
+    local stage=({[1]=4,[2]=7,[4]=8})[bit]
+    if not stage or s.lakeStage~=stage or s.down~=(bit==4 and 1 or 0) then return false end
+    local week=math.floor((math.floor(utc/86400)+3)/7)
+    if week<(s.expeditionWeek or 0) then return false end
+    local mask=s.expeditionWeek==week and s.expeditionMask or 0
+    if math.floor(mask/bit)%2==1 then return false end
+    s.expeditionWeek,s.expeditionMask=week,mask+bit
+    if mask+bit==7 then
+        s.coins=math.min(limits.coins,s.coins+250)
+        return true
+    end
+    return false
+end
+function Progress.finishStyle(s,key,id)
+    if not s.gear or s.lake~=0 or (id~=0 and id~=1 and id~=2) then return false end
+    if id==1 and s.album<3 then return false end
+    if id==2 and s.album<7 and s.summits<1 then return false end
+    if key=="PackTint" then
+        s.packFinish=id
+        if s.lookChoice==7 or s.lookChoice==10 then s.lookChoice,s.look=0,0 end
+    elseif key=="PoleTint" then
+        s.poleFinish,s.danda=id,true
+        if s.lookChoice==8 or s.lookChoice==10 then s.lookChoice,s.look=0,0 end
+    else return false end
+    return true
+end
 function Progress.publish(p,s,utc)
     local day=math.floor(utc/86400)
     local last=published[p]
@@ -118,6 +148,9 @@ function Progress.publish(p,s,utc)
     for _,row in ipairs(titles) do
         if level>=row[1] then p:SetAttribute("Title",row[2]) break end
     end
+    p:SetAttribute("ExpeditionMask",s.expeditionWeek==math.floor((day+3)/7) and s.expeditionMask or 0)
+    p:SetAttribute("PackFinish",s.packFinish or 0)
+    p:SetAttribute("PoleFinish",s.poleFinish or 0)
     p:SetAttribute("XP",xp)
     p:SetAttribute("Level",level)
     p:SetAttribute("LevelXP",xp%100)

@@ -1,4 +1,5 @@
 -- Verify which rig owns every attachment without simulating Roblox joints.
+math.clamp=math.clamp or function(x,a,b) return math.min(b,math.max(a,x)) end
 local mt={}
 local function v(x,y,z) return setmetatable({X=x or 0,Y=y or 0,Z=z or 0},mt) end
 mt.__add=function(a,b) return v(a.X+b.X,a.Y+b.Y,a.Z+b.Z) end
@@ -20,6 +21,16 @@ for _,names in ipairs({"Head Torso Right_Arm Left_Arm Right_Leg Left_Leg",
     for name in names:gmatch("%S+") do
         local id=name:gsub("_"," ")
         rig[id]={Name=id,Size=v(1,1,1),CFrame=v()}
+    end
+    function rig:FindFirstChildOfClass() return {HipHeight=2} end
+    for _,id in ipairs({1,2}) do
+        parts,welds={},{}
+        outfit(rig,{gear=true,lake=0,danda=true,packFinish=id,poleFinish=id,layer="none"})
+        local bands=0
+        for _,part in ipairs(parts) do
+            if part.Name=="Danda" and part.Size.X==.065 then bands=bands+1 end
+        end
+        assert(bands==3 and parts[1].Color.X==(id==1 and 25 or 44))
     end
     local count=0
     for _,stage in ipairs({0,2,6}) do
