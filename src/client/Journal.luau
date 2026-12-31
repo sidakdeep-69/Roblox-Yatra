@@ -65,7 +65,7 @@ return function(parent,player,widget,button,label)
         if storm=="warn" or storm=="gust" then exitPhoto() end
     end)
     parent:GetAttributeChangedSignal("ExitPhoto"):Connect(exitPhoto)
-    button(page,263,6,57,38,"Photo",function()
+    local function startPhoto()
         local storm=player:GetAttribute("RidgeStorm")
         if restore or player:GetAttribute("FallUntil") or storm=="warn" or storm=="gust" then return end
         page.Visible=false
@@ -76,7 +76,9 @@ return function(parent,player,widget,button,label)
         parent.Enabled=false
         shutter.Text="Take photo"
         cameraBar.Visible=true
-    end)
+    end
+    button(page,263,6,57,38,"Photo",startPhoto)
+    parent:GetAttributeChangedSignal("StartPhoto"):Connect(startPhoto)
     button(cameraBar,178,5,92,44,"Cancel",exitPhoto)
     local function take()
         if pending or not restore or shutter.Text~="Take photo" then return end
@@ -211,3 +213,4 @@ return function(parent,player,widget,button,label)
     litter()
     return page,show
 end
+
