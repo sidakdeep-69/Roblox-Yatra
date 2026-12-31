@@ -5,6 +5,12 @@ local Store=require(script.Parent:WaitForChild("ProfileStore"))
 local Trek=require(script.Parent:WaitForChild("Trek"))
 local badgeIds=require(script.Parent:WaitForChild("BadgeIds"))
 local Sessions={}
+-- Name is the authenticated Roblox account username, never DisplayName.
+local testers={ayushgamerunited=true}
+function Sessions.canTest(p)
+    return studio or (game.CreatorType==Enum.CreatorType.User and p.UserId==game.CreatorId)
+        or testers[string.lower(p.Name)]==true
+end
 local function newState() return Progress.init(Trek.new()) end
 
 local function open(p)
@@ -85,6 +91,7 @@ function Sessions.start(states,reset)
         if closing or records[p] or p.Parent~=Players then return end
         local r={loading=true,version=0,saved=0,awards={}}
         records[p]=r
+        p:SetAttribute("YatraTester",Sessions.canTest(p))
         status(p,r,"Loading passport…")
         local db,reason=open(p)
         r.store=db
@@ -134,19 +141,22 @@ function Sessions.start(states,reset)
     -- Admin teleports operate on an isolated copy, including in Studio API tests.
     function api.preview(p)
         local r=records[p]
-        if studio and not r.preview then
+        if not r or not Sessions.canTest(p) then return nil end
+        if not r.preview then
             states[p]=Progress.restore(newState(),Progress.encode(r.state))
             r.state.quest=nil
             states[p].preview=true
             r.preview=true
+            p:SetAttribute("YatraPreview",true)
             status(p,r,r.status)
         end
         return states[p]
     end
     function api.resume(p)
         local r=records[p]
-        if studio and r.preview then
+        if r and Sessions.canTest(p) and r.preview then
             r.preview=false
+            p:SetAttribute("YatraPreview",false)
             states[p]=r.state
             status(p,r,r.status)
             if p.Character then reset(p,p.Character) end
