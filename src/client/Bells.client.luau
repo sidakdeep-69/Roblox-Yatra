@@ -12,7 +12,7 @@ end
 local function sources(temple)
     local name=temple and "Temple" or "Stop"
     local ids={}
-    local single=tonumber(workspace:GetAttribute(temple and "YatraTempleBell" or "YatraWaysideBell"))
+    local single=tonumber(workspace:GetAttribute(temple and "YatraTempleBell" or "YatraWaysideBell")) or (temple and 102369572547257 or 139990549180311)
     if single and single>0 then
         table.insert(ids,{"rbxassetid://"..string.format("%.0f",single)})
     end
@@ -21,7 +21,7 @@ local function sources(temple)
     if custom and custom:IsA("Sound") and custom.SoundId~="" then
         table.insert(ids,{custom.SoundId})
     end
-    local id=tonumber(workspace:GetAttribute("YatraFoley")) or 78571645220388
+    local id=tonumber(workspace:GetAttribute("YatraFoley")) or 73671700080998
     if id>0 then
         table.insert(ids,{"rbxassetid://"..string.format("%.0f",id),temple and 3 or 10,temple and 9.85 or 13.82})
     end
@@ -81,7 +81,7 @@ local function strike(b,temple)
                 sound.TimePosition=clip[2]
             end
             sound:Play()
-            if game:GetService("RunService"):IsStudio() and not b.logged then
+            if not b.logged then
                 print("[Yatra G] Bell playback",sound.Name,clip[1],sound.TimePosition)
                 b.logged=true
             end
