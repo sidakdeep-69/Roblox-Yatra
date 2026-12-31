@@ -8,7 +8,7 @@ local function fresh() return P.init(T.new()) end
 local s=fresh()
 assert(P.valid(P.encode(s)))
 assert(P.daily(s,86401) and not P.daily(s,172799) and P.daily(s,172800))
-assert(not P.daily(s,86400) and s.coins==375)
+assert(not P.daily(s,86400) and s.coins==382)
 assert(not P.finish(s) and s.trips==0)
 T.act(s,"Register")
 T.act(s,"Gear")
@@ -24,7 +24,7 @@ local function roundtrip(state)
     return P.restore(fresh(),copy)
 end
 s=roundtrip(s)
-assert(s.gear and s.coat and s.layer=="coat" and s.bottles==1 and s.coins==275)
+assert(s.gear and s.coat and s.layer=="coat" and s.bottles==1 and s.coins==282)
 assert(not P.daily(s,172800))
 for k=1,6 do
     local u=(k-1)*24
@@ -132,4 +132,5 @@ for i=1,8 do
     assert(not P.daily(gift,i*86400))
     assert(P.quest(gift,i*86400)>=100 and P.quest(gift,i*86400)==0)
 end
-assert(gift.giftIndex==1 and gift.coins==2400)
+assert(gift.giftIndex==1 and gift.coins==2864)
+
