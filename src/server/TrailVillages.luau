@@ -67,13 +67,20 @@ function Village.build(ctx)
             body("Hand",s*1.08,2.21,-.08,.48,.48,.58,rgb(172,119,81))
         end
         body("Wool coat",0,3.08,0,1.85,2.04,1.12,coat)
+        body("Zipper",0,3,-.576,.065,1.77,.045,timber)
+        body("Scarf tail",-.49,3.63,-.63,.32,.85,.12,cream)
+        body("Chest pocket",.47,3.34,-.58,.5,.42,.09,coat)
+        body("Pocket flap",.47,3.51,-.64,.53,.11,.05,cap)
         body("Scarf",0,4,-.03,1.72,.35,1.29,cream)
         body("Face",0,4.76,0,1.44,1.36,1.34,rgb(179,126,88))
         for _,s in ipairs({-1,1}) do
+            body("Ear",s*.73,4.65,0,.19,.34,.22,rgb(169,111,76)).Shape=Enum.PartType.Ball
+            body("Brow",s*.29,4.97,-.68,.24,.05,.05,timber)
             body("Eye",s*.29,4.79,-.68,.1,.14,.04,rgb(41,32,28))
         end
         body("Mouth",0,4.42,-.68,.35,.045,.04,timber)
-        body("Wool cap",0,5.43,0,1.6,.49,1.5,cap)
+        body("Wool cap",0,5.39,0,1.75,.88,1.66,cap).Shape=Enum.PartType.Ball
+        body("Cap stitch",0,5.35,-.78,.29,.22,.07,cream)
         body("Cap band",0,5.25,0,1.66,.15,1.55,brass)
     end
     -- Reuse the market figure rig for each player's travelling companion.
