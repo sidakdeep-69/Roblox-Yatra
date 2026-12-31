@@ -7,7 +7,7 @@ local tween=game:GetService("TweenService")
 local run=game:GetService("RunService")
 
 local rgb,xy=Color3.fromRGB,UDim2.fromOffset
-local ink,cream,gold=rgb(17,39,43),rgb(245,237,210),rgb(249,179,73)
+local ink,cream,gold=rgb(31,34,66),rgb(245,237,210),rgb(255,198,61)
 local gui=Instance.new("ScreenGui")
 gui.Name="YatraHUD"
 gui.ResetOnSpawn=false
@@ -22,13 +22,13 @@ local function widget(parent,kind,name,x,y,w,h,fill,words)
     p.BorderSizePixel=0
     p.BackgroundColor3=fill or ink
     p.BackgroundTransparency=fill and .06 or 1
-    if fill then Instance.new("UICorner",p).CornerRadius=UDim.new(0,math.min(9,h/2)) end
+    if fill then Instance.new("UICorner",p).CornerRadius=UDim.new(0,math.min(13,h/2)) end
     if words then
         p.Text=words
         p.TextScaled=true
         p.TextWrapped=true
         p.TextColor3=cream
-        p.Font=Enum.Font.GothamBold
+        p.Font=Enum.Font.FredokaOne
         Instance.new("UITextSizeConstraint",p).MaxTextSize=14
     end
     p.Parent=parent
@@ -38,11 +38,14 @@ local function label(parent,x,y,w,h,words)
     return widget(parent,"TextLabel","Caption",x,y,w,h,nil,words)
 end
 local function button(parent,x,y,w,h,text,callback)
-    local b=widget(parent,"TextButton",text,x,y,w,h,rgb(34,80,81),text)
+    local b=widget(parent,"TextButton",text,x,y,w,h,rgb(46,109,151),text)
     local stroke=Instance.new("UIStroke",b)
     stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
-    stroke.Color=rgb(69,115,111)
-    stroke.Thickness=1.4
+    stroke.Color=rgb(14,20,48)
+    stroke.Thickness=2.5
+    local glaze=Instance.new("UIGradient",b)
+    glaze.Rotation=90
+    glaze.Color=ColorSequence.new(Color3.new(1,1,1),rgb(220,224,248))
     local pop=Instance.new("UIScale",b)
     b.MouseButton1Down:Connect(function() pop.Scale=.96 end)
     local function release() tween:Create(pop,TweenInfo.new(.15,Enum.EasingStyle.Back),{Scale=1}):Play() end
@@ -336,7 +339,7 @@ rewardButton.BackgroundColor3=rgb(255,204,38)
 local rim=rewardButton:FindFirstChildOfClass("UIStroke")
 rim.Color=rgb(117,61,17)
 rim.Thickness=2
-local shine=Instance.new("UIGradient",rewardButton)
+local shine=rewardButton:FindFirstChildOfClass("UIGradient")
 shine.Rotation=90
 shine.Color=ColorSequence.new(rgb(255,255,245),rgb(255,188,88))
 local giftLabel=label(rewardButton,32,4,73,38,"Rewards")
@@ -364,9 +367,28 @@ local rewardScale=Instance.new("UIScale")
 local rewardWrap=widget(gui,"Frame","Daily rewards",0,0,110,46)
 rewardScale.Parent=rewardWrap
 rewardButton.Parent=rewardWrap
+local dock=widget(gui,"Frame","Trail shortcuts",0,0,406,46)
+local dockScale=Instance.new("UIScale",dock)
+rewardWrap.Parent=dock
+corner(rewardWrap,0,0,296,0)
+for i,row in ipairs({{"Kits",rgb(51,196,224)},{"Danda",rgb(86,211,153)},{"Club",rgb(196,148,255)}}) do
+    local b=button(dock,98*(i-1),0,91,46,row[1],function()
+        actions:FireServer("Catalogue",row[1])
+    end)
+    b.TextColor3=ink
+    b.BackgroundColor3=row[2]
+    b.BackgroundTransparency=0
+    b:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize=19
+    widget(b,"Frame","Gleam",10,4,70,3,cream).BackgroundTransparency=.52
+end
 menu.ZIndex=5
 local tips={"Food +48","Water +55","Health +45","Rain protection","Cold protection","Eat now"}
 kits=widget(gui,"Frame","Field counter",0,0,460,360,ink)
+kits.ZIndex=6
+kits.BackgroundTransparency=0
+local outline=Instance.new("UIStroke",kits)
+outline.Color=rgb(17,20,46)
+outline.Thickness=4
 corner(kits,.5,.5,0,0)
 kits.Visible=false
 widget(kits,"Frame","Counter banner",0,0,460,41,gold)
@@ -426,10 +448,13 @@ end
 local details=label(kits,30,70,400,186,"")
 local Checkout=require(script.Parent:WaitForChild("Checkout"))
 local selected,entries,kind,verb
-local confirm=button(kits,308,296,140,51,"Select",function()
+local counter,stock,confirm
+confirm=button(kits,308,296,140,51,"Select",function()
     if not selected or not verb then return end
+    if verb=="Desk" then tip.Text="Equip at Gaurikund or the Dome tent." return end
+    if verb=="PoleTint" or verb=="Pole" or verb=="ClubRestore" then kits.Visible=false end
     actions:FireServer(verb,selected)
-    if verb=="BuyPass" or verb=="BuySupport" then
+    if verb=="ReviewPass" or verb=="BuyPass" or verb=="BuySupport" then
         verb=nil
         confirm.Visible=false
     end
@@ -440,7 +465,6 @@ confirm.TextColor3=ink
 local names={"Basic","Expedition","Summit","Explorer","Alpine","Glacier"}
 local colors={rgb(246,182,49),rgb(214,65,58),rgb(24,28,35),rgb(66,167,116),rgb(65,136,212),rgb(228,235,236)}
 local cards={}
-local counter,stock
 local tab=button(kits,332,42,116,34,"Styles",function()
     if stock then stock.tab=not stock.tab counter("Kits",stock) end
 end)
@@ -463,17 +487,36 @@ local styles={
     [7]={"Buransh","Rose pack","Rhododendron red pack panels",rgb(195,46,92)},
     [8]={"Tamba","Copper tools","Expedition danda and copper axe grips",rgb(188,103,59)},
     [9]={"Glacier mist","Jacket","Turquoise shell • Visible without a rain layer",rgb(43,179,192)},
-    [10]={"Summit Club","VIP","Violet shell, gold pack and tools, VIP tag and personal tent colours",rgb(245,192,83)}
+    [10]={"Summit Club","VIP","Gold gear • +3 energy & +0.35 warmth/s • Restore vitals & torch every 90s",rgb(245,192,83)}
 }
 local function selectRow(row)
     armed=nil
     coin.Visible=kind=="ChooseSuit" and row.cost~=nil and row.action~="ChooseSuit"
     if coin.Visible then coin.Text=row.cost.." coins" end
+    if stock and stock.browse then coin.Visible=false end
     selected=row.index
     verb=row.action
-    showPack(kind=="ChooseSuit" and row.color or nil,row.index)
+    showPack(kind=="ChooseSuit" and row.index~=11 and row.color or nil,row.index)
+    if stock and stock.poles then
+        showPack(row.color,8)
+        toolsPreview[1].Color=row.shaft or row.color
+        toolsPreview[2].Color=row.color
+        for j=3,4 do toolsPreview[j].Transparency=1 end
+    else
+        toolsPreview[1].Color=copper
+        toolsPreview[2].Color=ink
+    end
     tip.Text=row.info
     confirm.Text=(row.index>6 and verb=="ChooseSuit" and get("StyleChoice")==row.index) and "Remove" or row.cta
+    if stock and stock.browse then
+        if verb=="BuyPass" then verb="ReviewPass"
+        elseif verb=="ChooseSuit" then
+            if row.index==8 or row.index==10 then
+                verb="Pole"
+                confirm.Text="Wear in valley"
+            else verb="Desk" confirm.Text="Find kit desk" end
+        end
+    end
     confirm.BackgroundColor3=verb and gold or rgb(161,180,179)
     confirm.Visible=true
 end
@@ -504,7 +547,7 @@ local function paint()
             b.Text=row.text
             b:SetAttribute("Entry",row.index)
             b.Stripe.BackgroundColor3=row.color
-            b.BackgroundColor3=rgb(38,67,70)
+            b.BackgroundColor3=rgb(59,68,119)
         end
     end
     if count==0 then tip.Text="No matches. Try a shorter search." end
@@ -514,7 +557,7 @@ for i=1,6 do
         for _,row in ipairs(entries) do
             if row.index==cards[i]:GetAttribute("Entry") then
                 selectRow(row)
-                for j,c in ipairs(cards) do c.BackgroundColor3=j==i and rgb(52,102,96) or rgb(38,67,70) end
+                for j,c in ipairs(cards) do c.BackgroundColor3=j==i and rgb(35,139,131) or rgb(59,68,119) end
                 return
             end
         end
@@ -525,9 +568,9 @@ end
 search:GetPropertyChangedSignal("Text"):Connect(function() if search.Visible then paint() end end)
 counter=function(event,data)
     stock=event=="Kits" and data or nil
-    tab.Visible=stock~=nil
+    tab.Visible=stock~=nil and not stock.poles
     tab.Text=stock and stock.tab and "Kits" or "Styles"
-    search.Size=xy(stock and 146 or 436,34)
+    search.Size=xy(stock and not stock.poles and 146 or 436,34)
     menu.Visible=false
     passport.Visible=false
     journal.Visible=false
@@ -553,13 +596,33 @@ counter=function(event,data)
         if event=="Kits" then
             kind="ChooseSuit"
             heading.Text=(data.tab and "STYLES" or "FREE KIT  +  UPGRADES").."  /  "..(get("coins") or 0).." coins"
-            if data.tab then
+            if data.poles then
+                heading.Text="DANDA   /   Choose a finish"
+                for i,t in ipairs({{"Cedar",rgb(224,166,85),rgb(137,84,46),"Free"},
+                    {"Jade",rgb(95,209,162),rgb(65,42,37),"3 stamps"},
+                    {"Frost",rgb(151,232,255),rgb(41,53,94),"7 stamps or summit"}}) do
+                    local active=get("ActiveAccent")
+                    local worn=active~=8 and active~=10 and (get("PoleFinish") or 0)==i-1 and get("gear")
+                    table.insert(entries,{index=i-1,text=t[1].."\n"..(worn and "Equipped" or t[4]),color=t[2],shaft=t[3],
+                        action="PoleTint",cta="Wear in valley",info=t[4].." • Equip a kit first. Replaces tool or VIP finish."})
+                end
+                for _,id in ipairs({8,10}) do
+                    local item={index=id,title=id==8 and "Copper" or "Royal gold",subtitle=get("ActiveAccent")==id and "Equipped" or "Danda",
+                        color=styles[id][4],shaft=rgb(46,41,50),info=styles[id][3]}
+                    table.insert(entries,item)
+                    Checkout.offer(item,data.offers[id],false,changed)
+                end
+            elseif data.tab then
                 for id=7,10 do
                     local row=styles[id]
                     local offer=data.offers[id]
-                    local item={index=id,title=row[1],subtitle=row[2],info=row[3].." • Cosmetic only. Equip again to remove.",color=row[4],cost=offer.coins}
+                    local item={index=id,title=row[1],subtitle=row[2],info=row[3]..(id==10 and "" or " • Cosmetic"),color=row[4],cost=offer.coins}
                     table.insert(entries,item)
                     Checkout.offer(item,offer,false,changed)
+                end
+                if data.offers[10].owned then
+                    table.insert(entries,{index=11,text="Full restore\nSummit Club\n90s cooldown",action="ClubRestore",
+                        info="Restore vitals, oxygen and torch. Requires a kit.",cta="Restore now",color=gold})
                 end
             else
             for _,id in ipairs({1,4,5,2,6,3}) do
@@ -591,6 +654,10 @@ counter=function(event,data)
             end
         end
         paint()
+        if stock and stock.browse and stock.tab then
+            selectRow(entries[4])
+            cards[4].BackgroundColor3=rgb(35,139,131)
+        end
     end
     kits.Visible=true
 end
@@ -631,8 +698,9 @@ end)
 for i=2,10 do
     player:GetAttributeChangedSignal("Pass"..i):Connect(function()
         if kind~="ChooseSuit" or not kits.Visible then return end
+        if stock and get("Pass"..i)==true then stock.offers[i].owned=true end
         for _,row in ipairs(entries) do
-            if row.index==i and get("Pass"..i)==true then
+            if row.action~="PoleTint" and row.index==i and get("Pass"..i)==true then
                 Checkout.offer(row,{owned=true},false,updater(entries))
                 updater(entries)(row)
             end
@@ -651,25 +719,26 @@ for _,item in ipairs({guide,stats,menu,note,kits}) do scales[item]=Instance.new(
 local function layout()
     local small=gui.AbsoluteSize.Y<510 or gui.AbsoluteSize.X<550
     local touch=input.TouchEnabled
-    if gui.AbsoluteSize.X>=880 then corner(guide,.5,0,0,6)
-    else corner(guide,1,0,-9,6) end
+    local wide=gui.AbsoluteSize.X>=1140
+    local narrow=gui.AbsoluteSize.X<590
+    local scale=math.clamp((gui.AbsoluteSize.X-20)/(narrow and 406 or 700),.1,1)
+    dockScale.Scale=math.max(.1,wide and 1 or scale)
+    corner(dock,0,0,8,wide and 10 or (small and 66 or 78))
+    corner(guide,.5,0,0,6)
     scales[stats].Scale=small and .68 or 1
     scales[guide].Scale=small and .82 or 1
     scales[note].Scale=math.min(1,math.max(.68,gui.AbsoluteSize.X/380))
     scales[menu].Scale=math.clamp(math.min((gui.AbsoluteSize.Y-8)/352,(gui.AbsoluteSize.X-10)/322),.6,1)
     scales[kits].Scale=math.max(.1,math.min(1.1,(gui.AbsoluteSize.Y-10)/360,(gui.AbsoluteSize.X-14)/460))
     corner(stats,0,1,8,touch and (small and -128 or -176) or -12)
-    corner(sprint,1,0,-9,small and 66 or 78)
-    local narrow=gui.AbsoluteSize.X<512
-    local width=narrow and math.max(46,math.min(79,math.floor((gui.AbsoluteSize.X-107)/3))) or 90
+
+    local width=math.min(math.floor(90*scale),math.max(44,math.floor((gui.AbsoluteSize.X-108)/3)))
     for i,b in ipairs({sprint,pack,bookButton}) do
-        b.Size=xy(width,small and 42 or 46)
-        corner(b,1,0,-9-(i-1)*(width+5),small and 66 or 78)
+        b.Size=xy(width,math.floor(46*scale))
+        corner(b,1,0,-8-(i-1)*(width+5),narrow and 117 or wide and 10 or (small and 66 or 78))
     end
-    rewardScale.Scale=small and .87 or 1
-    if narrow then corner(rewardWrap,1,0,-9,117)
-    else corner(rewardWrap,1,0,-294,small and 66 or 78) end
-    corner(note,.5,0,0,small and 115 or 132)
+    rewardScale.Scale=1
+    corner(note,.5,0,0,narrow and 168 or small and 115 or 132)
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 layout()
@@ -746,6 +815,7 @@ local function refresh()
     sprint.Text=clip~="" and clip or (get("Running") and "Walk" or "Sprint")
     pack.Text=input.TouchEnabled and "Bag" or "Bag  [B]"
     dot.Visible=get("DailyReady")==true
+    giftLabel.Text=dot.Visible and "Claim!" or "Daily"
     local f,w=get("snacks") or 0,get("bottles") or 0
     stamps.Text="Passport   "..(get("StampCount") or 0).."/7"..(get("DailyReady") and "   •   Gift" or "")
     story.Text=get("stamped") and "Dadaji shared his last paratha with a traveller here." or
@@ -801,7 +871,7 @@ if run:IsStudio() then
         kits.Visible=false
         admin.Visible=not admin.Visible
     end)
-    corner(open,0,0,9,119)
+    corner(open,0,0,9,gui.AbsoluteSize.X<590 and 172 or 121)
     for i,key in ipairs({"Start","Falls","Next","Back","Top","Rain","Market","Cold","Rescue","Pass","Boards","Ice","Ridge","Dome","Glacier","Lake","Wall","Summit","Asha","Night","Fog","Snow","Clear","Slide","Snowfall","Resume"}) do
         button(admin,3+(i-1)%4*100,3+math.floor((i-1)/4)*46,97,44,key=="Snowfall" and "Avalanche" or key,function()
             admin.Visible=false
@@ -890,3 +960,4 @@ do
     end
     refreshRescue()
 end
+

@@ -169,11 +169,13 @@ return function(char,s)
             attach(hand,grip*C(0,1.15,-.18)*R(.16,0,0),V(.17,.18,1.28),steel,M.Metal)
             attach(hand,grip*C(0,.97,-.77)*R(-.4,0,0),V(.13,.49,.11),steel,M.Metal)
         end
-    elseif hand and s.danda then
-        local grip=C(0,hand.Name=="Right Arm" and -hand.Size.Y*.38 or 0,-hand.Size.Z*.22)*R(.1,0,.09)
+    elseif torso then
+        local held=hand and s.danda
+        local mount=held and hand or torso
+        local grip=held and C(0,hand.Name=="Right Arm" and -hand.Size.Y*.38 or 0,-hand.Size.Z*.22)*R(.1,0,.09) or pack*C(-1.12,.93,.57)*R(0,0,.12)
         local length=math.clamp((char:FindFirstChildOfClass("Humanoid").HipHeight+2.9)*.54,2.3,3)
         local function ring(y,h,w,tint,mat)
-            local p=attach(hand,grip*C(0,y,0)*R(0,0,math.pi/2),V(h,w,w),tint,mat)
+            local p=attach(mount,grip*C(0,y,0)*R(0,0,math.pi/2),V(h,w,w),tint,mat)
             p.Shape=Enum.PartType.Cylinder
             p.Name="Danda"
         end
@@ -183,22 +185,24 @@ return function(char,s)
             if s.poleFinish==1 then shaft,metal=rgb(65,42,37),rgb(95,209,162)
             elseif s.poleFinish==2 then shaft,metal=rgb(41,53,94),rgb(151,232,255) end
             if (s.poleFinish or 0)>0 then
-                for j=1,3 do ring(-.75-j*.12,.065,.19,metal,M.Metal) end
+                for j=1,3 do ring(-.75-j*.12,.085,.24,metal,M.Metal) end
             end
         end
-        ring(-length/2,length,.155,shaft,tools and M.Metal or M.Wood)
+        ring(-length/2,length,.19,shaft,tools and M.Metal or M.Wood)
+        if tools or (s.poleFinish or 0)>0 then
+            ring(-length+.46,.56,.218,metal,M.Metal)
+            ring(.63,.12,.32,metal,M.Metal)
+        end
         ring(.19,1.05,.23,rgb(67,44,31),M.Fabric)
         for j=-3,6 do ring(j*.092,.033,.245,j%3==0 and metal or ochre,M.Fabric) end
         ring(.77,.14,.3,metal,M.Metal)
         ring(-length+.08,.23,.19,rgb(158,176,188),M.Metal)
         ring(-length,.11,.23,dark,M.SmoothPlastic)
         if tools then
-            for j=1,3 do ring(-j*.56,.12,.19,metal,M.Metal) end
+            for j=1,3 do ring(-j*.56,.14,.25,metal,M.Metal) end
             ring(-length+.23,.06,.47,metal,M.Metal)
         end
-        if vip then attach(hand,grip*C(0,.94,0),V(.36,.4,.36),trim,M.Metal).Shape=Enum.PartType.Ball end
-    elseif not s.danda then
-        attach(torso,pack*C(-.97,0,0),V(.14,3.85,.14),tools and trim or rgb(127,86,48),M.Wood)
+        if vip then attach(mount,grip*C(0,.94,0),V(.36,.4,.36),trim,M.Metal).Shape=Enum.PartType.Ball end
     end
     if s.layer~="none" and not mountain then
         local coat=(vip or s.look==9) and suit or s.layer=="coat" and rgb(230,166,42) or rgb(142,55,50)
@@ -214,3 +218,4 @@ return function(char,s)
     end
     group.Parent=char
 end
+
