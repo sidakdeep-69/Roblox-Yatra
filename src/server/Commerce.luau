@@ -251,11 +251,11 @@ function Commerce.new(remote)
     -- Snapshot for presentation. Use verify before a new equip.
     function api.owns(p,s,i)
         local r=records[p]
-        return legacy(s,i) or (r~=nil and r.access[i]==true)
+        return s.preview==true or legacy(s,i) or (r~=nil and r.access[i]==true)
     end
     -- The only yielding public method. Recheck desk and session afterwards.
     function api.verify(p,s,i)
-        if legacy(s,i) then return true end
+        if s.preview or legacy(s,i) then return true end
         return check(p,i)
     end
     function api.unlock(s,i)
