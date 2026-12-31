@@ -8,7 +8,7 @@ local limits={coins=1000000000,meds=4,bottles=4,snacks=4,k=7,delivery=3,album=7,
 local journal={mode=2,charge=150,guide=3,cleanup=7,spring=1,photoFalls=1,photoPeak=1,
     photoChora=1,photoVasuki=1,lake=2,lakeStage=3,hardWins=1000000,nightWins=1000000}
 local optional={
-    winterPin=1,packFinish=2,poleFinish=3,claimStreak=7,expeditionWeek=200000,expeditionMask=7,
+    spinDay=1000000,spinSlot=8,winterPin=1,packFinish=2,poleFinish=3,claimStreak=7,expeditionWeek=200000,expeditionMask=7,
     teamDay=1000000,errandDay=1000000,errandMask=127,goalXP=1000000000,guided=1,
     dailyPeriod=1000000,dailyMask=131071,weeklyPeriod=200000,weeklyMask=131071,
     giftIndex=7,questDay=1000000,weekStart=200000,weekCount=3,lookChoice=10,ownsPack=1,ownsTools=1,ownsJacket=1,passStyle=6,style=6,ownsGreen=1,ownsBlue=1,ownsWhite=1}
@@ -319,6 +319,16 @@ function Progress.quest(s,utc)
 end
 function Progress.giftBonus(s,day)
     return s.day==day-1 and math.min(6,s.claimStreak or 0)*10 or 0
+end
+local spinCoins={25,50,35,75,25,50,35,100}
+function Progress.spin(s,utc)
+    local day=math.floor(utc/86400)
+    if day<=(s.spinDay or 0) then return false end
+    s.spinDay=day
+    s.spinSlot=math.random(1,#spinCoins)
+    local payout=math.min(1000000000-s.coins,spinCoins[s.spinSlot])
+    s.coins=s.coins+payout
+    return true,payout
 end
 function Progress.daily(s,utc)
     local day=math.floor(utc/86400)
