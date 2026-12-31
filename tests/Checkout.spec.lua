@@ -36,3 +36,12 @@ for _,id in ipairs({400,900}) do
     assert(not item.action)
 end
 print("Client checkout passed • preview, localized price, ownership race, support, failed and unavailable offers")
+
+function mock:GetSubscriptionProductInfoAsync(id)
+    assert(id=="EXP-123")
+    return {DisplayPrice="249 Robux",IsForSale=true}
+end
+item.index=10
+c.offer(item,{monthly=true,id="EXP-123",enabled=true},false,refresh)
+table.remove(pending,1)()
+assert(item.action=="BuyPass" and item.text:find("249 Robux/month"))

@@ -53,7 +53,9 @@ function Commerce.new(remote)
     local market=game:GetService("MarketplaceService")
     local players=game:GetService("Players")
     local studio=game:GetService("RunService"):IsStudio()
-    local pass,passIndex=resolve(config.passes,2,10)
+    local pass,passIndex=resolve(config.passes,2,9)
+    local club=config.clubSubscription
+    if type(club)=="string" and club:match("^EXP%-%d+$") then pass[10]=club end
     local product,accepted=resolve(config.products,1,3)
     for _,id in ipairs(config.retiredProducts) do
         if validId(id) then accepted[id]=true end
@@ -179,7 +181,10 @@ function Commerce.new(remote)
         if not r or not pass[i] then return false end
         local serial=(r.serial[i] or 0)+1
         r.serial[i]=serial
-        local ok,value=pcall(function() return market:UserOwnsGamePassAsync(p.UserId,pass[i]) end)
+        local ok,value=pcall(function() if i==10 then
+                return market:GetUserSubscriptionStatusAsync(p,club).IsSubscribed
+            end
+            return market:UserOwnsGamePassAsync(p.UserId,pass[i]) end)
         if records[p]~=r or r.serial[i]~=serial then return nil end
         if ok and type(value)=="boolean" then
             r.access[i]=value
@@ -228,6 +233,11 @@ function Commerce.new(remote)
             end)
         end
     end
+    if pass[10] then
+        players.UserSubscriptionStatusChanged:Connect(function(p,id)
+            if id==club then task.spawn(check,p,10) end
+        end)
+    end
     players.PlayerAdded:Connect(join)
     players.PlayerRemoving:Connect(function(p) records[p]=nil end)
     for _,p in ipairs(players:GetPlayers()) do join(p) end
@@ -263,7 +273,7 @@ function Commerce.new(remote)
         for i=1,10 do
             local owned=api.owns(p,s,i)
             local pending=not owned and pass[i]~=nil and (not r or r.access[i]==nil)
-            rows[i]={id=pass[i] or 0,price=prices[i],coins=coins[i],owned=owned,pending=pending,
+            rows[i]={monthly=i==10,id=pass[i] or 0,price=prices[i],coins=coins[i],owned=owned,pending=pending,
                 enabled=config.enabled==true and pass[i]~=nil and not pending}
         end
         return rows
@@ -337,6 +347,14 @@ function Commerce.new(remote)
     end
     function api.promptKit(p,s,i,guard)
         if api.owns(p,s,i) then return "Already owned. Select Equip." end
+        if i==10 then
+            if not pass[10] or not config.enabled then return "Subscription unavailable." end
+            local r=records[p]
+            if not r or r.access[10]~=false or not guard() or r.nextPrompt>os.clock() then return "Check membership again shortly." end
+            r.nextPrompt=os.clock()+4
+            remote:FireClient(p,"ReviewClub",club)
+            return "Review monthly renewal in Roblox."
+        end
         return prompt(p,pass[i],i,guard)
     end
     function api.promptSupport(p,index,guard)
@@ -345,3 +363,4 @@ function Commerce.new(remote)
     return api
 end
 return Commerce
+

@@ -5,6 +5,7 @@
 -- outstanding receipts to be verified. Never reuse IDs for other benefits.
 return {
     enabled=false,
+    clubSubscription="", -- EXP-... Monthly Summit Club. Set 299 Robux in Creator Dashboard.
     recoveryProduct=0, -- Dedicated 16 Robux consumable. Keep this ID for pending receipts.
     passes={
         [2]=0, -- Expedition red, 80 Robux
@@ -14,9 +15,9 @@ return {
         [7]=0, -- Rhododendron pack, 49
         [8]=0, -- Copper tools, 39
         [9]=0, -- Glacier jacket, 79
-        [10]=0, -- VIP, 299
         [6]=0, -- Glacier white, 109 Robux
     },
     products={0,0,0}, -- Support Yatra development, 10 / 50 / 100 Robux
     retiredProducts={},
 }
+

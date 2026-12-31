@@ -303,7 +303,11 @@ do
     end
     update()
 end
-local stamps=button(menu,10,42,180,37,"Passport",openPassport)
+button(menu,124,42,66,37,"Photo",function()
+    menu.Visible=false
+    gui:SetAttribute("StartPhoto",os.clock())
+end)
+local stamps=button(menu,10,42,108,37,"Passport",openPassport)
 stamps.BackgroundColor3=rgb(40,75,76)
 stamps.TextColor3=gold
 local book=button(menu,196,42,108,37,"Journal [J]",function() openJournal() end)
@@ -448,11 +452,27 @@ end
 local details=label(kits,30,70,400,186,"")
 local Checkout=require(script.Parent:WaitForChild("Checkout"))
 local selected,entries,kind,verb
-local counter,stock,confirm
+local counter,stock,confirm,tab,paint
 confirm=button(kits,308,296,140,51,"Select",function()
     if not selected or not verb then return end
     if verb=="Desk" then tip.Text="Equip at Gaurikund or the Dome tent." return end
-    if verb=="PoleTint" or verb=="Pole" or verb=="ClubRestore" then kits.Visible=false end
+    if verb=="TravelPage" then
+        local rows={}
+        for i,stop in ipairs({"Bheembali","Rambara","Linchauli","Base Camp","Bhairavnath"}) do
+            rows[i]={index=11+i,text=stop,action="ClubTravel",cta="Travel",
+                info=i==5 and "Unlock after reaching Kedarnath. Travel every 30s." or "Forward shortcut after Jungle Chatti. Skips story stops. 30s cooldown.",color=gold}
+        end
+        entries=rows
+        stock=nil
+        kind="Travel"
+        heading.Text="CLUB   /   Fast travel"
+        tab.Visible=false
+        search.Visible=false
+        search.Text=""
+        paint()
+        return
+    end
+    if verb=="ClubTravel" or verb=="PoleTint" or verb=="Pole" or verb=="ClubRestore" then kits.Visible=false end
     actions:FireServer(verb,selected)
     if verb=="ReviewPass" or verb=="BuyPass" or verb=="BuySupport" then
         verb=nil
@@ -465,7 +485,7 @@ confirm.TextColor3=ink
 local names={"Basic","Expedition","Summit","Explorer","Alpine","Glacier"}
 local colors={rgb(246,182,49),rgb(214,65,58),rgb(24,28,35),rgb(66,167,116),rgb(65,136,212),rgb(228,235,236)}
 local cards={}
-local tab=button(kits,332,42,116,34,"Styles",function()
+tab=button(kits,332,42,116,34,"Styles",function()
     if stock then stock.tab=not stock.tab counter("Kits",stock) end
 end)
 local armed
@@ -487,7 +507,7 @@ local styles={
     [7]={"Buransh","Rose pack","Rhododendron red pack panels",rgb(195,46,92)},
     [8]={"Tamba","Copper tools","Expedition danda and copper axe grips",rgb(188,103,59)},
     [9]={"Glacier mist","Jacket","Turquoise shell • Visible without a rain layer",rgb(43,179,192)},
-    [10]={"Summit Club","VIP","Gold gear • +3 energy & +0.35 warmth/s • Restore vitals & torch every 90s",rgb(245,192,83)}
+    [10]={"Summit Club","VIP","Auto-renews monthly • Travel, gold gear, energy, warmth & O₂ regen • Restore every 90s",rgb(245,192,83)}
 }
 local function selectRow(row)
     armed=nil
@@ -496,7 +516,7 @@ local function selectRow(row)
     if stock and stock.browse then coin.Visible=false end
     selected=row.index
     verb=row.action
-    showPack(kind=="ChooseSuit" and row.index~=11 and row.color or nil,row.index)
+    showPack(kind=="ChooseSuit" and row.index<11 and row.color or nil,row.index)
     if stock and stock.poles then
         showPack(row.color,8)
         toolsPreview[1].Color=row.shaft or row.color
@@ -531,7 +551,7 @@ local function updater(rows)
         end
     end
 end
-local function paint()
+paint=function()
     showPack(nil)
     selected=nil
     coin.Visible=false
@@ -600,11 +620,12 @@ counter=function(event,data)
                 heading.Text="DANDA   /   Choose a finish"
                 for i,t in ipairs({{"Cedar",rgb(224,166,85),rgb(137,84,46),"Free"},
                     {"Jade",rgb(95,209,162),rgb(65,42,37),"3 stamps"},
-                    {"Frost",rgb(151,232,255),rgb(41,53,94),"7 stamps or summit"}}) do
+                    {"Frost",rgb(151,232,255),rgb(41,53,94),"7 stamps or summit"},
+                    {"Aurora",rgb(255,111,207),rgb(62,27,97),"3 summits"}}) do
                     local active=get("ActiveAccent")
                     local worn=active~=8 and active~=10 and (get("PoleFinish") or 0)==i-1 and get("gear")
                     table.insert(entries,{index=i-1,text=t[1].."\n"..(worn and "Equipped" or t[4]),color=t[2],shaft=t[3],
-                        action="PoleTint",cta="Wear in valley",info=t[4].." • Equip a kit first. Replaces tool or VIP finish."})
+                        action=(i<4 or (get("summits") or 0)>=3) and "PoleTint" or nil,cta=(i==4 and (get("summits") or 0)<3) and "Locked" or "Wear in valley",info=t[4].." • Equip a kit first. Replaces tool or VIP finish."})
                 end
                 for _,id in ipairs({8,10}) do
                     local item={index=id,title=id==8 and "Copper" or "Royal gold",subtitle=get("ActiveAccent")==id and "Equipped" or "Danda",
@@ -621,6 +642,8 @@ counter=function(event,data)
                     Checkout.offer(item,offer,false,changed)
                 end
                 if data.offers[10].owned then
+                    table.insert(entries,{index=17,text="Fast travel\n5 stops",action="TravelPage",cta="Choose stop",
+                        info="After Jungle Chatti • Bhairavnath opens at Kedarnath",color=rgb(78,225,196)})
                     table.insert(entries,{index=11,text="Full restore\nSummit Club\n90s cooldown",action="ClubRestore",
                         info="Restore vitals, oxygen and torch. Requires a kit.",cta="Restore now",color=gold})
                 end
@@ -661,7 +684,24 @@ counter=function(event,data)
     end
     kits.Visible=true
 end
+do
+    local rotation=0
+    run.RenderStepped:Connect(function(dt)
+        if not kits.Visible or not preview.Visible or not gui.Enabled then return end
+        rotation=rotation+dt
+        lens.CFrame=CFrame.lookAt(Vector3.new(math.sin(rotation)*6.7,1.6,math.cos(rotation)*6.7),Vector3.zero)
+    end)
+end
 local function celebrate()
+    for i=1,24 do
+        local x=.5+math.random(-30,30)/100
+        local star=label(gui,0,0,22,22,"★")
+        star.TextColor3=i%2==0 and gold or cream
+        star.Position=UDim2.fromScale(.5,.72)
+        tween:Create(star,TweenInfo.new(1.6,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),
+            {Position=UDim2.fromScale(x,math.random(13,66)/100),Rotation=i*27,TextTransparency=1}):Play()
+        game:GetService("Debris"):AddItem(star,1.7)
+    end
     local banner=button(gui,0,0,288,58,"KEDAR DOME    /    6,831 m\n+150 coins    •    View postcard   ›",function()
         openJournal("PhotoDome")
     end)
@@ -679,6 +719,18 @@ local function celebrate()
     end)
 end
 actions.OnClientEvent:Connect(function(event,data,success)
+    if event=="ReviewClub" then
+        local ok=pcall(function() game:GetService("MarketplaceService"):PromptSubscriptionPurchase(player,data) end)
+        tip.Text=ok and "Reopen Club after verification." or "Subscription checkout unavailable."
+        return
+    elseif event=="SummitNews" then
+        if data~=player.UserId and gui.Enabled then
+            local toast=widget(gui,"TextLabel","Summit news",0,0,258,36,ink,"★ "..success.." reached Kedar Dome!")
+            corner(toast,.5,1,0,-12)
+            game:GetService("Debris"):AddItem(toast,4)
+        end
+        return
+    end
     if not gui.Enabled then gui:SetAttribute("ExitPhoto",os.clock()) end
     if event=="Kits" or event=="Support" or event=="Shop" or event=="Page" then counter(event,data)
     elseif event=="CommerceNotice" then
@@ -700,7 +752,7 @@ for i=2,10 do
         if kind~="ChooseSuit" or not kits.Visible then return end
         if stock and get("Pass"..i)==true then stock.offers[i].owned=true end
         for _,row in ipairs(entries) do
-            if row.action~="PoleTint" and row.index==i and get("Pass"..i)==true then
+            if not (stock and stock.poles and row.index<4) and row.index==i and get("Pass"..i)==true then
                 Checkout.offer(row,{owned=true},false,updater(entries))
                 updater(entries)(row)
             end

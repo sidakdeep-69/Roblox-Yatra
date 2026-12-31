@@ -698,7 +698,26 @@ local function act(p,key,anchor,radius,choice)
     if s.rope and key~="ReturnToGate" then return end
     if key=="Catalogue" then
         kit:FireClient(p,"Kits",{tiers=Dome.tiers,offers=commerce.kits(p,s),browse=true,
-            poles=choice=="Danda",tab=choice=="Club"})
+            poles=choice=="Danda",tab=choice=="Club",club=choice=="Club"})
+        return
+    end
+    if key=="ClubTravel" then
+        if not commerce.owns(p,s,10) or s.preview or s.lake~=0 or s.hp<=0 then return end
+        if not s.registered or not s.gear or not s.stamped then notice(p,"Register, equip a kit and stamp Jungle Chatti first.") return end
+        if now<(s.travelAt or 0) then notice(p,"Travel ready in "..math.ceil(s.travelAt-now).."s") return end
+        if choice==16 then
+            if s.k~=7 then notice(p,"Reach Kedarnath first to unlock Bhairavnath.") return end
+            s.branch=3
+        elseif choice==12 or choice==13 or choice==14 or choice==15 then
+            local gate=choice-9
+            if gate<s.k then notice(p,"Travel only moves forward on the trail.") return end
+            s.k=gate
+        else return end
+        s.travelAt=now+30
+        s.quest,s.crossing=nil,nil
+        reset(p,char)
+        commit(p,s)
+        notice(p,"Club travel • "..(choice==16 and "Bhairavnath" or names[s.k]))
         return
     end
     if key=="ClubRestore" then
@@ -856,6 +875,7 @@ local function act(p,key,anchor,radius,choice)
                     local pos=root.Position
                     root.CFrame=CFrame.lookAt(pos,V(points[N].X,pos.Y,points[N].Z))
                     p:SetAttribute("SummitView",os.clock())
+                    kit:FireAllClients("SummitNews",p.UserId,p.DisplayName)
                 end
                 kit:FireClient(p,"Postcard",event)
             end
@@ -877,9 +897,10 @@ local function act(p,key,anchor,radius,choice)
         notice(p,"Back at your last checkpoint • Free")
         return
     elseif key=="Daily" then
-        if Progress.daily(s,os.time()) then
+        local received,amount=Progress.daily(s,os.time())
+        if received then
             commit(p,s)
-            notice(p,"Daily gift • +"..Progress.gifts[s.giftIndex].." coins")
+            notice(p,"Daily gift • +"..amount.." coins")
         else notice(p,"Today’s gift is already in your wallet.") end
         return
     elseif key=="Darshan" then
@@ -962,7 +983,7 @@ local function act(p,key,anchor,radius,choice)
     if message then commit(p,s) notice(p,message) end
     if key=="Layer" or key=="Gear" or key=="Danda" or key=="Torch" then outfit(char,s) end
 end
-local actions={Catalogue=true,ReviewPass=true,ClubRestore=true,PackTint=true,PoleTint=true,Pole=true,UnlockCoins=true,BuySupport=true,BuyPass=true,ChooseSuit=true,ReturnToGate=true,Daily=true,Medicine=true,Layer=true,Buy=true,Eat=true,Drink=true,Danda=true,Torch=true}
+local actions={ClubTravel=true,Catalogue=true,ReviewPass=true,ClubRestore=true,PackTint=true,PoleTint=true,Pole=true,UnlockCoins=true,BuySupport=true,BuyPass=true,ChooseSuit=true,ReturnToGate=true,Daily=true,Medicine=true,Layer=true,Buy=true,Eat=true,Drink=true,Danda=true,Torch=true}
 kit.OnServerEvent:Connect(function(p,key,choice)
     local current=states[p]
     if current and current.fall then recover(p,current,key) return end
@@ -1395,6 +1416,7 @@ while true do
             if s.gear and commerce.owns(p,s,10) then
                 s.energy=math.min(100,s.energy+dt*3)
                 s.warmth=math.min(100,s.warmth+dt*.35)
+                if s.lake==1 then s.oxygen=math.min(100,(s.oxygen or 100)+dt*.1) end
             end
             if s.partyWarm then s.warmth=math.min(100,s.warmth+dt*.32) end
             local sky=Climate.localSky(mode,index)
@@ -1566,6 +1588,7 @@ while true do
             updateErrands(p,s,today)
             Progress.publish(p,s,utc)
             updateStats(p,s,today)
+            p:SetAttribute("GiftBonus",Progress.giftBonus(s,today))
             p:SetAttribute("GiftIndex",s.giftIndex or 0)
             p:SetAttribute("QuestDone",s.questDay==today)
             p:SetAttribute("WeekCount",s.weekStart==math.floor((today+3)/7) and s.weekCount or 0)
