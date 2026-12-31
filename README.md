@@ -1,5 +1,7 @@
 # Roblox-Yatra
 
+**[Phase G · Village upgrades, alpine huts, bells and arrival screen](Release.md)**
+
 **[Phase F · Markets, trail traffic, sound setup and summit weather](F.md)**
 
 **[Current terrain · CotaMap setup, asset import, baking and rollback](Geography.md)**

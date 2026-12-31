@@ -57,14 +57,21 @@ function Market.dress(f,kind,k,part,sign)
     local put,can,snacks,cook=kit(f,part)
     local trim=({desk=2,gear=3,food=1,rest=5,aid=4,store=2})[kind]
     local shade=spice[trim]
+    -- One fixed tie at the outer poles and a second at the wall anchor the
+    -- sloped canvas. Striped dhabas and checked hems mark the busier stalls.
+    put("Awning tie",0,8.51,-14,23.6,.21,.22,wood,M.Wood)
+    put("Awning ledger",0,9.54,-8.7,24.2,.33,.5,wood,M.Wood)
     for i=-2,2 do
         local y=9.17-.14*math.cos(i)
-        put("Patched monsoon tarp",i*4.8,y,-11.48,4.91,.12,5.76,i==-2 and khaki or shade,M.Fabric,R(-.19,0,0))
-        put("Awning fringe",i*4.8,y-.84,-14.28,4.8,.63,.1,shade)
-        put("Stitched hem",i*4.8,y-1.07,-14.36,4.82,.08,.04,khaki)
+        local canvas=(kind=="food" or kind=="rest") and i%2==1 and khaki or shade
+        put("Patched monsoon tarp",i*4.8,y,-11.48,4.91,.12,5.76,canvas,M.Fabric,R(-.19,0,0))
+        put("Awning fringe",i*4.8,y-.84,-14.28,4.8,.63,.1,canvas)
+        put("Stitched hem",i*4.8,y-1.07,-14.36,4.82,.08,.04,canvas==khaki and shade or khaki)
     end
     for _,s in ipairs({-1,1}) do
-        put("Bamboo prop",s*11.5,4.1,-14,.17,8.4,.19,wood,M.Wood)
+        put("Bamboo prop",s*11.5,4.31,-14,.19,8.65,.19,wood,M.Wood)
+        put("Bound joint",s*11.5,8.26,-14,.32,.5,.32,khaki,M.Fabric)
+        put("Awning knee",s*10.66,7.69,-14,.18,2.42,.18,wood,M.Wood,R(0,0,s*.79))
         for j=0,2 do
             put("Painted shutter",s*11.94,2.5+j*1.48,-6,1.15,1.42,3.5,shade,M.WoodPlanks)
         end

@@ -275,6 +275,7 @@ function A1.new(ctx)
     local function soundAt(parent,id,volume,range)
         local sound=Instance.new("Sound",parent)
         sound.Name="Environment loop"
+        game:GetService("CollectionService"):AddTag(sound,"YatraWater")
         sound.SoundId="rbxassetid://"..id
         sound.Volume=volume
         sound.Looped=true
@@ -582,7 +583,17 @@ function A1.new(ctx)
                 part("Shelter pillar",V(.55,7,.55),f*C(x,3.5,z),rgb(105,77,53),M.Wood,true)
             end
         end
-        part("Shelter roof",V(17,.55,15),f*C(0,7.3,0)*rot(0,0,.08),rgb(60,100,101),M.Metal,true)
+        -- The open side (+X) faces the waterfall. Keep a clear view from the benches.
+        local cedar=rgb(101,66,45)
+        for _,s in ipairs({-1,1}) do
+            part("Shelter roof",V(17,.48,8),f*C(0,7.66,s*3.72)*rot(.29*s,0,0),rgb(60,100,101),M.Metal,true)
+            part("Shelter beam",V(15,.48,.52),f*C(0,6.89,s*5),cedar,M.Wood,false)
+            part("Shelter tie",V(.51,.49,12),f*C(6*s,6.87,0),cedar,M.Wood,false)
+            part("King post",V(.51,1.92,.51),f*C(6*s,7.8,0),cedar,M.Wood,false)
+            part("Windbreak rail",V(11.9,.28,.39),f*C(0,2.52,s*5),cedar,M.Wood,false)
+        end
+        part("Shelter ridge",V(17.3,.41,.55),f*C(0,8.82,0),cedar,M.Wood,false)
+        part("Cedar windbreak",V(.36,4.58,10),f*C(-6,2.29,0),rgb(134,93,57),M.WoodPlanks,false)
         Villages.build({points=points,part=part,sign=sign,folder=folder})
         -- Follow the channel all the way through the bridge bend. Stream
         -- each wake with its boulder rather than with a distant waterfall.

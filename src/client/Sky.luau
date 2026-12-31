@@ -61,7 +61,10 @@ return function(player)
         snow=sky=="Snow" or sky=="Blizzard"
         active=snow or sky=="Rain" or sky=="Thunderstorm"
         wind=sky=="Blizzard" and .81 or (snow and .26 or .12)
-        if sky=="Thunderstorm" and last~=sky then thunder:Play() end
+        if sky=="Thunderstorm" and last~=sky then
+            thunder.Volume=.23*(player:GetAttribute("EffectsVolume") or 1)
+            thunder:Play()
+        end
         last=sky
         limit=math.min(count,({23,45,86})[player:GetAttribute("YatraDetail")] or 45)
         for i,d in ipairs(drops) do

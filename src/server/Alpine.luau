@@ -59,6 +59,43 @@ return function(map,base,register)
         p("Vent",a+V(5.94,1.46,0),V(.12,2.88,2.45),M.Fabric,rgb(255,201,103))
         line(a+V(-6,5.46,0),a+V(6,5.46,0),.21,coal)
     end
+    -- Small huts on the solid wind shelves opposite the expedition tents.
+    -- The whole hut sits within x -4..12, z -15..-5 in shelf coordinates.
+    local function refuge(q,i)
+        local tags=game:GetService("CollectionService")
+        local paint=({[5]=red,[6]=rgb(44,98,126),[7]=gold})[i]
+        local snow=rgb(219,229,235)
+        local width=i==5 and 14 or (i==6 and 12 or 10)
+        local function panel(name,x,y,z,w,h,d,mat,color,angle)
+            return p(name,q+V(x,y,z),V(w,h,d),mat,color,false,angle)
+        end
+        p("Storm hut",q+V(0,3.34,0),V(width,6.72,7.7),M.Metal,paint,true)
+        panel("Sled base",0,.38,0,width+.3,.76,7.93,M.DiamondPlate,coal)
+        require(script.Parent:WaitForChild("TrailVillages")).gable(f,frame*C(q+V(0,6.7,0)),width,7.7,1.26,paint)
+        panel("Hatch seal",-2,3.01,3.96,3.5,6.02,.27,M.Metal,coal)
+        panel("Storm hatch",-2,2.84,4.12,2.91,5.63,.13,M.DiamondPlate,steel)
+        panel("Lever",-.94,2.95,4.24,.18,1.11,.24,M.Metal,coal)
+        panel("Hatch step",-2,.14,4.39,3.84,.28,1.16,M.Metal,coal)
+        panel("Window frame",2.27,3.88,3.99,3.63,2.72,.32,M.Metal,coal)
+        tags:AddTag(panel("Bunk window",2.27,3.88,4.19,3.15,2.21,.17,M.Glass,steel),"YatraWindow")
+        panel("Glazing bar",2.27,3.88,4.29,.16,2.26,.17,M.Metal,coal)
+        for _,s in ipairs({-1,1}) do
+            local pitch=R(s*math.atan(1.8/4.66),0,0)
+            panel("Weatherproof roof",0,7.17,s*2.33,width+1.19,.4,5.08,M.Metal,coal,pitch)
+            panel("Cornice",0,7.51,s*2.24,width+.73,.38,4.84,M.Snow,snow,pitch)
+            panel("Reflector",s*(width/2-.44),3.46,3.93,.35,5.71,.12,M.SmoothPlastic,snow)
+        end
+        if i==5 then
+            panel("Solar rack",2.63,7.9,2.54,5.44,.21,3.59,M.Metal,steel,R(.37,0,0))
+            panel("Solar cells",2.63,8.03,2.59,5.11,.12,3.28,M.Glass,rgb(42,64,92),R(.37,0,0))
+        elseif i==6 then
+            panel("Relay mast",3.68,9,-2,.22,6.2,.22,M.Metal,steel)
+            for j=1,3 do panel("Aerial",3.68,10+j*.61,-2,3-j*.42,.12,.12,M.Metal,coal) end
+        else
+            panel("Heater flue",-3.23,8.17,-2,.56,3.7,.56,M.Metal,coal)
+            tags:AddTag(panel("Flue cap",-3.23,10.15,-2,.89,.27,.89,M.Metal,steel),"YatraFlue")
+        end
+    end
     p("West gate link",base+V(-78,-2,-56),V(12,4,16),M.Cobblestone,steel,true)
     for i,d in ipairs(D.camps) do
         local q=at(d)
@@ -68,7 +105,11 @@ return function(map,base,register)
         flag(q+V(0,0,6),gold)
         if i<8 then
             tent(q+V(-5,0,10),gold)
-            if i~=1 and i~=6 and i~=7 then tent(q+V(4,0,-10),red) end
+            if i>=5 then
+                refuge(q+V(4,0,-10),i)
+            elseif i~=1 then
+                tent(q+V(4,0,-10),red)
+            end
             for j=1,3 do
                 p("Oxygen",q+V(4,1.58,5+j),V(3.25,.95,.95),M.Metal,j==1 and red or steel,false,R(0,0,1.57)).Shape=Enum.PartType.Cylinder
             end

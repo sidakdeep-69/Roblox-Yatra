@@ -2,6 +2,9 @@ local file=assert(io.open("src/client/TrailLife.client.luau"))
 local source=file:read("*a")
 file:close()
 local code=assert(source:match("(local voice,voiceOrigin.-)local bells="))
+local first=assert(io.open("src/first/Audio.client.luau"))
+code=code..assert(first:read("*a"):match("(local music=.-)local effects="))
+first:close()
 local function noop() end
 local recorded,spoken,clips,asset=0,0,{}
 local function object(kind)
@@ -13,6 +16,7 @@ local function object(kind)
     end}
 end
 local env=setmetatable({
+    service={},task={delay=noop},player={GetAttribute=noop},
     Instance={new=object},UDim2={fromOffset=noop,fromScale=noop},Enum={Font={}},V=noop,rgb=noop,
     game={GetService=function()return {AddItem=noop} end},
     store={FindFirstChild=function()return {FindFirstChild=function(_,k)return clips[k] end} end},

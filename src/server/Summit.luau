@@ -2,7 +2,7 @@
 local Summit={}
 local V,C,R,rgb=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromRGB
 local M=Enum.Material
-function Summit.build(map,base)
+function Summit.build(map,base,surface)
     local site=Instance.new("Folder",map)
     site.Name="Kedarnath Court"
     local slate,ash,trim=rgb(80,87,96),rgb(135,135,131),rgb(184,175,154)
@@ -128,6 +128,80 @@ function Summit.build(map,base)
     plaque("भीम शिला   •   BHIM SHILA",17,3,-131,11,2.5)
     p("Stone marker",17,1.2,-131,4,2.4,2,ash)
     p("Return pedestal",30,1.35,-12,5,2.7,3,ash,M.Cobblestone,true)
+    -- The approach stays clear along ±6.5 studs. The east tea counter at
+    -- z=16, the side gates at z=-37 and the rear shrine keep their own bays.
+    local tags=game:GetService("CollectionService")
+    local gable=require(script.Parent:WaitForChild("TrailVillages")).gable
+    local function lodge(side,x,z,span,floors,roof,plaster)
+        local half=span/2
+        if z>0 then
+            if not surface then return end
+            local bottom=-6
+            for _,dx in ipairs({7,x-6,x,x+7}) do
+                for _,dz in ipairs({-half-1,0,half+1}) do
+                    local h,_,water=surface(base.X+side*dx,base.Z+z+dz)
+                    if water or h>base.Y+.25 or h<base.Y-18 then return end
+                    bottom=math.min(bottom,h-base.Y-3)
+                end
+            end
+            -- Key the plinth into the lowest sampled corner. Tuck its front
+            -- under the edge of the flagstones so there are no curb gaps.
+            p("Lodge terrace",side*(x+13)/2,(bottom-.14)/2,z,x+1,-bottom-.14,span+2,slate,M.Cobblestone,true)
+        end
+        local function part(name,u,y,t,w,h,d,color,mat,angle)
+            local block=p(name,side*(x+u),y,z+t,w,h,d,color,mat,false,angle)
+            block.CanQuery=false
+            return block
+        end
+        local height=8*floors
+        p("Pilgrim lodge",side*x,(height-.2)/2,z,12,height+.2,span,plaster,M.Plaster,true)
+        part("Stone skirt",0,1,0,12.22,2.32,span+.23,ash,M.Cobblestone)
+        part("Cedar lintel",-6.21,3.32,0,.45,6.75,4.28,timber,M.Wood)
+        part("Painted door",-6.49,3.03,0,.16,6.21,3.48,roof,M.WoodPlanks)
+        part("Brass ring",-6.61,3,1.13,.18,.47,.37,gold,M.Metal)
+        part("Doorstep",-6.88,.06,0,1.93,.46,4.77,trim,M.Slate)
+        for _,s in ipairs({-1,1}) do
+            local pitch=R(0,0,-side*s*math.atan(2.4/7.5))
+            part("Tin roof",s*3.75,height+.89,0,7.95,.46,span+2,roof,M.Metal,pitch)
+            if z<0 or s==1 then
+                part("Snow drift",s*3.61,height+1.28,-.3,7.21,.32,span+.98,rgb(223,231,236),M.Snow,pitch)
+            end
+            part("Cedar corner",-6.11,height/2,s*(half-.25),.45,height,.49,timber,M.Wood)
+            -- Recessed end casements are visible when walking up the lane.
+            part("End frame",0,4,s*(half+.14),4.25,3.66,.34,roof,M.Wood)
+            tags:AddTag(part("End glass",0,4,s*(half+.36),3.49,2.96,.16,slate,M.Glass),"YatraWindow")
+            part("End divider",0,4,s*(half+.47),.22,3.02,.16,timber,M.Wood)
+            for level=1,floors do
+                local t=s*(half-3.35)
+                local y=level*8-3.69
+                part("Cedar frame",-6.18,y,t,.4,3.49,4.13,timber,M.Wood)
+                tags:AddTag(part("Casement",-6.4,y,t,.16,2.86,3.45,slate,M.Glass),"YatraWindow")
+                part("Mullion",-6.54,y,t,.21,2.91,.17,trim,M.Wood)
+            end
+        end
+        gable(site,C(base+V(side*x,height,z))*R(0,math.pi/2,0),span,12,1.98,timber)
+        part("Ridge flashing",0,height+2.22,0,.69,.6,span+2.12,roof,M.Metal)
+        part("Stovepipe",3,height+2.04,half-3,.77,4.55,.77,slate,M.Metal)
+        tags:AddTag(part("Chimney hood",3,height+4.36,half-3,1.26,.25,1.26,timber,M.Metal),"YatraFlue")
+        if floors==2 then
+            part("Veranda",-7.33,7.81,0,3,.45,span+.43,timber,M.WoodPlanks)
+            part("Balcony rail",-8.67,10.23,0,.32,.31,span+.43,roof,M.Wood)
+            for j=-2,2 do
+                part("Baluster",-8.67,9.03,j*(half-.19)/2,.23,2.48,.23,timber,M.Wood)
+            end
+        else
+            part("Woven valance",-7.13,7.32,0,.19,.62,span+.98,ochre,M.Fabric)
+        end
+    end
+    local brick,pine=rgb(142,62,49),rgb(39,99,95)
+    local lime,clay=rgb(222,212,181),rgb(206,165,124)
+    lodge(-1,23,24,16,1,pine,lime)
+    lodge(-1,22,44,16,2,brick,clay)
+    lodge(-1,24,62,13,1,blue,trim)
+    lodge(1,24,38,17,1,brick,trim)
+    lodge(1,22,60,18,2,pine,lime)
+    lodge(-1,43,-81,20,1,blue,trim)
+    lodge(1,43,-102,16,1,brick,lime)
     return plaque("TREK AGAIN",30,3.8,-12,9,2.45)
 end
 return Summit
