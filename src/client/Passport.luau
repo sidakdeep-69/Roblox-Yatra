@@ -258,7 +258,82 @@ return function(parent,player,remote,widget,button,label,close)
         tiles[i]=tile
     end
     local quest=label(gifts,10,235,484,55,"")
-    local claim=title(button(gifts,40,301,424,60,"Claim",function()
+    local wheel=card(gifts,0,0,504,378,rgb(46,42,90))
+    wheel.ZIndex=10
+    wheel.Visible=false
+    wheel.Active=true
+    card(wheel,7,7,490,46,gold)
+    title(label(wheel,10,9,335,42,"★  DAILY TRAIL SPIN  ★")).TextColor3=ink
+    button(wheel,350,12,138,35,"‹ Daily gifts",function() wheel.Visible=false end)
+    local disc=card(wheel,138,74,228,228,rgb(31,26,74))
+    disc.UICorner.CornerRadius=UDim.new(.5,0)
+    edge(disc,gold,4)
+    local chips={}
+    local prizes={25,50,35,75,25,50,35,100}
+    for i,v in ipairs(prizes) do
+        local a=math.rad(45*(i-1))
+        local chip=card(disc,89+83*math.sin(a),94-83*math.cos(a),50,40,
+            i==8 and gold or i%2==0 and rgb(80,226,194) or rgb(192,172,255))
+        chips[i]=chip
+        title(label(chip,2,1,46,38,"+"..v)).TextColor3=ink
+    end
+    disc:GetPropertyChangedSignal("Rotation"):Connect(function()
+        for _,chip in ipairs(chips) do chip.Rotation=-disc.Rotation end
+    end)
+    local pointer=title(label(wheel,226,51,52,31,"▼"))
+    pointer.TextColor3=gold
+    pointer.ZIndex=3
+    local result=title(label(wheel,195,157,114,62,"COINS"))
+    result.TextColor3=gold
+    local pending,rolling=false,false
+    local previousSpin
+    local openSpin=title(button(gifts,304,301,184,60,"Free spin",function() wheel.Visible=true end))
+    openSpin.BackgroundColor3=rgb(77,230,194)
+    openSpin.TextColor3=ink
+    local spin=title(button(wheel,47,316,410,48,"Spin",function()
+        if pending or rolling or not attr("SpinReady") then return end
+        previousSpin=attr("SpinResult") or 0
+        pending=true
+        result.Text="Rolling…"
+        remote:FireServer("Spin")
+        task.delay(4,function()
+            if pending then pending=false result.Text="Try again" end
+        end)
+    end))
+    spin.BackgroundColor3=gold
+    spin.TextColor3=ink
+    local function spinState()
+        local ready=attr("SpinReady")
+        openSpin.Text=ready and "★ Free spin" or "View spin"
+        spin.Text=ready and "SPIN FREE  •  Once a day" or "Next spin at 00:00 UTC"
+        if rolling then return end
+        local slot=(attr("SpinResult") or 0)%10
+        if ready then
+            if not pending then result.Text="COINS" end
+        elseif prizes[slot] then
+            local target=(360-45*(slot-1))%360
+            local function finish()
+                rolling=false
+                disc.Rotation=target
+                result.Text="+"..prizes[slot].." coins"
+            end
+            if pending then
+                pending=false
+                rolling=true
+                local turnWheel=tween:Create(disc,TweenInfo.new(2.8,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),{Rotation=1440+target})
+                turnWheel.Completed:Once(finish)
+                turnWheel:Play()
+            else finish() end
+        end
+    end
+    local function syncSpin()
+        if pending and (attr("SpinReady") or attr("SpinResult")==previousSpin) then return end
+        spinState()
+    end
+    player:GetAttributeChangedSignal("SpinReady"):Connect(syncSpin)
+    player:GetAttributeChangedSignal("SpinResult"):Connect(syncSpin)
+    spinState()
+    local claim=title(button(gifts,16,301,276,60,"Claim",function()
         if attr("DailyReady") then remote:FireServer("Daily") end
     end))
     edge(claim,ink,3)
@@ -278,7 +353,7 @@ return function(parent,player,remote,widget,button,label,close)
         quest.Text=(attr("QuestDone") and "✓ Checkpoint bonus collected" or "Claim today’s gift, then pass a new registered gate for +100").."\nWeekly • "..(attr("WeekCount") or 0).."/3 challenge days for +250  |  "..(attr("coins") or 0).." coins"
         show()
     end
-    page:GetAttributeChangedSignal("Gifts"):Connect(function() gifts.Visible=page:GetAttribute("Gifts")==true refresh() end)
+    page:GetAttributeChangedSignal("Gifts"):Connect(function() gifts.Visible=page:GetAttribute("Gifts")==true wheel.Visible=false refresh() end)
     page:GetPropertyChangedSignal("Visible"):Connect(function()
         if page.Visible then refresh() else album.Visible=false page:SetAttribute("Gifts",false) end
     end)
