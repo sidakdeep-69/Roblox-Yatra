@@ -732,7 +732,7 @@ local function layout()
     scales[kits].Scale=math.max(.1,math.min(1.1,(gui.AbsoluteSize.Y-10)/360,(gui.AbsoluteSize.X-14)/460))
     corner(stats,0,1,8,touch and (small and -128 or -176) or -12)
 
-    local width=math.floor(90*scale)
+    local width=math.min(math.floor(90*scale),math.max(44,math.floor((gui.AbsoluteSize.X-108)/3)))
     for i,b in ipairs({sprint,pack,bookButton}) do
         b.Size=xy(width,math.floor(46*scale))
         corner(b,1,0,-8-(i-1)*(width+5),narrow and 117 or wide and 10 or (small and 66 or 78))
@@ -871,7 +871,7 @@ if run:IsStudio() then
         kits.Visible=false
         admin.Visible=not admin.Visible
     end)
-    corner(open,0,0,9,119)
+    corner(open,0,0,9,gui.AbsoluteSize.X<590 and 172 or 121)
     for i,key in ipairs({"Start","Falls","Next","Back","Top","Rain","Market","Cold","Rescue","Pass","Boards","Ice","Ridge","Dome","Glacier","Lake","Wall","Summit","Asha","Night","Fog","Snow","Clear","Slide","Snowfall","Resume"}) do
         button(admin,3+(i-1)%4*100,3+math.floor((i-1)/4)*46,97,44,key=="Snowfall" and "Avalanche" or key,function()
             admin.Visible=false
