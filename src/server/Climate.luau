@@ -3,27 +3,26 @@ local Climate={}
 local fronts={"Fog","Rain","Thunderstorm","Snow"}
 function Climate.new(now,rng)
     return {rng=rng,sky="Clear",nextSky=fronts[rng:NextInteger(1,#fronts)],untilTime=now+rng:NextInteger(38,58),
-        dark=false,lightChange=now+rng:NextInteger(80,180)}
+        dark=false,epoch=now,startHour=rng:NextInteger(6,16)}
 end
 function Climate.force(c,mode,now)
     if mode=="Night" then
         c.dark=true
-        c.lightChange=now+60
+        c.epoch,c.startHour=now,21
         return
     end
     if mode=="Clear" then
         c.dark=false
-        c.lightChange=now+c.rng:NextInteger(80,180)
+        c.epoch,c.startHour=now,9
     end
     c.sky=mode
     c.nextSky=mode=="Clear" and fronts[c.rng:NextInteger(1,#fronts)] or "Clear"
     c.untilTime=now+30
 end
 function Climate.tick(c,now)
-    if now>=c.lightChange then
-        c.dark=not c.dark
-        c.lightChange=now+(c.dark and c.rng:NextInteger(45,85) or c.rng:NextInteger(110,215))
-    end
+    -- Fifty real seconds per hour, shared by all players in this server.
+    c.hour=(c.startHour+(now-c.epoch)/50)%24
+    c.dark=c.hour>=19 or c.hour<5.5
     if now>=c.untilTime then
         c.sky=c.nextSky
         if c.sky=="Clear" then
