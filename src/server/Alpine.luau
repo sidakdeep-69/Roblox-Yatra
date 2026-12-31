@@ -128,7 +128,6 @@ return function(map,base,register)
                 p("Camera",q+V(11,2.9,-12),V(1.6,.92,1),M.Metal,coal)
                 for j=-1,1 do line(q+V(11,2.9,-12),q+V(11+j,0,-12+j*j),.13,coal) end
             end
-            station(q+V(11,3,0),"DomeLeave","Kedarnath",i==1 and "Leave expedition" or "End climb • Return free",5)
         else
             -- Low survey cairn with a pennant pointing down the return route.
             local top=q+V(2,0,-3)
@@ -161,6 +160,8 @@ return function(map,base,register)
             spray.Size=NumberSequence.new(1.6,5)
             spray.Transparency=NumberSequence.new(.74,1)
             spray.Parent=lip
+            flag(q+V(-6,0,3),steel)
+            station(q+V(-6,3,3),"DomeLeave","Kedarnath courtyard","Teleport",5)
             station(q+V(1,3,-3),"DomeTop","Kedar Dome • 6,831 m","Stamp & descend",10)
         end
     end

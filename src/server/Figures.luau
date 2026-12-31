@@ -184,6 +184,8 @@ local function packAnimal(model,mesh,coat,cloth,moving)
             local k=.12+j*.64
             line("Pannier braid",V(1.45*s,2.67,k),V(1.48*s,3.65,k),.11,wool)
             line("Lashing",V(1.48*s,3.65,k),V(.73*s,4.44,k),.1,wool)
+            bead("Copper clasp",1.5*s,3.56,k,.11,.19,.22,brass,0,M.Metal)
+            bead("Wool knot",1.45*s,2.69,k,.2,.18,.18,cloth)
             bead("Tassel",1.45*s,2.51,k,.16,.34,.16,brass)
         end
         line("Cross stitch",V(1.51*s,2.86,-.51),V(1.51*s,3.53,.76),.057,wool)
@@ -355,6 +357,12 @@ function Figures.vendor(prop,key,tint)
         piece("Hand",s*.81,3.04,.8,.5,.43,.6,skin,nil,true)
     end
     piece("Jacket",0,3,-.62,1.74,2.11,1.05,cloth,M.Fabric)
+    piece("Pocket",-.48,3.27,-.05,.52,.39,.095,trim,M.Fabric)
+    piece("Name tag",-.48,3.37,.013,.39,.14,.042,wool)
+    for _,s in ipairs({-1,1}) do
+        piece("Shoulder panel",s*.71,3.92,-.58,.44,.16,1.08,trim,M.Fabric)
+        piece("Eye glint",s*.258+.023,4.698,.105,.035,.04,.035,wool,nil,true)
+    end
     piece("Seam",0,3.44,-.08,.06,1,.05,trim,M.Fabric)
     piece("Collar",0,4,-.57,1.59,.33,1.22,trim,M.Fabric)
     piece("Face",0,4.65,-.55,1.46,1.52,1.32,skin,nil,true)

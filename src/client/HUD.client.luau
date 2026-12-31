@@ -7,7 +7,7 @@ local tween=game:GetService("TweenService")
 local run=game:GetService("RunService")
 
 local rgb,xy=Color3.fromRGB,UDim2.fromOffset
-local ink,cream,gold=rgb(31,34,66),rgb(245,237,210),rgb(255,198,61)
+local ink,cream,gold=rgb(21,37,54),rgb(252,248,235),rgb(255,200,74)
 local gui=Instance.new("ScreenGui")
 gui.Name="YatraHUD"
 gui.ResetOnSpawn=false
@@ -38,14 +38,14 @@ local function label(parent,x,y,w,h,words)
     return widget(parent,"TextLabel","Caption",x,y,w,h,nil,words)
 end
 local function button(parent,x,y,w,h,text,callback)
-    local b=widget(parent,"TextButton",text,x,y,w,h,rgb(46,109,151),text)
+    local b=widget(parent,"TextButton",text,x,y,w,h,rgb(35,93,117),text)
     local stroke=Instance.new("UIStroke",b)
     stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
     stroke.Color=rgb(14,20,48)
-    stroke.Thickness=2.5
+    stroke.Thickness=1.5
     local glaze=Instance.new("UIGradient",b)
     glaze.Rotation=90
-    glaze.Color=ColorSequence.new(Color3.new(1,1,1),rgb(220,224,248))
+    glaze.Color=ColorSequence.new(Color3.new(1,1,1),rgb(239,244,248))
     local pop=Instance.new("UIScale",b)
     b.MouseButton1Down:Connect(function() pop.Scale=.96 end)
     local function release() tween:Create(pop,TweenInfo.new(.15,Enum.EasingStyle.Back),{Scale=1}):Play() end
@@ -241,10 +241,11 @@ do
     end
     local info=label(panel,9,224,296,29,"")
     local function refreshSound()
-        info.Text=get("AudioStatus") or "Checking audio…"
+        info.Text=(get("AudioStatus") or "Checking audio…").."\nLast bell · "..(get("BellStatus") or "waiting")
     end
     refreshSound()
     player:GetAttributeChangedSignal("AudioStatus"):Connect(refreshSound)
+    player:GetAttributeChangedSignal("BellStatus"):Connect(refreshSound)
     local graphics=button(panel,11,257,292,38,quality.Text,function() setDetail(detail%3+1) end)
     quality:GetPropertyChangedSignal("Text"):Connect(function() graphics.Text=quality.Text end)
     button(panel,12,301,290,42,"Back to bag",function() panel.Visible=false end)
@@ -390,12 +391,14 @@ kits.ZIndex=6
 kits.BackgroundTransparency=0
 local outline=Instance.new("UIStroke",kits)
 outline.Color=rgb(17,20,46)
-outline.Thickness=4
+outline.Thickness=2
 corner(kits,.5,.5,0,0)
 kits.Visible=false
 widget(kits,"Frame","Counter banner",0,0,460,41,gold)
 local heading=label(kits,14,5,360,32,"")
 heading.TextColor3=ink
+heading.TextXAlignment=Enum.TextXAlignment.Left
+heading.UITextSizeConstraint.MaxTextSize=18
 button(kits,382,4,70,36,"Close",function() kits.Visible=false end)
 local search=widget(kits,"TextBox","Search",12,42,436,34,rgb(42,68,69),"")
 search.PlaceholderText="Search kits or supplies"
@@ -448,6 +451,12 @@ local function showPack(color,id)
     if color then body.Color=color pocket.Color=color end
 end
 local details=label(kits,30,70,400,186,"")
+details.Font=Enum.Font.GothamMedium
+details.UITextSizeConstraint.MaxTextSize=18
+tip.Font=Enum.Font.GothamMedium
+local function priceText(value)
+    return (string.gsub(value,"(%d+) Robux",utf8.char(0xE002).." %1"))
+end
 local Checkout=require(script.Parent:WaitForChild("Checkout"))
 local selected,entries,kind,verb
 local counter,stock,confirm,tab,paint
@@ -525,7 +534,7 @@ local function selectRow(row)
         toolsPreview[2].Color=ink
     end
     tip.Text=row.info
-    confirm.Text=(row.index>6 and verb=="ChooseSuit" and get("StyleChoice")==row.index) and "Remove" or row.cta
+    confirm.Text=(row.index>6 and verb=="ChooseSuit" and get("StyleChoice")==row.index) and "Remove" or priceText(row.cta or "")
     if stock and stock.browse then
         if verb=="BuyPass" then verb="ReviewPass"
         elseif verb=="ChooseSuit" then
@@ -543,7 +552,7 @@ local function updater(rows)
         if entries~=rows then return end
         for _,b in ipairs(cards) do
             if b.Visible and b:GetAttribute("Entry")==row.index then
-                b.Text=row.text
+                b.Text=priceText(row.text)
                 if selected==row.index then selectRow(row) end
             end
         end
@@ -554,7 +563,7 @@ paint=function()
     selected=nil
     coin.Visible=false
     confirm.Visible=false
-    tip.Text="Choose an item to inspect it."
+    tip.Text=kind=="Support" and "Choose an amount to review." or "Select an item for details."
     for _,card in ipairs(cards) do card.Visible=false end
     local count=0
     for _,row in ipairs(entries or {}) do
@@ -562,10 +571,10 @@ paint=function()
             count=count+1
             local b=cards[count]
             b.Visible=true
-            b.Text=row.text
+            b.Text=priceText(row.text)
             b:SetAttribute("Entry",row.index)
             b.Stripe.BackgroundColor3=row.color
-            b.BackgroundColor3=rgb(59,68,119)
+            b.BackgroundColor3=rgb(40,64,83)
         end
     end
     if count==0 then tip.Text="No matches. Try a shorter search." end
@@ -575,12 +584,20 @@ for i=1,6 do
         for _,row in ipairs(entries) do
             if row.index==cards[i]:GetAttribute("Entry") then
                 selectRow(row)
-                for j,c in ipairs(cards) do c.BackgroundColor3=j==i and rgb(35,139,131) or rgb(59,68,119) end
+                for j,c in ipairs(cards) do c.BackgroundColor3=j==i and rgb(19,105,99) or rgb(40,64,83) end
                 return
             end
         end
     end)
-    widget(b,"Frame","Stripe",9,6,123,6,gold)
+    b.Font=Enum.Font.GothamBold
+    b.UITextSizeConstraint.MaxTextSize=15
+    b.LineHeight=1.19
+    b:GetPropertyChangedSignal("BackgroundColor3"):Connect(function()
+        local picked=b.BackgroundColor3==rgb(19,105,99)
+        b.UIStroke.Color=picked and gold or rgb(63,87,105)
+        b.UIStroke.Thickness=picked and 2.5 or 1
+    end)
+    widget(b,"Frame","Stripe",12,6,117,5,gold)
     cards[i]=b
 end
 search:GetPropertyChangedSignal("Text"):Connect(function() if search.Visible then paint() end end)
@@ -608,12 +625,12 @@ counter=function(event,data)
         selected=1
         confirm.Text=data[3]
         confirm.Visible=true
-        tip.Text="Stay near the counter to continue."
+        tip.Text=data[3]=="Teleport" and "Close to keep climbing down." or "Stay near the counter to continue."
     else
         local changed=updater(entries)
         if event=="Kits" then
             kind="ChooseSuit"
-            heading.Text=(data.tab and "STYLES" or "FREE KIT  +  UPGRADES").."  /  "..(get("coins") or 0).." coins"
+            heading.Text=(data.tab and "STYLES" or "TREK KITS").."  /  "..(get("coins") or 0).." coins"
             if data.poles then
                 heading.Text="DANDA   /   Choose a finish"
                 for i,t in ipairs({{"Cedar",rgb(224,166,85),rgb(137,84,46),"Free"},
@@ -660,9 +677,9 @@ counter=function(event,data)
             details.Visible=true
             details.Position=xy(24,183)
             details.Size=xy(412,93)
-            details.Text="Supports the game developer only. No money goes to temples or charities. No gameplay advantage. Each purchase adds one to your personal support count.\nYour count • "..(get("SupportCount") or 0)
+            details.Text="Optional support for Yatra development. No gameplay perks. Funds do not go to temples or charities.\nYour count • "..(get("SupportCount") or 0)
             for i,offer in ipairs(data) do
-                local item={index=i,color=gold,title="Support Yatra",subtitle="One purchase",info="Optional • Game development only. You can buy again."}
+                local item={index=i,color=gold,title="Support Yatra",subtitle="One-time",info="Optional • Game development only. You can buy again."}
                 table.insert(entries,item)
                 Checkout.offer(item,offer,true,changed)
             end
@@ -677,7 +694,7 @@ counter=function(event,data)
         paint()
         if stock and stock.browse and stock.tab then
             selectRow(entries[4])
-            cards[4].BackgroundColor3=rgb(35,139,131)
+            cards[4].BackgroundColor3=rgb(19,105,99)
         end
     end
     kits.Visible=true
@@ -996,7 +1013,7 @@ do
             or "Respawn at your last camp for free."
         paid.Text=preview and "Last footing  •  Test preview (free)"
             or count>0 and "Last footing  •  Use 1 credit ("..count.." left)"
-            or "Buy 1 recovery credit  •  16 Robux"
+            or priceText("Buy 1 recovery credit  •  16 Robux")
         local product=get("RecoveryProduct")
         if not preview and product and id~=product then
             id,price=product,nil

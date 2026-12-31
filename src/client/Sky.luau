@@ -35,27 +35,14 @@ return function(player)
         atmosphere=atmosphere or lighting:FindFirstChildOfClass("Atmosphere")
         local mist=atmosphere
         local ridge=player:GetAttribute("RidgeStorm")
-        local dense=sky=="Fog" or sky=="Blizzard"
-        if ridge and ridge~="entry" then
-            if mist then mist.Parent=nil end
-            lighting.FogColor=night and rgb(94,109,139) or rgb(207,222,236)
-            lighting.FogStart=8
-            lighting.FogEnd=ridge=="gust" and 47 or (ridge=="warn" and 87 or 155)
-        elseif dense then
-            if mist then mist.Parent=nil end
-            lighting.FogColor=night and rgb(62,76,102) or rgb(199,213,221)
-            lighting.FogStart=18
-            lighting.FogEnd=sky=="Fog" and 134 or 91
-        else
-            lighting.FogEnd=100000
-            if mist then mist.Parent=lighting end
-        end
+        local exposed=ridge and ridge~="entry"
+        local density=exposed and (ridge=="gust" and .69 or ridge=="warn" and .57 or .45) or row[1]-(high and .054 or 0)
+        local haze=exposed and (ridge=="gust" and 8 or 5) or row[2]*(high and .77 or 1)
         if mist then
-            tween:Create(mist,TweenInfo.new(2.7),{Density=row[1]-(high and .054 or 0),Haze=row[2]*(high and .77 or 1),
-                Color=night and rgb(156,181,222) or (high and rgb(178,205,230) or rgb(204,221,232))}):Play()
+            tween:Create(mist,TweenInfo.new(exposed and 2.2 or 4,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut),{
+                Density=density,Haze=haze,Color=night and rgb(156,181,222) or (high and rgb(178,205,230) or rgb(204,221,232))}):Play()
         end
-        tween:Create(lighting,TweenInfo.new(5),{ClockTime=night and 21.3 or (high and 9.35 or 8.65)}):Play()
-        tween:Create(lighting,TweenInfo.new(1.4),{Brightness=night and .9 or row[3],
+        tween:Create(lighting,TweenInfo.new(5),{Brightness=night and .9 or row[3],
             Ambient=night and rgb(53,62,90) or rgb(98,101,118),
             OutdoorAmbient=night and rgb(66,79,110) or rgb(148,161,171)}):Play()
         snow=sky=="Snow" or sky=="Blizzard"
@@ -82,6 +69,16 @@ return function(player)
     player:GetAttributeChangedSignal("YatraDetail"):Connect(refresh)
     player:GetAttributeChangedSignal("Altitude"):Connect(function()
         if high~=((player:GetAttribute("Altitude") or 0)>=5050) then refresh() end
+    end)
+    local tint=Instance.new("ColorCorrectionEffect",lighting)
+    tint.Name="Yatra twilight"
+    local hour=workspace:GetAttribute("YatraHour") or lighting.ClockTime
+    run.Heartbeat:Connect(function(dt)
+        local target=workspace:GetAttribute("YatraHour") or hour
+        hour=(hour+((target-hour+12)%24-12)*(1-math.exp(-dt*2)))%24
+        lighting.ClockTime=hour
+        local gold=math.max(0,1-math.min(math.abs(hour-6.25),math.abs(hour-17.8))/1.65)
+        tint.TintColor=rgb(255,255,255):Lerp(rgb(255,221,195),gold)
     end)
     refresh()
     -- A short visual lanyard follows the nearest streamed guide line.

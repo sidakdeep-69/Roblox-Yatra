@@ -1019,6 +1019,7 @@ kit.OnServerEvent:Connect(function(p,key,choice)
     if type(key)=="string" and actions[key] then act(p,key,nil,nil,choice) end
 end)
 local pages={
+    DomeLeave="Teleport to Kedarnath courtyard? You’ll skip the descent and miss the round-trip credit. Close to stay on the summit.",
     Register="Carry Dadaji’s passport to Kedarnath. Start here, then collect a pack.",
     Dhaba="A hot paratha restores food and stamina. Free at this counter.",
     Dispatch="Carry Meena’s parcel to Hari, then earn 65 coins, then visit Dr Tara for 75 more.",
@@ -1043,7 +1044,7 @@ local function station(pos,key,title,action,radius)
         game:GetService("CollectionService"):AddTag(anchor,"YatraStop")
     end
     local prompt=Instance.new("ProximityPrompt")
-    if key=="Axe1" or key=="Axe2" then
+    if key=="Axe1" or key=="Axe2" or key=="DomeLeave" then
         prompt.KeyboardKeyCode=Enum.KeyCode.G
         prompt.GamepadKeyCode=Enum.KeyCode.ButtonY
         prompt.UIOffset=Vector2.new(0,80)
@@ -1052,7 +1053,7 @@ local function station(pos,key,title,action,radius)
     prompt.ActionText=action
     prompt.MaxActivationDistance=radius
     local page=pages[key]
-    prompt.HoldDuration=(page or key=="Support" or key=="Gear" or key=="Outfitters" or key=="Shop") and 2 or key=="Repair" and 1.8 or .34
+    prompt.HoldDuration=key=="DomeLeave" and 5 or (page or key=="Support" or key=="Gear" or key=="Outfitters" or key=="Shop") and 2 or key=="Repair" and 1.8 or .34
     prompt.RequiresLineOfSight=false
     prompt.Parent=anchor
     local bit=({Clean1=1,Clean2=2,Clean3=4})[key]
@@ -1061,7 +1062,7 @@ local function station(pos,key,title,action,radius)
         game:GetService("CollectionService"):AddTag(prompt,"YatraLitter")
     end
     local holds={}
-    if key=="Repair" then
+    if key=="Repair" or key=="DomeLeave" then
         holds=setmetatable({},{__mode="k"})
         prompt.PromptButtonHoldBegan:Connect(function(p)
             local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
@@ -1074,6 +1075,11 @@ local function station(pos,key,title,action,radius)
     end
     prompt.Triggered:Connect(function(p)
         if key=="Repair" and (not holds[p] or os.clock()-holds[p]<1.55) then return end
+        if key=="DomeLeave" then
+            local elapsed=holds[p] and os.clock()-holds[p] or 0
+            if elapsed<4.85 or elapsed>8 then return end
+            if not states[p] or states[p].down~=1 then notice(p,"Stamp the summit first.") return end
+        end
         holds[p]=nil
         if page then
             local s=states[p]
@@ -1144,7 +1150,30 @@ station(points[2]+V(24,3,0),"Shop","Trail supplies","Shop with coins",8)
 station(points[2]+V(14,3,8),"PackWater","Free water","Fill bottle",5)
 station(points[12]+V(15,3,-7.1),"PackWater","Drinking water","Refill bottle",5)
 station(points[12]+V(21,3,6.5),"Lookout","Waterfall lookout","Read the note",5)
-station(points[15]:Lerp(points[19],.45)+V(3,2,0),"Repair","Trail seva","Tie the rope",7)
+do
+    local a,b=points[15],points[19]
+    local delta=b-a
+    local across=V(-delta.Z,0,delta.X).Unit
+    local edge=a:Lerp(b,.45)+across*3.21
+    station(edge+V(0,2,0),"Repair","Trail seva","Tie the rope",7)
+    -- Stand on a small maintenance platform outside the rail, clear of the crossing.
+    local seat=a:Lerp(b,.37)+across*4.4
+    local frame=CFrame.lookAt(seat,seat+across)
+    local function prop(name,x,y,z,w,h,d,col)
+        local part=block(name,V(w,h,d),frame*C(x,y,z),col,M.Wood)
+        part.CanCollide,part.CanTouch,part.CanQuery=false,false,false
+        return part
+    end
+    local platform=prop("Maintenance platform",0,-.26,0,3.9,.52,3.2,wood)
+    platform.CanCollide=true
+    platform.CanQuery=true
+    figures.vendor(prop,"Worker",rgb(43,106,93))
+    for i=1,4 do
+        local coil=prop("Coir rope",1.36,.09+i*.13,.45,.14,.88,.88,rgb(213,163,93))
+        coil.Shape=Enum.PartType.Cylinder
+        coil.CFrame=coil.CFrame*rot(0,0,math.pi/2)
+    end
+end
 station(points[24]+V(-7,3,-3),"Stamp","Jungle Chatti","Stamp passport",8)
 for prompt,counter in pairs(shops) do
     prompt.HoldDuration=2
@@ -1330,6 +1359,7 @@ while true do
     local dt=math.min(task.wait(.1),.3)
     local clock=os.clock()
     local mode,coming,seconds=Climate.tick(forecast,clock)
+    workspace:SetAttribute("YatraHour",math.floor(forecast.hour*60)/60)
     if workspace:GetAttribute("Sky")~=mode then workspace:SetAttribute("Sky",mode) end
     slides.draw(clock)
     animatePass(clock)
@@ -1655,6 +1685,7 @@ while true do
             end
             p:SetAttribute("Oxygen",math.ceil(s.oxygen or 100))
             p:SetAttribute("Tethered",s.lake==1 and s.tether==true)
+            p:SetAttribute("AxePhase",s.rope and s.rope.axe and math.floor((1-s.rope.stroke/.85)*100) or nil)
             p:SetAttribute("AxePull",s.rope~=nil and s.rope.axe==true and s.rope.stroke>0)
             p:SetAttribute("Clip",s.rope and s.rope.axe and "Plant" or s.rope and (s.rope.paused and "Resume" or "Pause") or "")
             p:SetAttribute("Charge",math.ceil(s.charge))

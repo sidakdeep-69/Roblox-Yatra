@@ -37,8 +37,13 @@ function Climb.step(s,root,base,dt)
     if r.axe then
         if r.stroke>0 then
             local step=math.min(r.stroke,dt)
+            local function rise(left)
+                local t=math.clamp((.70-left)/.59,0,1)
+                return t*t*(3-2*t)
+            end
+            local before=rise(r.stroke)
             r.stroke=r.stroke-step
-            r.t=math.min(1,r.t+step*9/(top-bottom))
+            r.t=math.min(1,r.t+(rise(r.stroke)-before)*7.65/(top-bottom))
         else
             s.energy=math.min(100,s.energy+dt*7)
         end
@@ -70,6 +75,7 @@ end
 function Climb.action(s,key,root)
     if key=="DomeLeave" then
         if s.lake==0 then return "Enter from the west gate." end
+        if s.lake~=1 or s.lakeStage~=8 or s.down~=1 then return "Stamp the summit first." end
         D.clear(s)
         return "Back to the courtyard",true,"return"
     end
