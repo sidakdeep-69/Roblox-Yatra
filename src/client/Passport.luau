@@ -270,7 +270,9 @@ return function(parent,player,remote,widget,button,label,close)
             tile.BackgroundColor3=i<=index and teal or ready and i==index+1 and rgb(214,86,49) or rgb(94,74,157)
             tile.UIStroke.Color=ready and i==index+1 and gold or ink
         end
-        claim.Text=ready and "★   CLAIM DAY "..(index+1).."   ★" or "Collected!   •   Resets 00:00 UTC"
+        local bonus=attr("GiftBonus") or 0
+        local base=({50,75,100,125,150,200,350})[index+1] or 50
+        claim.Text=ready and ("Claim +"..math.floor(base*(100+bonus)/100).." coins  •  Streak +"..bonus.."%") or "Collected!   •   Resets 00:00 UTC"
         claim.BackgroundColor3=ready and gold or teal
         claim.TextColor3=ready and ink or paper
         quest.Text=(attr("QuestDone") and "✓ Checkpoint bonus collected" or "Claim today’s gift, then pass a new registered gate for +100").."\nWeekly • "..(attr("WeekCount") or 0).."/3 challenge days for +250  |  "..(attr("coins") or 0).." coins"
@@ -280,9 +282,10 @@ return function(parent,player,remote,widget,button,label,close)
     page:GetPropertyChangedSignal("Visible"):Connect(function()
         if page.Visible then refresh() else album.Visible=false page:SetAttribute("Gifts",false) end
     end)
-    for _,key in ipairs({"DailyReady","WeekCount","QuestDone","GiftIndex","coins","StampCount","summits","mirror","album","SaveStatus","ridge","stone"}) do
+    for _,key in ipairs({"GiftBonus","DailyReady","WeekCount","QuestDone","GiftIndex","coins","StampCount","summits","mirror","album","SaveStatus","ridge","stone"}) do
         player:GetAttributeChangedSignal(key):Connect(refresh)
     end
     refresh()
     return page
 end
+
