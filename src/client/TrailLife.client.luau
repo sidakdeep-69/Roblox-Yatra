@@ -163,29 +163,75 @@ local function ambience(root,t,dt)
     else distance=0 end
 end
 
--- Pose only during a confirmed pull. Animator writes the underlying pose each frame.
-local pull,shoulder,hip
-player:GetAttributeChangedSignal("AxePull"):Connect(function()
-    local ch=player.Character
-    if not ch or not player:GetAttribute("AxePull") then return end
-    shoulder=ch:FindFirstChild("RightShoulder",true) or ch:FindFirstChild("Right Shoulder",true)
-    hip=ch:FindFirstChild("LeftHip",true) or ch:FindFirstChild("Left Hip",true)
-    pull=time()
-    local root=ch:FindFirstChild("HumanoidRootPart")
-    if root then play(root,"Axe",.46,30,1.3,.63) end
-end)
-run.PreSimulation:Connect(function()
+-- Keep both crampons braced between pulls. Mirror replicated strokes on observers.
+local poses={}
+local players=game:GetService("Players")
+local function releasePose(p)
+    local state=poses[p]
+    if not state then return end
+    for _,joint in pairs(state.joints) do
+        if joint.Parent then joint.Transform=C() end
+    end
+    poses[p]=nil
+end
+players.PlayerRemoving:Connect(releasePose)
+local function climbPose(p,dt)
+    local ch=p.Character
+    if not ch or p:GetAttribute("Clip")~="Plant" then releasePose(p) return end
+    local a=poses[p]
+    if not a or a.ch~=ch or time()>a.scan then
+        if not a or a.ch~=ch then
+            releasePose(p)
+            a={ch=ch,joints={},phase=1,side=1}
+            poses[p]=a
+        end
+        a.scan=time()+1
+        for _,m in ipairs(ch:GetDescendants()) do
+            if m:IsA("Motor6D") then a.joints[string.gsub(m.Name," ","")]=m end
+        end
+    end
+    local target=(p:GetAttribute("AxePhase") or 100)/100
+    if target<(a.last or 1) then
+        a.side=-a.side
+        a.phase=target
+        local root=ch:FindFirstChild("HumanoidRootPart")
+        if root and p==player then play(root,"Axe",.46,30,1.3,.63) end
+    end
+    a.last=target
+    a.phase=math.min(1,a.phase+(target-a.phase)*math.min(1,dt*18))
+    local u=a.phase
+    local lift=math.sin(math.pi*u)
+    local reach=math.sin(math.pi*math.min(1,u*1.65))
+    local function set(name,pose)
+        local joint=a.joints[name]
+        if joint and joint.Parent then
+            local basis=joint.C0.Rotation
+            joint.Transform=basis:Inverse()*pose*basis
+        end
+    end
+    set("Waist",R(-.19,-.12*reach,.07*a.side*lift))
+    set("RightShoulder",R(1.8+.89*reach,0,.18))
+    set("RightElbow",R(.36+.35*lift,0,0))
+    set("RightWrist",R(-1.02-.59*reach,0,0))
+    set("LeftShoulder",R(2.26-.54*lift,0,-.27))
+    set("LeftElbow",R(.32,0,0))
+    for _,side in ipairs({-1,1}) do
+        local leg=side==1 and "Right" or "Left"
+        local step=lift*(side==a.side and .85 or .16)
+        set(leg.."Hip",R(.42+step,0,side*.19))
+        set(leg.."Knee",R(-.48-step*1.3,0,0))
+        set(leg.."Ankle",R(.12+step*.28,0,0))
+    end
+end
+run.PreSimulation:Connect(function(dt)
+    for _,p in ipairs(players:GetPlayers()) do climbPose(p,dt) end
+    if poses[player] then plant=nil return end
     if plant and player.Character then
         local arm=player.Character:FindFirstChild("RightShoulder",true) or player.Character:FindFirstChild("Right Shoulder",true)
         local u=math.min(1,(time()-plant)/.36)
         if arm and arm:IsA("Motor6D") then arm.Transform=R(.22+.38*math.sin(u*math.pi),0,.13) end
         if u>=1 then plant=nil end
     end
-    if not pull then return end
-    local u=math.min(1,(time()-pull)/.82)
-    if shoulder and shoulder:IsA("Motor6D") then shoulder.Transform=R(2.75*(1-u),0,.13*(1-u)) end
-    if hip and hip:IsA("Motor6D") then hip.Transform=R(math.sin(u*math.pi)*.95,0,0) end
-    if u==1 then pull=nil end
 end)
 
 local coat,brass,wood=rgb(151,63,42),rgb(222,160,54),rgb(81,50,34)
@@ -205,13 +251,19 @@ local function create(kind)
     end
     local function walker(pos,color)
         local rig=store.YatraAsha:Clone()
+        local accent=kind=="Walker" and rgb(181,77,47) or brass
+        for _,s in ipairs({-1,1}) do
+            box("Webbing",pos+V(.69*s,3.1,-.59),V(.12,1.67,.09),wood)
+            box("Buckle",pos+V(.69*s,3.15,-.65),V(.17,.19,.06),brass,Enum.Material.Metal)
+        end
         for _,p in ipairs(rig:GetChildren()) do
             local leg=p.Name=="Boot" or p.Name=="Trouser"
             if p.Name=="Wool coat" or p.Name=="Sleeve" then p.Color=color end
+            if p.Name=="Wool cap" or p.Name=="Scarf tail" or p.Name=="Scarf" then p.Color=accent end
             local cf=p.CFrame
             if leg or p.Name=="Sleeve" or p.Name=="Hand" then
                 local pivot=C(0,leg and 2.25 or 3.94,0)
-                table.insert(limbs,{p,C(pos)*pivot,pivot:ToObjectSpace(cf),math.sign(cf.X)*(leg and 1 or -1)})
+                table.insert(limbs,{p,C(pos)*pivot,pivot:ToObjectSpace(cf),math.sign(cf.X)*(leg and 1 or kind=="Palki" and -.14 or -1)})
             end
             p.CFrame=C(pos)*cf
             p.CanCollide=false
@@ -223,9 +275,10 @@ local function create(kind)
     if kind=="Mule" then
         for _,s in ipairs({-1,1}) do for _,z in ipairs({-1,1}) do
             local pivot=C(s*.61,2.88,z*1.48)
-            for j,v in ipairs({{2.3,.55,1.52,coat},{1.03,.33,1.26,wood},{.24,.51,.47,wood}}) do
+            for j,v in ipairs({{2.32,.68,1.95,rgb(132,90,64)},{1.12,.32,1.55,wood},{.23,.46,.43,rgb(49,42,38)},{.56,.36,.48,rgb(213,189,158)}}) do
                 local p=box("Leg",V(s*.61,v[1],z*1.48),V(v[2],v[3],v[2]+.15),v[4])
-                table.insert(limbs,{p,pivot,pivot:ToObjectSpace(p.CFrame),s*z})
+                if j~=3 then p.Shape=Enum.PartType.Ball end
+                table.insert(limbs,{p,pivot,pivot:ToObjectSpace(p.CFrame),s*z,j~=1 and z or nil})
             end
         end end
         emitter=box("Neck bell",V(0,3.1,-2.1),V(.5,.54,.53),brass,Enum.Material.Metal)
@@ -239,10 +292,23 @@ local function create(kind)
         end
         emitter=box("Seat",V(0,3.95,0),V(3,.33,3.8),coat)
         box("Seat back",V(0,4.95,1.63),V(3,2,.23),wood)
-        box("Palki shade",V(0,6.95,0),V(3.65,.32,4.37),coat)
+        local shawl=rgb(65,94,131)
+        box("Passenger",V(0,4.86,.54),V(1.57,1.52,1.15),shawl)
+        box("Wool wrap",V(0,4.44,-.56),V(1.67,.68,1.42),shawl)
+        box("Passenger face",V(0,6.07,.47),V(1.12,1.18,1.1),rgb(167,108,69)).Shape=Enum.PartType.Ball
+        box("Knit hat",V(0,6.48,.48),V(1.26,.56,1.2),brass).Shape=Enum.PartType.Ball
+        for _,s in ipairs({-1,1}) do
+            box("Eye",V(s*.2,6.12,-.05),V(.086,.12,.066),wood)
+            box("Folded sleeve",V(.71*s,4.85,-.22),V(.42,.45,1.4),shawl)
+            box("Curtain",V(1.36*s,5.62,1.12),V(.15,2.36,1.14),coat)
+            box("Tie",V(1.36*s,5.47,1.12),V(.19,.15,1.22),brass)
+            box("Palki shade",V(.89*s,7.06,0),V(1.92,.21,4.37),coat).CFrame=C(.89*s,7.06,0)*R(0,0,-s*.24)
+            box("Brocade",V(1.78*s,6.78,0),V(.12,.22,4.37),brass)
+        end
         for i=-3,3 do box("Fringe",V(i*.53,6.66,-2.12),V(.5,.4,.1),i%2==0 and brass or coat) end
     else
-        walker(V(),rgb(76,97,143))
+        walker(V(),({rgb(76,97,143),rgb(135,57,49),rgb(43,106,91)})[rng:NextInteger(1,3)])
+        box("Rolled mat",V(0,4.03,.97),V(1.91,.59,.59),rgb(150,161,103)).Shape=Enum.PartType.Cylinder
         box("Rucksack",V(0,3,.8),V(1.46,1.86,.89),wood)
     end
     model.WorldPivot=C()
@@ -291,7 +357,12 @@ local function travel(v,t,eye,range)
     local cf=CFrame.lookAt(pos,pos+axis)*C(lane,.1*math.abs(stride),0)*R(0,(back and math.pi or 0)+turn*math.pi,0)
     actor.model:PivotTo(cf)
     if not actor.model.Parent then actor.model.Parent=workspace end
-    for _,l in ipairs(actor.limbs) do l[1].CFrame=cf*l[2]*R(.33*stride*l[4],0,0)*l[3] end
+    for _,l in ipairs(actor.limbs) do
+        local foot=l[5] and math.max(0,math.cos(u*v.speed*1.42)*l[4]) or 0
+        if u>=duration then foot=0 end
+        local knee=C(0,-1.28,0)*R(-foot*.45,0,0)*C(0,1.28,0)
+        l[1].CFrame=cf*l[2]*R(.33*stride*l[4],0,0)*knee*l[3]
+    end
     if v.kind=="Palki" then
         if dist>65 then v.called=false end
         if dist<34 and not v.called and t>=nextChant and u<duration then
