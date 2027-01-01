@@ -4,6 +4,10 @@
     "$className":"DataModel",
     "ReplicatedStorage":{"$className":"ReplicatedStorage","WallRules":{"$path":"Rules.luau"}},
     "ServerScriptService":{"$className":"ServerScriptService","WallLab":{"$path":"Wall.server.luau"}},
-    "StarterPlayer":{"$className":"StarterPlayer","StarterPlayerScripts":{"$className":"StarterPlayerScripts","WallView":{"$path":"Wall.client.luau"}}}
+    "StarterPlayer":{
+      "$className":"StarterPlayer",
+      "$properties":{"DevComputerMovementMode":"Scriptable","DevTouchMovementMode":"Scriptable"},
+      "StarterPlayerScripts":{"$className":"StarterPlayerScripts","WallView":{"$path":"Wall.client.luau"}}
+    }
   }
 }
