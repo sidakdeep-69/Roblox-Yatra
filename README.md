@@ -30,7 +30,7 @@ Previous build · **Phase C2 · Kedar Dome** · [Setup, all script locations, te
 
 Start at the expanded Gaurikund entrance. Walk to recover stamina and sprint to spend it. Press P for your passport or J for the journal. At Kedarnath take the west gate on your left for the free yellow expedition kit. Reach the glacier lake, use both fixed ropes, stamp the summit and descend. The two old lake paths have been retired.
 
-The yellow kit is free. New premium kit purchases use Roblox passes. Existing C3 unlocks are preserved. Support boxes fund game development. Sales are disabled until configured. Studio travel runs on a temporary copy. Admin → Resume restores the original run.
+The free yellow kit and every other color have identical stats. Existing unlocks are preserved. Optional game development support is under Bag → Settings. Sales are disabled. Studio travel runs on a temporary copy. Admin → Resume restores the original run.
 
 The [B](B.md) and [C](C.md) guides are historical. C2 reads their saves and writes a newer format.
 

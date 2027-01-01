@@ -742,14 +742,20 @@ local function act(p,key,anchor,radius,choice)
         end))
         return
     end
+    if key=="Support" then
+        s.desk,s.shop=nil,nil
+        s.support={expires=now+45}
+        kit:FireClient(p,"Support",commerce.support())
+        return
+    end
     if key=="BuySupport" then
-        local desk=s.support
-        local function nearby()
-            return desk and states[p]==s and s.support==desk and p.Character==char and hum.Health>0
-                and desk.anchor.Parent and os.clock()<desk.expires and (root.Position-desk.anchor.Position).Magnitude<=7
+        local menu=s.support
+        local function eligible()
+            return menu and states[p]==s and s.support==menu and p.Character==char and hum.Health>0
+                and not s.rope and not s.fall and not s.preview and not s.loadingDome and os.clock()<menu.expires
         end
-        if not nearby() or type(choice)~="number" or choice%1~=0 or choice<1 or choice>3 then return end
-        kit:FireClient(p,"CommerceNotice",commerce.promptSupport(p,choice,nearby))
+        if not eligible() or type(choice)~="number" or choice%1~=0 or choice<1 or choice>3 then return end
+        kit:FireClient(p,"CommerceNotice",commerce.promptSupport(p,choice,eligible))
         return
     end
     if key=="PackTint" or key=="PoleTint" then
@@ -842,12 +848,6 @@ local function act(p,key,anchor,radius,choice)
         return
     end
     if anchor then
-        if key=="Support" then
-            s.desk,s.shop=nil,nil
-            s.support={anchor=anchor,expires=now+45}
-            kit:FireClient(p,"Support",commerce.support())
-            return
-        end
         if key=="Tether" then
             if s.lake~=1 then return end
             s.tether=not s.tether
@@ -1003,7 +1003,7 @@ local function act(p,key,anchor,radius,choice)
     if message then commit(p,s) notice(p,message) end
     if key=="Layer" or key=="Gear" or key=="Danda" or key=="Torch" then outfit(char,s) end
 end
-local actions={ClubTravel=true,Catalogue=true,ReviewPass=true,ClubRestore=true,PackTint=true,PoleTint=true,Pole=true,UnlockCoins=true,BuySupport=true,BuyPass=true,ChooseSuit=true,ReturnToGate=true,Spin=true,Daily=true,Medicine=true,Layer=true,Buy=true,Eat=true,Drink=true,Danda=true,Torch=true}
+local actions={ClubTravel=true,Catalogue=true,ReviewPass=true,ClubRestore=true,PackTint=true,PoleTint=true,Pole=true,UnlockCoins=true,Support=true,BuySupport=true,BuyPass=true,ChooseSuit=true,ReturnToGate=true,Spin=true,Daily=true,Medicine=true,Layer=true,Buy=true,Eat=true,Drink=true,Danda=true,Torch=true}
 kit.OnServerEvent:Connect(function(p,key,choice)
     local current=states[p]
     if current and current.fall then recover(p,current,key) return end
@@ -1053,7 +1053,7 @@ local function station(pos,key,title,action,radius)
     prompt.ActionText=action
     prompt.MaxActivationDistance=radius
     local page=pages[key]
-    prompt.HoldDuration=key=="DomeLeave" and 5 or (page or key=="Support" or key=="Gear" or key=="Outfitters" or key=="Shop") and 2 or key=="Repair" and 1.8 or .34
+    prompt.HoldDuration=key=="DomeLeave" and 5 or (page or key=="Gear" or key=="Outfitters" or key=="Shop") and 2 or key=="Repair" and 1.8 or .34
     prompt.RequiresLineOfSight=false
     prompt.Parent=anchor
     local bit=({Clean1=1,Clean2=2,Clean3=4})[key]
@@ -1137,7 +1137,6 @@ print("[Yatra H] Trail hub, summit and shared weather ready")
 require(script.Parent:WaitForChild("Highlands"))(map,points,station)
 local testShelf=require(script.Parent:WaitForChild("Alpine"))(map,points[N],station)
 Routes.build(map,points[N],station)
-require(script.Parent:WaitForChild("SupportBoxes"))(map,points[N],station)
 station(points[N]+V(0,6,-89),"Darshan","Kedarnath Temple","Darshan",10)
 station(points[N]+V(17,3,-129),"Boulder","Bhim Shila","Pause here",9)
 station(points[0]+V(-24,3,0),"Register","Gaurikund • Dadaji’s passport","Register",9)
@@ -1381,7 +1380,7 @@ while true do
             if s.passStyle and Dome.syncPass(s,commerce.owns(p,s,s.passStyle)) then
                 outfit(char,s)
             end
-            if s.support and (clock>s.support.expires or (root.Position-s.support.anchor.Position).Magnitude>7) then
+            if s.support and (clock>s.support.expires or s.fall or s.rope) then
                 s.support=nil
                 kit:FireClient(p,"SupportClosed")
             end

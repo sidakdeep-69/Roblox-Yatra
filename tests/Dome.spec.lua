@@ -33,7 +33,7 @@ assert(not select(2,D.equip(s,7)))
 assert(not select(2,D.equip(s,3)) and s.coins==1100)
 s.ownsBlack=1
 D.equip(s,3)
-assert(s.suit==3 and s.coins==1100 and s.charge==300)
+assert(s.suit==3 and s.coins==1100 and s.charge==150)
 s.snacks=6
 s=save(s)
 assert(not select(2,D.equip(s,1)))
@@ -46,7 +46,7 @@ assert(s.suit==3)
 s.coins=550
 s.ownsRed=1
 D.equip(s,2)
-assert(s.suit==2 and s.coins==550 and s.charge==225)
+assert(s.suit==2 and s.coins==550 and s.charge==150)
 local invalid=P.encode(s)
 invalid.ownsRed=0
 assert(not P.valid(invalid))
@@ -115,7 +115,8 @@ local function roundtrip(tier)
                 dir=-1
             elseif dir==-1 and d<=90 then
                 assert(state.lakeStage==1)
-                A.action(state,"DomeLeave",root)
+                assert(not select(2,A.action(state,"DomeLeave",root)))
+                D.update(state,44,3,37,t+.1)
                 break
             end
             if math.abs(d-2260)<1 then A.action(state,"Mirror",root) end
@@ -139,8 +140,61 @@ local function roundtrip(tier)
     assert(state.returns==1 and state.lake==0 and state.mirror==1 and clips==4 and not root.Anchored)
     assert(save(state).summits==1)
     print("Round trip passed",tier,"pauses",pauses,"model seconds",math.floor(t))
+    return t,pauses,state.oxygen,state.warmth
 end
-for id=1,6 do roundtrip(id) end
+local t,pauses,oxygen,warmth=roundtrip(1)
+local F=dofile("src/server/Field.luau")
+for id,tier in ipairs(D.tiers) do
+    assert(tier.cold==1 and tier.air==1 and tier.speed==1 and tier.charge==150 and tier.capacity==4)
+    if id>1 then
+        local tt,n,o,w=roundtrip(id)
+        assert(tt==t and n==pauses and o==oxygen and w==warmth)
+    end
+    local x=fresh()
+    x.registered=true
+    assert(select(2,D.equip(x,id,true)) and T.capacity(x)==4)
+    x.charge=1
+    C.apply(x,20,"Clear",false,false,true,false)
+    assert(x.charge==150)
+    x.charge=1
+    F.act(x,"LakeFire")
+    assert(x.charge==150 and P.restart(x,fresh()).charge==150)
+    x.snacks=4
+    assert(T.buy(x,1):find("Bag full") and T.act(x,"PackFood"):find("Bag full"))
+    x.snacks,x.bottles=0,3
+    assert(T.buy(x,3):find("Bag full") and T.act(x,"PackWater"):find("Bag full"))
+    if tier.grade==3 or tier.grade==2 or id==2 or id==3 then
+        -- Verify the old 5/6 slot format for both coin and pass owners.
+        local grade=tier.grade or id
+        for _,pass in ipairs({false,true}) do
+            local old=fresh()
+            old.registered=true
+            if not pass then old["owns"..tier.name]=1 end
+            assert(select(2,D.equip(old,id,pass)))
+            old.receipts.keep=100
+            local raw=P.encode(old)
+            raw.snacks,raw.charge=3+grade,75*(grade+1)
+            old=P.restore(fresh(),raw)
+            assert(old.charge==150 and old.snacks==raw.snacks and T.capacity(old)==4)
+            if pass then
+                assert(D.syncPass(old,true) and old.charge==150)
+                assert(D.syncPass(old,false) and old.charge==150)
+            end
+            local copy=P.encode(old)
+            assert(P.valid(copy) and copy.charge==raw.charge and copy.receipts.keep==100)
+            assert(copy.snacks==raw.snacks and copy.style==raw.style and copy.passStyle==raw.passStyle)
+            old.charge=60
+            old=save(old)
+            assert(old.charge==60,"Rejoining must not recharge a legacy torch")
+            assert(not select(2,D.equip(old,1)) and T.buy(old,2):find("Bag full"))
+            for i=5,raw.snacks do T.act(old,"Eat") end
+            assert(select(2,D.equip(old,1)) and save(old).snacks==4)
+            raw.charge=raw.charge+1
+            assert(not P.valid(raw))
+        end
+    end
+end
+print("All colors have identical climb, exposure, inventory and battery limits. Legacy saves load.")
 for id=4,6 do
     local x=fresh()
     x.coins=5000

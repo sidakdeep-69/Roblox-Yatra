@@ -26,7 +26,7 @@ function Field.act(s,key)
         return "Gaurikund • Dadaji warmed his hands here before leaving.",true
     end
     if key=="Charge" or key=="LakeFire" then
-        s.warmth,s.energy,s.charge=100,100,75*(s.suit+1)
+        s.warmth,s.energy,s.charge=100,100,150
         return "Campfire • Warm again. Torch fully charged."
     end
     local shot=photos[key]

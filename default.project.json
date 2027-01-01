@@ -86,9 +86,6 @@
       },
       "CommerceConfig": {
         "$path": "src/server/CommerceConfig.luau"
-      },
-      "SupportBoxes": {
-        "$path": "src/server/SupportBoxes.luau"
       }
     },
     "StarterPlayer": {

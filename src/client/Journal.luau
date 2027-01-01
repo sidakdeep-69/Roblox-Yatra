@@ -184,7 +184,7 @@ return function(parent,player,widget,button,label)
         quest.Text=asha.."   •   Litter "..count(get("cleanup") or 0).."/3\n"..(get("spring")==1 and "Spring visited ✓" or "Hot spring • Behind the Gaurikund gate")
         local name=({"Standard","Night","Hardcore"})[(get("mode") or 0)+1]
         trek.Text=name.."   /   Night wins "..(get("nightWins") or 0).."   •   Hardcore wins "..(get("hardWins") or 0).."\n"..(get("registered") and "Mode locked until Trek Again" or "Change mode by the Gaurikund sign before registering")
-        weather.Text=(get("Weather") or "Clear").."  →  "..(get("Front") or "…").." in "..(get("FrontIn") or 0).."s    /    Torch "..(get("Charge") or 0).."/"..(75*((get("suit") or 1)+1)).."\nSwitch off at a gate to recharge, or visit a fire."
+        weather.Text=(get("Weather") or "Clear").."  →  "..(get("Front") or "…").." in "..(get("FrontIn") or 0).."s    /    Torch "..(get("Charge") or 0).."/150\nSwitch off at a gate to recharge, or visit a fire."
     end
     for i=1,4 do
         tabs[i]=button(page,12+(i-1)*94,198,90,45,"",function() selected=i refresh() end)

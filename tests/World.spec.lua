@@ -102,13 +102,53 @@ local names={}
 obj.WaitForChild=function(_,name) if name=="YatraBag" then return obj end return name end
 local function require(name) assert(names[name],name) return names[name] end
 ]==]
-for _,name in ipairs({'TrailStats','Encounters','Party','CommerceConfig','Commerce','SupportBoxes','Figures','Progress','ProfileStore','BadgeIds','Routes','Drainage','Garhwal','Dome','Climb','Alpine','Field','Climate','Highlands','Slides','Summit','Market','TrailVillages','A1Environment','Trek','Outfit','Sessions','Relief'}) do
+for _,name in ipairs({'TrailStats','Encounters','Party','CommerceConfig','Commerce','Figures','Progress','ProfileStore','BadgeIds','Routes','Drainage','Garhwal','Dome','Climb','Alpine','Field','Climate','Highlands','Slides','Summit','Market','TrailVillages','A1Environment','Trek','Outfit','Sessions','Relief'}) do
     stub=stub..'\nnames["'..name..'"]=(function()\n'..read("src/server/"..name..".luau")..'\nend)()\n'
 end
 local src=read("src/server/Trail.server.luau")
 local loop=assert(src:find("while true do\n    local dt",1,true))
 src=src:sub(1,loop-1):gsub("task%.spawn%(function%(%)%s+local ok,reason=pcall%(valley%).-\n    end%)","valley()")
 local checks=[==[
+do
+ local oldKit,oldCommerce=kit,commerce
+ local root,hum={}, {Health=100}
+ local char={FindFirstChild=function() return root end,FindFirstChildOfClass=function() return hum end}
+ local player={Character=char}
+ local s={}
+ states[player]=s
+ local calls=0
+ local event,guard
+ kit={FireClient=function(_,p,key) assert(p==player) event=key end}
+ commerce={support=oldCommerce.support,promptSupport=function(p,id,canBuy)
+    assert(p==player and id==2 and canBuy())
+    calls,guard=calls+1,canBuy
+ end}
+ local function send(key,index)
+    assert(actions[key])
+    s.nextAction=0
+    act(player,key,nil,nil,index)
+ end
+ assert(not commerce.support()[1].enabled)
+ send("BuySupport",2)
+ assert(calls==0)
+ send("Support")
+ assert(event=="Support" and s.support and not s.support.anchor)
+ for _,index in ipairs({0,4,1.5,"2"}) do send("BuySupport",index) end
+ assert(calls==0)
+ send("BuySupport",2)
+ assert(calls==1 and guard())
+ s.rope=true
+ assert(not guard())
+ s.rope=nil
+ send("Support")
+ assert(not guard())
+ s.support.expires=0
+ send("BuySupport",2)
+ assert(calls==1)
+ states[player]=nil
+ kit,commerce=oldKit,oldCommerce
+ print("Optional support menu, sales disabled, invalid offers and expired sessions passed")
+end
 do
  for i=0,99 do
     local d=41+50*i
