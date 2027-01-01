@@ -50,12 +50,13 @@ local function run(studio)
     local game={GetService=function(_,name) return assert(services[name]) end,
         GameId=1,BindToClose=function(self,fn) self.close=fn end}
     local function player(id)
-        return {UserId=id,Parent=players,CharacterAdded=signal(),Character={},
+        return {Name="Tester"..id,UserId=id,Parent=players,CharacterAdded=signal(),Character={},
             SetAttribute=function(self,key,value) self[key]=value end,
             Kick=function(self,msg) self.kick=msg end}
     end
     local lib={}
     local env=setmetatable({
+        Enum={CreatorType={User="User"}},
         task=task,game=game,workspace={GetAttribute=function() return false end},
         script={Parent={WaitForChild=function(_,name) return name end}},
         require=function(k) return assert(lib[k]) end,

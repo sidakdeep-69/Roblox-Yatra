@@ -28,7 +28,7 @@ for _,names in ipairs({"Head Torso Right_Arm Left_Arm Right_Leg Left_Leg",
         outfit(rig,{gear=true,lake=0,danda=true,packFinish=id,poleFinish=id,layer="none"})
         local bands=0
         for _,part in ipairs(parts) do
-            if part.Name=="Danda" and part.Size.X==.065 then bands=bands+1 end
+            if part.Name=="Danda" and part.Size.X==.085 then bands=bands+1 end
         end
         assert(bands==3 and parts[1].Color.X==(id==1 and 25 or 44))
     end
