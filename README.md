@@ -1,5 +1,9 @@
 # Roblox-Yatra
 
+**[Pre-release test log](prototype/REVIEW.md)** · [Open the One Rope lab](output/OneRope.rbxlx) · [Phone playtest sheet](output/pdf/Yatra-phone-playtest.pdf)
+
+The expedition still uses the existing trek and two ice walls. The separate One Rope lab has 120 moves for testing grip, falls and team rescues. Download the raw place file and open it in Roblox Studio. The next route test should measure whether at least 60% of active play is walking.
+
 **[Phase H · Trail Hub, weekly ascent, travelers and summit photos](Release.md#phase-h-playtest)**
 
 **[Phase G · Village upgrades, alpine huts, bells and arrival screen](Release.md)**
