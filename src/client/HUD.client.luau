@@ -73,12 +73,11 @@ for i,v in ipairs({{"Energy","Stamina",rgb(116,220,164)},{"Food","Food",gold},{"
         local number=get(key) or 0
         local weight=key=="Weight"
         value.Text=weight and (number.." kg") or (number.."%")
-        local width=math.clamp(number/(weight and (3+(get("suit") or 1)) or 100),0,1)
+        local width=math.clamp(number/(weight and 4 or 100),0,1)
         fill.BackgroundColor3=(not weight and number<20) and rgb(234,123,87) or v[3]
         tween:Create(fill,TweenInfo.new(.14),{Size=UDim2.fromScale(width,1)}):Play()
     end
     player:GetAttributeChangedSignal(key):Connect(update)
-    if key=="Weight" then player:GetAttributeChangedSignal("suit"):Connect(update) end
     update()
 end
 local guide=widget(gui,"Frame","Journey",0,0,286,66,ink)
@@ -222,7 +221,7 @@ do
     panel.BackgroundTransparency=0
     panel.ZIndex=14
     panel.Active=true
-    local head=widget(panel,"TextLabel","Header",8,8,298,43,gold,"SOUND  +  GRAPHICS")
+    local head=widget(panel,"TextLabel","Header",8,8,298,43,gold,"SETTINGS")
     head.TextColor3=ink
     for j,option in ipairs({{"MusicVolume","Music"},{"RiverVolume","River",.5},{"AmbientVolume","Wind"},{"EffectsVolume","Bells & steps"}}) do
         local key=option[1]
@@ -248,7 +247,8 @@ do
     player:GetAttributeChangedSignal("BellStatus"):Connect(refreshSound)
     local graphics=button(panel,11,257,292,38,quality.Text,function() setDetail(detail%3+1) end)
     quality:GetPropertyChangedSignal("Text"):Connect(function() graphics.Text=quality.Text end)
-    button(panel,12,301,290,42,"Back to bag",function() panel.Visible=false end)
+    button(panel,11,301,182,42,"Support game development",function() actions:FireServer("Support") end)
+    button(panel,199,301,104,42,"Back to bag",function() panel.Visible=false end)
     button(menu,158,299,146,44,"Settings",function() panel.Visible=true end)
     menu:GetPropertyChangedSignal("Visible"):Connect(function() panel.Visible=false end)
 end
@@ -666,20 +666,20 @@ counter=function(event,data)
             for _,id in ipairs({1,4,5,2,6,3}) do
                 local row=data.tiers[id]
                 local item={index=id,cost=id>1 and data.offers[id].coins or nil,color=colors[id],title=names[id].." · "..row.name,subtitle=row.capacity.." slots",
-                    info="Pack · danda · torch "..row.charge.."s\nDome harness · axe · crampons\nClimb +"..math.floor((row.speed-1)*100+.5).."% · cold loss −"..math.floor((1-row.cold)*100+.5).."%"}
+                    info="Pack · danda · torch "..row.charge.."s\nDome harness · axe · crampons\nColors only · All kits perform the same"}
                 table.insert(entries,item)
                 Checkout.offer(item,data.offers[id],false,changed)
             end
             end
         elseif event=="Support" then
             kind="Support"
-            heading.Text="SUPPORT YATRA    /    Optional"
+            heading.Text="GAME DEVELOPMENT    /    Optional"
             details.Visible=true
             details.Position=xy(24,183)
             details.Size=xy(412,93)
-            details.Text="Optional support for Yatra development. No gameplay perks. Funds do not go to temples or charities.\nYour count • "..(get("SupportCount") or 0)
+            details.Text="Optional support for Yatra game development. No gameplay benefits.\nYour count • "..(get("SupportCount") or 0)
             for i,offer in ipairs(data) do
-                local item={index=i,color=gold,title="Support Yatra",subtitle="One-time",info="Optional • Game development only. You can buy again."}
+                local item={index=i,color=gold,title="Development",subtitle="One-time",info="Optional • Game development only. You can buy again."}
                 table.insert(entries,item)
                 Checkout.offer(item,offer,true,changed)
             end
@@ -887,7 +887,7 @@ local function refresh()
     stamps.Text="Passport   "..(get("StampCount") or 0).."/7"..(get("DailyReady") and "   •   Gift" or "")
     story.Text=get("stamped") and "Dadaji shared his last paratha with a traveller here." or
         (get("visited") and "Dadaji stopped by these falls. I heard them too." or "One page left in Dadaji’s old passport.")
-    weight.Text=get("gear") and ((f+w+(get("meds") or 0)).."/"..(3+(get("suit") or 1)).." slots  •  "..(get("Weight") or 0).."/"..(3+(get("suit") or 1)).." kg"..(get("repaired") and "  •  Seva ✓" or "")) or "Pick up your kit in Gaurikund"
+    weight.Text=get("gear") and ((f+w+(get("meds") or 0)).."/4 slots  •  "..(get("Weight") or 0).."/4 kg"..(get("repaired") and "  •  Seva ✓" or "")) or "Pick up your kit in Gaurikund"
     buttons.Medicine.Text="Medicine ×"..(get("meds") or 0)
     buttons.Layer.Text="Layer • "..(get("layer") or "none")
     if get("Darshan") then story.Text="Kedarnath • Darshan complete"
@@ -897,7 +897,7 @@ local function refresh()
     buttons.Eat.Text="Paratha  ×"..f
     buttons.Drink.Text="Water  ×"..w
     buttons.Danda.Text=get("danda") and "Stow danda" or "Use danda"
-    buttons.Torch.Text=(get("light") and "Off" or "Torch").." • "..math.ceil(100*(get("Charge") or 0)/(75*((get("suit") or 1)+1))).."%"
+    buttons.Torch.Text=(get("light") and "Off" or "Torch").." • "..math.ceil(100*(get("Charge") or 0)/150).."%"
     note.Text=get("Notice") or ""
     note.Visible=note.Text~="" and not menu.Visible and not passport.Visible and not journal.Visible and not kits.Visible
 end

@@ -10,7 +10,7 @@ local function node(id)
         Position=setmetatable({},{__sub=function() return {Magnitude=distance} end})}
 end
 local temple,stop=node(144),node(72)
-local player={GetAttribute=function()return arriving end,Character={FindFirstChild=function()return {Position={}} end}}
+local player={SetAttribute=function(self,k,v) self[k]=v end,GetAttribute=function()return arriving end,Character={FindFirstChild=function()return {Position={}} end}}
 local tags={GetTagged=function()return {temple} end,
     GetInstanceAddedSignal=function()return signal("add")end,GetInstanceRemovedSignal=function()return signal("remove")end}
 local group={}
@@ -18,8 +18,8 @@ local service={WaitForChild=function()return group end}
 local items={Players={LocalPlayer=player},SoundService=service,CollectionService=tags,
     RunService={IsStudio=function()return false end},ReplicatedStorage={FindFirstChild=function()end},
     Debris={AddItem=function()end}}
-local workspace={GetAttribute=function(self,k)
-    if k=="YatraFoley" then return clipID end
+local workspace={YatraTempleBell=0,YatraWaysideBell=0,GetAttribute=function(self,k)
+    if k=="YatraFoley" then return clipID or 78571645220388 end
     return self[k]
 end}
 function workspace:GetAttributeChangedSignal(k)return signal(k)end
@@ -54,7 +54,7 @@ runner()
 assert(#plays==0)
 arriving=false
 runner()
-assert(#plays==1 and plays[1].Volume<.4 and plays[1].TimePosition==3)
+assert(player.BellStatus=="playing" and #plays==1 and plays[1].Volume<.4 and plays[1].TimePosition==3)
 assert(plays[1].PlaybackRegion[2]==9.85 and plays[1].SoundId=="rbxassetid://78571645220388")
 distance=20
 now=5

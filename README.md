@@ -1,5 +1,9 @@
 # Roblox-Yatra
 
+**[Pre-release test log](prototype/REVIEW.md)** · [Open the One Rope lab](output/OneRope.rbxlx) · [Phone playtest sheet](output/pdf/Yatra-phone-playtest.pdf)
+
+The expedition still uses the existing trek and two ice walls. The separate One Rope lab has 120 moves for testing grip, falls and team rescues. Download the raw place file and open it in Roblox Studio. The next route test should measure whether at least 60% of active play is walking.
+
 **[Phase H · Trail Hub, weekly ascent, travelers and summit photos](Release.md#phase-h-playtest)**
 
 **[Phase G · Village upgrades, alpine huts, bells and arrival screen](Release.md)**
@@ -30,7 +34,7 @@ Previous build · **Phase C2 · Kedar Dome** · [Setup, all script locations, te
 
 Start at the expanded Gaurikund entrance. Walk to recover stamina and sprint to spend it. Press P for your passport or J for the journal. At Kedarnath take the west gate on your left for the free yellow expedition kit. Reach the glacier lake, use both fixed ropes, stamp the summit and descend. The two old lake paths have been retired.
 
-The yellow kit is free. New premium kit purchases use Roblox passes. Existing C3 unlocks are preserved. Support boxes fund game development. Sales are disabled until configured. Studio travel runs on a temporary copy. Admin → Resume restores the original run.
+The free yellow kit and every other color have identical stats. Existing unlocks are preserved. Optional game development support is under Bag → Settings. Sales are disabled. Studio travel runs on a temporary copy. Admin → Resume restores the original run.
 
 The [B](B.md) and [C](C.md) guides are historical. C2 reads their saves and writes a newer format.
 

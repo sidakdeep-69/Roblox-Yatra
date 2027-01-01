@@ -16,13 +16,14 @@ D.nodes={
 D.camps={78,881,1455,2260,2865,3460,4075,4980}
 D.names={"Outfitter","Base camp","Glacier","Mirror Lake","High camp","Blue wall","Upper pitch","Kedar Dome"}
 D.walls={{3480,3512},{4090,4122}}
+-- Grade identifies legacy outfits on disk. Every color has the free kit's stats.
 D.tiers={
  {name="Yellow",cold=1,air=1,speed=1,charge=150,capacity=4},
- {name="Red",cold=.8,air=.9,speed=1.1,charge=225,capacity=5},
- {name="Black",cold=.65,air=.8,speed=1.2,charge=300,capacity=6},
- {name="Green",cold=.94,air=.98,speed=1.04,charge=150,capacity=4,grade=1},
- {name="Blue",cold=.88,air=.95,speed=1.07,charge=225,capacity=5,grade=2},
- {name="White",cold=.73,air=.85,speed=1.15,charge=300,capacity=6,grade=3}
+ {name="Red",cold=1,air=1,speed=1,charge=150,capacity=4},
+ {name="Black",cold=1,air=1,speed=1,charge=150,capacity=4},
+ {name="Green",cold=1,air=1,speed=1,charge=150,capacity=4,grade=1},
+ {name="Blue",cold=1,air=1,speed=1,charge=150,capacity=4,grade=2},
+ {name="White",cold=1,air=1,speed=1,charge=150,capacity=4,grade=3}
 }
 local function smooth(v)
     v=math.clamp(v,0,1)
@@ -259,13 +260,6 @@ function D.syncPass(s,verified)
     if s.style==id then return false end
     s.style=id
     s.suit=D.tiers[id].grade or id
-    if verified then
-        s.charge=math.min(D.tiers[id].charge,s.charge+(s.reserveCharge or 0))
-        s.reserveCharge=nil
-    else
-        s.reserveCharge=math.max(0,s.charge-150)
-        s.charge=math.min(150,s.charge)
-    end
     return true
 end
 function D.equip(s,id,verified)
@@ -273,7 +267,7 @@ function D.equip(s,id,verified)
     if not tier then return "Choose a kit." end
     local key="owns"..tier.name
     if s.meds+s.snacks+s.bottles>tier.capacity or 1+s.meds*.25+s.snacks*.5+s.bottles>tier.capacity then
-        return "Use spare provisions before switching to a smaller pack."
+        return "Use spare provisions before changing your kit."
     end
     if id>1 and s[key]~=1 and verified~=true then return "This kit requires a verified pass." end
     s.passStyle=(id>1 and s[key]~=1) and id or nil

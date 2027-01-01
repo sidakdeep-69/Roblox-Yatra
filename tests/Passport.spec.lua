@@ -1,7 +1,7 @@
 -- Run real page callbacks against lightweight controls.
 local callbacks,signals={},{}
 local function node()
-    local o={AbsoluteSize={X=640,Y=480}}
+    local o={UICorner={},AbsoluteSize={X=640,Y=480}}
     function o:FindFirstChildOfClass() return {} end
     function o:ClearAllChildren() end
     function o:Destroy() end

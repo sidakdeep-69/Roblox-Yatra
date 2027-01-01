@@ -5,7 +5,7 @@ function Trek.new()
         food=100,water=100,snacks=0,bottles=0,registered=false,gear=false,
         danda=false,repaired=false,stamped=false,visited=false,light=false}
 end
-function Trek.capacity(s) return 3+(s.suit or 1) end
+function Trek.capacity() return 4 end
 local function carried(s)
     -- Worn hardware affects sprint effort but uses no provision slots.
     local rig=s.lake==1 and ((s.lakeStage or 1)>=4 and 2 or 1) or 0

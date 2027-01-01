@@ -186,11 +186,14 @@ function Progress.encode(s)
     for k in pairs(journal) do out[k]=math.ceil(s[k]) end
     if s.passStyle then
         out.style,out.suit=1,1
-        out.charge=math.ceil(s.charge+(s.reserveCharge or 0))
     end
+    -- Preserve untouched full legacy batteries. Once used, save only the
+    -- remaining playable charge or rejoining would recharge the torch.
+    if s.charge==150 and s.reserveCharge then out.charge=150+s.reserveCharge end
     for id,product in pairs(s.receipts) do out.receipts[id]=product end
     return out
 end
+-- Historical limits for validating existing profiles, never for runtime stats.
 local function savedGrade(d)
     if d.version==3 and (d.passStyle or 0)>1 then
         return ({1,2,3,1,2,3})[d.passStyle]
@@ -262,10 +265,8 @@ function Progress.restore(s,d)
     for k in pairs(climb) do s[k]=d[k] or (k=="suit" and 1 or 0) end
     for k in pairs(optional) do s[k]=(d.version==3 and d[k]) or (k=="style" and s.suit or 0) end
     if s.passStyle==0 then s.passStyle=nil end
-    if s.passStyle then
-        s.reserveCharge=math.max(0,s.charge-150)
-        s.charge=math.min(150,s.charge)
-    end
+    s.reserveCharge=math.max(0,s.charge-150)
+    s.charge=math.min(150,s.charge)
     -- Retired lookouts have no equivalent safe spawn on the new mountain.
     if d.version<3 then s.lake,s.lakeStage=0,0 end
     s._activities=activities(s)
@@ -283,7 +284,7 @@ function Progress.restart(s,fresh)
     new.lake,new.lakeStage,new.guide,new.mode=0,0,0,0
     new.down=0
     new._activities=0
-    new.charge=75*(new.suit+1)
+    new.charge=150
     return new
 end
 function Progress.current(s)

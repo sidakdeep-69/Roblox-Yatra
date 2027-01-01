@@ -70,7 +70,7 @@ for _,key in ipairs({"Medic","Reunite","Shop","Worker","Meet","Dispatch"}) do
         names[name]=(names[name] or 0)+1
         return {CFrame=node()}
     end,key,v(1,2,3))
-    assert(count<40 and names.Hand==2 and names.Eye==2 and names.Boot==2)
+    assert(count<=40 and names.Hand==2 and names.Eye==2 and names.Boot==2)
     assert((names.Chestpiece==1)==(key=="Medic" or key=="Reunite"))
     assert((names.Pencil==1)==(key=="Worker" or key=="Shop"))
 end

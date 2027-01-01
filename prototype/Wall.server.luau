@@ -2,214 +2,301 @@ local Players=game:GetService("Players")
 local Store=game:GetService("ReplicatedStorage")
 local Run=game:GetService("RunService")
 local analytics=game:GetService("AnalyticsService")
-if game:GetService("ServerScriptService"):FindFirstChild("Trail") or Store:FindFirstChild("YatraBag") then
+local scripts=game:GetService("ServerScriptService")
+if scripts:FindFirstChild("Trail") or scripts:FindFirstChild("SoloWallLab") or Store:FindFirstChild("YatraBag") then
     warn("Wall lab requires an empty test experience")
     return
 end
 local R=require(Store:WaitForChild("WallRules"))
 local remote=Instance.new("RemoteEvent")
 remote.Name="WallInput"
-local states,joined,runs,limits={},{},{},{}
+local states={}
 local function now() return workspace:GetServerTimeNow() end
+
 local function log(s,event,value)
-    if Run:IsStudio() then print("[Wall]",s.p.Name,event,value or 1) return end
-    local size=#s.team
+    local size=s.startSize or #s.team
+    if Run:IsStudio() then
+        print("[Wall]",s.p.Name,event,value or 1,"Team"..size)
+        return
+    end
     local ok,err=pcall(function()
         analytics:LogCustomEvent(s.p,"Wall_"..event,value or 1,{
-            [Enum.AnalyticsCustomFieldKeys.CustomField01]="Team"..size})
+            [Enum.AnalyticsCustomFieldKeys.CustomField01.Name]="Team"..size})
     end)
     if not ok then warn(err) end
 end
-local function note(s,msg) remote:FireClient(s.p,msg) end
-local function unlink(s)
-    s.open,s.ask=nil,nil
-    s.p:SetAttribute("LabAsk",0)
-    s.p:SetAttribute("LabOpen",false)
-    if s.carrier then R.release(s.carrier) end
-    R.release(s)
-    local i=table.find(s.team,s)
-    if i then table.remove(s.team,i) end
-    s.team={s}
+
+local function note(s,msg)
+    remote:FireClient(s.p,msg)
 end
+
+local function publish(s)
+    local p=s.p
+    p:SetAttribute("LabSeed",s.seed)
+    p:SetAttribute("LabStarted",s.started~=nil)
+    p:SetAttribute("LabDone",s.done==true)
+    p:SetAttribute("LabFinishing",s.finishing==true)
+    p:SetAttribute("LabRow",s.row)
+    p:SetAttribute("LabLane",s.lane)
+    p:SetAttribute("LabGrip",math.floor(s.grip))
+    p:SetAttribute("LabReady",math.max(s.ready,s.untilFall))
+    p:SetAttribute("LabFall",s.fall or 0)
+    p:SetAttribute("LabBrace",s.brace)
+    p:SetAttribute("LabRider",s.carrier~=nil)
+    p:SetAttribute("LabPack",s.passenger~=nil)
+    p:SetAttribute("LabAsk",s.ask or 0)
+    p:SetAttribute("LabRev",s.rev)
+end
+
+local function roster(team)
+    for i,s in ipairs(team) do
+        local nextMate=team[i+1]
+        s.p:SetAttribute("LabNext",nextMate and nextMate.p.UserId or nil)
+        s.p:SetAttribute("LabTeam",team[1].p.UserId)
+        s.p:SetAttribute("LabSize",#team)
+        s.p:SetAttribute("LabOpen",s.open==true and #team<4)
+    end
+end
+
+local function animate(s,t,seconds)
+    if s.root then
+        s.from,s.moved,s.duration=s.root.CFrame,t,seconds
+    end
+end
+
+local function unlink(s)
+    local other=s.carrier or s.passenger
+    if other then
+        R.release(s.carrier or s)
+        publish(other)
+    end
+    s.open,s.ask=nil,nil
+    s.p:SetAttribute("LabCatch",0)
+    local team=s.team
+    table.remove(team,table.find(team,s))
+    roster(team)
+    s.team={s}
+    s.rev=s.rev+1
+    roster(s.team)
+    publish(s)
+end
+
 local function begin(p)
     local old=states[p]
     if old then unlink(old) end
-    local s=R.new(math.random(1,99999))
-    if old and s.seed==old.seed then s.seed=s.seed+1 end
+    local seed=math.random(1,99999)
+    if old and seed==old.seed then seed=seed+1 end
+    local s=R.new(seed)
     s.p=p
     s.team={s}
+    s.joined=old and old.joined or now()
+    s.runs=old and old.runs or 0
     states[p]=s
-    p:SetAttribute("LabSeed",s.seed)
-    p:SetAttribute("LabDone",false)
-    p:SetAttribute("LabStarted",false)
-    p:SetAttribute("LabAsk",0)
+    roster(s.team)
+    publish(s)
+    return s
 end
+
 local function enter(p)
     if states[p] then return end
-    joined[p],runs[p]=now(),0
-    begin(p)
-    log(states[p],"Join")
-    p.CharacterAdded:Connect(function() if states[p] then states[p].root=nil end end)
+    log(begin(p),"Join")
 end
-Players.PlayerAdded:Connect(enter)
-for _,p in ipairs(Players:GetPlayers()) do enter(p) end
-Players.PlayerRemoving:Connect(function(p)
-    local s=states[p]
-    if s then
-        if s.started and not s.done then log(s,"Abandoned",now()-s.started)
-        elseif not s.started and runs[p]==0 then log(s,"LeftBeforeClimb") end
-        unlink(s)
-    end
-    states[p],joined[p],runs[p],limits[p]=nil,nil,nil,nil
-end)
+
 local function start(s,t)
     if s.started then return end
     s.started=t
-    s.p:SetAttribute("LabStarted",true)
-    runs[s.p]=runs[s.p]+1
-    if runs[s.p]==1 then log(s,"FirstClimbSeconds",t-joined[s.p])
-    elseif runs[s.p]==2 then log(s,"SecondRun") end
+    s.startSize=#s.team
+    s.runs=s.runs+1
+    if s.runs==1 then log(s,"FirstClimbSeconds",t-s.joined)
+    elseif s.runs==2 then log(s,"SecondRun") end
     log(s,"Start")
+    for _,mate in ipairs(s.team) do mate.open=nil end
+    roster(s.team)
 end
-local function finish(s,t)
-    s.done=true
-    s.p:SetAttribute("LabDone",true)
-    log(s,"Finished",t-s.started)
+
+local function finish(s)
+    log(s,"Finished",s.ready-s.started)
+    publish(s)
 end
-local function slip(s)
-    log(s,"Fall")
-    for _,b in ipairs(s.team) do
-        note(b,b==s and "Slipping!" or s.p.DisplayName.." slipped • Brace!")
-    end
-end
-remote.OnServerEvent:Connect(function(p,key,id,expected,seed)
-    local t=now()
+
+local function leave(p)
     local s=states[p]
-    if not s or t<(limits[p] or 0) then return end
-    limits[p]=t+.09
-    if key=="again" and s.done then begin(p) return end
-    if s.row~=expected or s.seed~=seed then return end
-    if key=="detach" then unlink(s) return end
-    if s.done or not s.root or not s.root.Parent then return end
-    if key=="team" and not s.started and #s.team==1 then
-        local candidate
-        for _,b in pairs(states) do
-            if b~=s and b.open and not b.started and #b.team<4 then
-                local idle=true
-                for _,v in ipairs(b.team) do if v.started then idle=false end end
-                if idle then candidate=b break end
+    if not s then return end
+    states[p]=nil
+    local t=now()
+    if s.finishing and R.tick(s,t,0)=="finish" then
+        finish(s)
+    elseif s.started and not s.done then
+        log(s,"Abandoned",t-s.started)
+    elseif not s.started and s.runs==0 then
+        log(s,"LeftBeforeClimb")
+    end
+    unlink(s)
+end
+
+local function ropeUp(s)
+    if s.started or #s.team>1 or s.open then return end
+    s.open=true
+    for _,b in pairs(states) do
+        if b~=s and b.open and #b.team<4 then
+            s.team=b.team
+            table.insert(s.team,s)
+            s.seed=b.seed
+            break
+        end
+    end
+    s.rev=s.rev+1
+    roster(s.team)
+    publish(s)
+    note(s,#s.team>1 and "Roped up" or "Rope open • Wait for friends here")
+end
+
+local function slip(s,t)
+    log(s,"Fall")
+    note(s,s.reason.." • Slipping!")
+    publish(s)
+    for _,mate in ipairs(s.team) do
+        if mate~=s then
+            local canCatch=R.catchDeadline(mate,s.team,t)
+            if canCatch then
+                mate.p:SetAttribute("LabCatch",canCatch)
+                note(mate,s.p.DisplayName.." slipped • Brace!")
+            elseif mate.carrier==s then
+                note(mate,"Your carrier slipped!")
             end
         end
-        s.open=true
-        p:SetAttribute("LabOpen",true)
-        if candidate then
-            s.team=candidate.team
-            table.insert(s.team,s)
-            s.seed=candidate.seed
-            p:SetAttribute("LabSeed",s.seed)
-            note(s,"Roped up")
-        else note(s,"Rope open • Friends can join here") end
-        return
     end
-    if not R.available(s,t) then return end
-    if key=="help" and s.row>0 and #s.team>1 and s.row%6==0 and not s.passenger then
-        s.ask=t+12
-        p:SetAttribute("LabAsk",s.ask)
-        note(s,"Carry requested for this pitch")
+end
+
+remote.OnServerEvent:Connect(function(p,key,id,expected,seed,rev)
+    local t=now()
+    local s=states[p]
+    if not s or t<(s.nextInput or 0) then return end
+    s.nextInput=t+.09
+    if s.row~=expected or s.seed~=seed or s.rev~=rev then return end
+    if key=="again" and s.done then begin(p) return end
+    if key=="detach" and (#s.team>1 or s.open) then unlink(s) return end
+    if not s.root or not s.root.Parent or not R.available(s,t) then return end
+    if key=="team" then ropeUp(s) return end
+    if key=="help" then
+        if #s.team>1 and R.request(s,t) then
+            publish(s)
+            note(s,"Lift requested for this pitch")
+        end
         return
     end
     if key=="carry" then
         if s.grip<60 then note(s,"Rest to 60 grip first") return end
         for _,b in ipairs(s.team) do
-            if b.p.UserId==id and R.carry(s,b,t) then
-                b.p:SetAttribute("LabAsk",0)
+            if b.p.UserId==id and b.root and b.root.Parent and R.carry(s,b,t) then
+                publish(s)
+                publish(b)
                 log(s,"Carry")
+                note(s,"Carrying "..b.p.DisplayName.." • +9 grip per move")
                 return
             end
         end
         return
     end
-    if key~="brace" then
+    local deadline
+    if key=="brace" then
+        deadline=R.catchDeadline(s,s.team,t)
+    elseif key==1 or key==2 or key==3 then
         for _,b in ipairs(s.team) do
-            if b~=s and not b.carrier and not b.done and s.row-b.row>=4 then
-                note(s,"Rope taut • wait or detach")
+            if b~=s and not b.carrier and not b.done and s.row-b.row>=R.reach then
+                note(s,"Rope taut • Wait or detach")
                 return
             end
         end
+    else
+        return
     end
-    local result=R.act(s,t,key)
-    if result=="slip" then slip(s)
+    local rider=s.passenger
+    local result=R.act(s,t,key,deadline)
+    if result=="slip" then
+        slip(s,t)
     elseif result=="move" then
-        s.from,s.moved=s.root.CFrame,t
         start(s,t)
-        s.ask=nil
-        p:SetAttribute("LabAsk",0)
-        local b=s.passenger
-        if b then
-            if b.root then b.from,b.moved=b.root.CFrame,t end
-            start(b,t)
-            b.row,b.lane=s.row,s.lane
-            if s.row%6==0 then R.release(s) end
-            if s.done then finish(b,t) end
+        animate(s,t,s.ready-t)
+        publish(s)
+        if rider then
+            animate(rider,t,s.ready-t)
+            publish(rider)
         end
-        if s.done then finish(s,t) end
+    elseif result=="brace" then
+        publish(s)
     end
 end)
 remote.Parent=Store
+Players.PlayerAdded:Connect(enter)
+for _,p in ipairs(Players:GetPlayers()) do enter(p) end
+Players.PlayerRemoving:Connect(leave)
+game:BindToClose(function()
+    for p in pairs(states) do leave(p) end
+end)
+
+local function step(s,t,dt)
+    local grip=math.floor(s.grip)
+    local action=R.tick(s,t,dt)
+    if action=="finish" then finish(s)
+    elseif action=="slip" then slip(s,t)
+    elseif grip~=math.floor(s.grip) then s.p:SetAttribute("LabGrip",math.floor(s.grip)) end
+    local rider=s.passenger
+    local result,catch,drag=R.resolve(s,s.team,t)
+    if not result then return end
+    if catch then
+        publish(catch)
+        log(catch,"Catch")
+        note(catch,"Caught "..s.p.DisplayName.."!")
+    end
+    if drag then
+        animate(drag,t,.6)
+        publish(drag)
+        note(drag,"Pulled off your hold")
+    end
+    if rider then
+        animate(rider,t,.75)
+        publish(rider)
+    end
+    animate(s,t,.75)
+    publish(s)
+    note(s,catch and "Caught by "..catch.p.DisplayName or "Back on the ledge")
+end
+
+local function pose(s,t)
+    local root=s.p.Character and s.p.Character:FindFirstChild("HumanoidRootPart")
+    if not root then s.root=nil return end
+    if s.root~=root then
+        root.Anchored=true
+        s.root=root
+        s.from=nil
+    end
+    local a=s.carrier or s
+    local order=table.find(s.team,a)
+    local x=(a.lane-2)*5+(order-(#s.team+1)/2)*1.6
+    local y=14+a.row*5
+    local z=3
+    if s.carrier then y,z=y+1.3,4.6 end
+    if a.fall then
+        local u=math.clamp(1-(a.fall-t)/R.swing,0,1)
+        y=y-8*math.min(1,u*u*3)
+        x=x+3*math.sin(u*5)
+        z=z+2
+    end
+    local target=CFrame.new(x,y,z)*CFrame.Angles(0,0,a.fall and .85*math.sin((a.fall-t)*6) or 0)
+    if s.from and t-s.moved<s.duration and not a.fall then
+        local f=(t-s.moved)/s.duration
+        target=s.from:Lerp(target,f*f*(3-2*f))+Vector3.new(0,0,.6*math.sin(f*math.pi))
+    end
+    root.CFrame=target
+end
+
 local elapsed=0
 Run.Heartbeat:Connect(function(dt)
     elapsed=elapsed+dt
-    if elapsed<.08 then return end
+    if elapsed<.05 then return end
     local t=now()
-    for p,s in pairs(states) do
-        local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-        if root then
-            if s.root~=root then
-                root.Anchored=true
-                s.root=root
-            end
-            if R.tick(s,t,math.min(elapsed,.25))=="slip" then slip(s) end
-            local result,b,drag=R.resolve(s,s.team,t)
-            if result then
-                if b then log(b,"Catch") note(b,"Caught them!") end
-                if drag then note(drag,"Pulled off your hold") end
-                note(s,b and "Caught by "..b.p.DisplayName or "Back on the ledge")
-            end
-            local order=table.find(s.team,s)
-            local nextMate=s.team[order+1]
-            local x=(s.lane-2)*5+(order-(#s.team+1)/2)*1.6
-            local y=14+s.row*5
-            local z=3
-            if s.carrier then
-                local k=table.find(s.team,s.carrier)
-                x=(s.carrier.lane-2)*5+(k-(#s.team+1)/2)*1.6
-                y,z=y+1.3,4.6
-            end
-            local a=s.carrier or s
-            if a.fall then
-                local u=1-(a.fall-t)/1.65
-                y=y-8*math.min(1,u*u*3)
-                x=x+3*math.sin(u*5)
-                z=z+2
-            end
-            local target=CFrame.new(x,y,z)*CFrame.Angles(0,0,a.fall and .85*math.sin((a.fall-t)*6) or 0)
-            if s.from and t-s.moved<.52 and not a.fall then
-                local f=(t-s.moved)/.52
-                target=s.from:Lerp(target,f*f*(3-2*f))+Vector3.new(0,0,.6*math.sin(f*math.pi))
-            end
-            root.CFrame=target
-            p:SetAttribute("LabNext",nextMate and nextMate.p.UserId or nil)
-            p:SetAttribute("LabTeam",s.team[1].p.UserId)
-            p:SetAttribute("LabSize",#s.team)
-            p:SetAttribute("LabRow",s.row)
-            p:SetAttribute("LabLane",s.lane)
-            p:SetAttribute("LabGrip",math.floor(s.grip))
-            p:SetAttribute("LabReady",math.max(s.ready,s.untilFall))
-            p:SetAttribute("LabFall",s.fall or 0)
-            p:SetAttribute("LabBrace",s.brace)
-            p:SetAttribute("LabRider",s.carrier~=nil)
-            p:SetAttribute("LabPack",s.passenger~=nil)
-        end
-    end
+    for _,s in pairs(states) do step(s,t,math.min(elapsed,.25)) end
+    for _,s in pairs(states) do pose(s,t) end
     elapsed=0
 end)

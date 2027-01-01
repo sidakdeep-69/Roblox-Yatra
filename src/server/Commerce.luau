@@ -329,7 +329,7 @@ function Commerce.new(remote)
                     if owned then return "Already owned. Select Equip." end
                 end
                 if records[p]~=r or r.prompt~=request or p.Parent~=players or (guard and not guard()) then
-                    return "Return to the counter."
+                    return not i and id~=recovery and "Reopen game support in Settings." or "Return to the counter."
                 end
                 if i then market:PromptGamePassPurchase(p,id)
                 else market:PromptProductPurchase(p,id) end

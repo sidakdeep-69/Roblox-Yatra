@@ -53,7 +53,7 @@ function Climate.apply(s,dt,sky,night,moving,shelter,summit,mountain)
         s.charge=math.max(0,s.charge-dt*(hard and 1.5 or 1))
         if s.charge==0 then s.light=false expired=true end
     elseif shelter or summit then
-        s.charge=math.min(75*((s.suit or 1)+1),s.charge+dt*12)
+        s.charge=math.min(150,s.charge+dt*12)
     end
     if s.registered and not summit and not shelter and not mountain then
         local chill=(night and (s.mode==1 and .67 or .33) or 0)+(snow and .91 or 0)+(wind and .55 or 0)+(sky=="Fog" and .12 or 0)
